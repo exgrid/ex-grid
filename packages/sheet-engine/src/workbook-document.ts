@@ -198,8 +198,16 @@ export class WorkbookDocument {
     }
 }
 
-/** What a Sheet Document records besides what the Workbook records once: its culture, its Linked Tables and the Defined Names. */
-function layoutOf(sheet: SheetDocument): SheetDocumentLayout {
-    const { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden, tables } = sheet;
-    return { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden, tables };
+/** What a Sheet Document records besides what the Workbook records once: its culture, its Linked Tables, the Defined
+ * Names and the Normal Font. The type asks for every other member of a layout, so one added to a Sheet Document and left
+ * out here does not compile. */
+function layoutOf(sheet: SheetDocument): Required<Omit<SheetDocumentLayout, 'names' | 'normalFont'>> {
+    const {
+        columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, rowOutline, columnOutline,
+        autoFilter, filteredRows, tabColour, isHidden, conditionalFormats, dataValidations, annotations, tables, rowHeights, mergedCells,
+    } = sheet;
+    return {
+        columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, rowOutline, columnOutline,
+        autoFilter, filteredRows, tabColour, isHidden, conditionalFormats, dataValidations, annotations, tables, rowHeights, mergedCells,
+    };
 }

@@ -179,6 +179,12 @@
       ]
     },
     {
+      "name": "ADR-0331, ADR-0048 (SH-115): a Sheet Document opens as a Workbook with everything it records on its Sheet: groups, Conditional Formats, Data Validations, Annotations, row heights and Merged Cells",
+      "steps": [
+        {"reopen": {"workbookJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Plan\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"3:4\",\"level\":1}]},\"columns\":{\"levels\":[{\"at\":\"B:C\",\"level\":1}]}},\"conditionalFormats\":[{\"ranges\":[\"B2:B9\"],\"when\":{\"kind\":\"dataBar\",\"min\":{\"at\":\"auto\"},\"max\":{\"at\":\"auto\"},\"color\":\"#638EC6\",\"gradient\":true,\"axis\":\"automatic\",\"axisColor\":\"#000000\",\"direction\":\"context\",\"showsValue\":true,\"minLength\":0,\"maxLength\":100}}],\"dataValidations\":[{\"ranges\":[\"B1\"],\"allow\":{\"kind\":\"list\",\"items\":[\"a\",\"b\"]}}],\"annotations\":[{\"at\":\"B2\",\"note\":{\"author\":\"Kim\",\"text\":\"Net of tax\"}}],\"rowHeights\":[{\"at\":\"3:5\",\"height\":30}],\"mergedCells\":[\"A7:C7\"],\"cells\":[{\"at\":\"B2\",\"number\":5},{\"at\":\"A7\",\"text\":\"Title\"}]}"}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Plan\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"3:4\",\"level\":1}]},\"columns\":{\"levels\":[{\"at\":\"B:C\",\"level\":1}]}},\"conditionalFormats\":[{\"ranges\":[\"B2:B9\"],\"when\":{\"kind\":\"dataBar\",\"min\":{\"at\":\"auto\"},\"max\":{\"at\":\"auto\"},\"color\":\"#638EC6\",\"gradient\":true,\"axis\":\"automatic\",\"axisColor\":\"#000000\",\"direction\":\"context\",\"showsValue\":true,\"minLength\":0,\"maxLength\":100}}],\"dataValidations\":[{\"ranges\":[\"B1\"],\"allow\":{\"kind\":\"list\",\"items\":[\"a\",\"b\"]}}],\"annotations\":[{\"at\":\"B2\",\"note\":{\"author\":\"Kim\",\"text\":\"Net of tax\"}}],\"rowHeights\":[{\"at\":\"3:5\",\"height\":30}],\"mergedCells\":[\"A7:C7\"],\"cells\":[{\"at\":\"B2\",\"number\":5},{\"at\":\"A7\",\"text\":\"Title\"}]}"}}
+      ]
+    },
+    {
       "name": "ADR-0331, ADR-0049: a Sheet Document's Linked Tables become the Workbook's",
       "steps": [
         {"declareTable": {"name": "Trades", "columns": ["Id", "Amount"], "key": "Id"}},
