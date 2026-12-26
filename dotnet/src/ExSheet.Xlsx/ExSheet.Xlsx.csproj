@@ -19,6 +19,9 @@
     <!-- The family's own reading of a date, the same on every .NET (ADR-0560). -->
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
+    <!-- Which number formats show a date, as ExGrid.Data.Xlsx reads them too (ADR-1002). -->
+    <Compile Include="..\Shared\Workbooks\*.cs" LinkBase="Workbooks" />
+    <Using Include="ExGrid.Workbooks" />
   </ItemGroup>
 
   <ItemGroup>

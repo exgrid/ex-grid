@@ -1,7 +1,7 @@
-import { startsWithIgnoreCase } from '../../shared/src/text-casing';
+import { startsWithIgnoreCase } from './text-casing';
 
-// Whether a Number Format shows a date (ADR-0330 §4), as ExSheet.Xlsx's DateFormats says it: the cells whose serials a
-// workbook on the 1904 date system moves to 1900's. A format that shows only a time of day, or a duration (`[h]:mm`), is
+// Whether a Number Format shows a date (ADR-0330 §4, ADR-1002), as the C# packages' DateFormats says it: the cells whose
+// serials a workbook on the 1904 date system moves to 1900's, and those a worksheet's Date column reads. A format that shows only a time of day, or a duration (`[h]:mm`), is
 // not one: its number is the same in both systems, and moving it would change an elapsed time.
 
 /** How many days the 1904 date system's serials lie below 1900's for the same day. */

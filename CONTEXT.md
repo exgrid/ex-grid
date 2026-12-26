@@ -730,10 +730,12 @@ _Avoid_: DataTable, DataSet (.NET's own types), data frame, table (a Linked Tabl
 pivot cache (Excel's word, for a pivot's alone)
 
 **Schema**:
-How a delimited text file is read into a Snapshot: each column's header, kind and format and the
-strings that count as a Blank, and the file's encoding and separator. It is declared, never
-guessed; one suggested from a file's first rows is used only once the user has confirmed it
-([ADR-0064](./docs/adr/0064-the-snapshot-is-the-familys-immutable-data-held-in-columns.md)).
+How a delimited text file or an `.xlsx` worksheet is read into a Snapshot: each column's header, kind
+and format and the strings that count as a Blank, and the file's encoding and separator, or the cells
+that hold the records. It is declared, never guessed; one suggested from a file's first rows is used
+only once the user has confirmed it
+([ADR-0064](./docs/adr/0064-the-snapshot-is-the-familys-immutable-data-held-in-columns.md),
+[ADR-1002](./docs/adr/1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md)).
 _Avoid_: import settings, mapping, dialect, type inference (there is none)
 
 **Culture Table**:

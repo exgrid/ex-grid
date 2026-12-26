@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `jsonTableRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `jsonTableRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `xlsxSnapshot`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -872,6 +872,24 @@ line ends written as `\n` (`null` for a workbook never completed), and `read`.
 `false`. **`xlsxEscape`** gives `written`, answered by the text Excel's `_xHHHH_` escapes decode to. **`xlsxColor`** gives a
 `color`, resolved through Office's theme or the `theme` it names and the default palette or the `indexedColors` it names, and
 answered by its ARGB or `null`; or an `argb` and a `tint`, answered by the tint applied.
+
+## `xlsxSnapshot`
+
+A worksheet of an `.xlsx` read into a Snapshot under a Schema ([ADR-1002](../../docs/adr/1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md)),
+under `xlsx-snapshot/`: xUnit runs them against ExGrid.Data.Xlsx (`dotnet/tests/ExGrid.Data.Xlsx.Tests/Cases/XlsxSnapshotCaseTests.cs`) and
+Vitest against `@ex-grid/data-xlsx` (`packages/data-xlsx/test/xlsx-snapshot-cases.test.ts`). Both runners stay, for the reason
+`xlsxRead`'s do, and the C# runner writes the answers with `EXGRID_WRITE_XLSX_CASES=1`.
+
+A case gives a `schema`, its keys the TypeScript Schema's (`columns` with each one's `name`, `kind`, `header`, `position`, `caption` and
+`blankText`; `sheet`, `table`, `range`, `hasHeader`, `blankText`, `recordKey`), any of `options` (`maxCells`, `password`), and the workbook:
+`file`, one of the `xlsxRead` cases' files, or `workbook`, written sheet by sheet: `sheets`, each a `name`, its `data` (the rows as the
+part holds them), and any of `state` (`hidden`), `tail` (what follows the rows) and `tables` (each `name`, `ref`, `columns`, and `headers`
+`false` or `totals` `true`); `formats`, the cell formats `s` counts, each a built-in Number Format's id or a code; and `date1904`. Its texts stand in the parts as they are, so they
+are XML.
+
+Its `expect` is `{rows, recordKey, columns}`, each column a `name`, `caption`, `kind` and `values`, where a Decimal and an Integer are text,
+so that JSON keeps every digit, a Date is ISO 8601 and a Blank `null`; `{"refused": {message, row, column}}` for what the worksheet holds;
+`{"file": {reason, message}}` for a file refused; or `{"schema": message}` for a Schema that contradicts itself.
 
 ## `sheetXlsx` and `sheetXlsxCall`
 

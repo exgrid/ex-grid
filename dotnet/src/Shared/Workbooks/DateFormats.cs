@@ -1,8 +1,8 @@
-namespace ExSheet.Xlsx;
+namespace ExGrid.Workbooks;
 
 /// <summary>
-/// Whether a Number Format shows a date (ADR-0330 §4): the cells whose serials a workbook on the 1904 date system moves to
-/// 1900's. A format that shows only a time of day, or a duration (<c>[h]:mm</c>), is not one: its number is the same in both
+/// Whether a Number Format shows a date (ADR-0330 §4, ADR-1002): the cells whose serials a workbook on the 1904 date system
+/// moves to 1900's, and those a worksheet's Date column reads. A format that shows only a time of day, or a duration (<c>[h]:mm</c>), is not one: its number is the same in both
 /// systems, and moving it would change an elapsed time.
 /// </summary>
 internal static class DateFormats

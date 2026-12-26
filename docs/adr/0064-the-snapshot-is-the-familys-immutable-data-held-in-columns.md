@@ -135,7 +135,9 @@ The four ways in:
    A column of any other type is refused by name, unless the Consumer declares how to read it.
 4. **Columns directly**, for data the Consumer has read itself, such as Parquet or a message
    stream. Apache Arrow comes in through `ExGrid.Data.Arrow`, which is built on this way in
-   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)).
+   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)). *(2026-12-26: so does a worksheet of an `.xlsx`, through
+   `ExGrid.Data.Xlsx` and under a Schema that reads as the CSV's does,
+   [ADR-1002](./1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md).)*
 
 **The Order Key and a declared Item order belong to the Pivot Field, not to the Snapshot.** Q31
 listed them with the CSV Schema. The Snapshot has since moved into the family's package, and

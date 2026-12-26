@@ -8,7 +8,7 @@ import {
     type CellAddress, type DataValidationOptions, type Entry, type ValidationMessage, type ValidationNumberKind, type ValidationRule,
 } from '@ex-grid/sheet-engine';
 import { carries } from './carried-text';
-import { days1904 } from './date-formats';
+import { days1904 } from '../../shared/src/date-formats';
 import { parseDouble, roundTrip } from '../../shared/src/invariant';
 import { unreachable } from './must';
 import { rangeOf, ruleFormula, type StoredRuleFormula } from './rule-parts';

@@ -24,6 +24,8 @@
     <!-- The shared .xlsx cases (ADR-0370 section 3): written once as data, run here against ExGrid.Data.Xlsx and by
          Vitest against @ex-grid/data-xlsx. tests/cases/README.md says what a file holds. -->
     <None Include="..\..\..\tests\cases\xlsx\**\*" Link="cases\xlsx\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The shared cases of a worksheet read into a Snapshot (ADR-1002). -->
+    <None Include="..\..\..\tests\cases\xlsx-snapshot\**\*" Link="cases\xlsx-snapshot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The shared cases of an Export Table written to a file (ADR-1004), its .xlsx held here, and what reads a case's table,
          which ExGrid.Data's tests have. -->
     <None Include="..\..\..\tests\cases\export\**\*" Link="cases\export\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -28,7 +28,8 @@
             <a href="exboard#a-sheet-to-work-in">a sheet view</a> is a spreadsheet whose formulas read the inputs.
         </p>
         <p>
-            The <code>ExBoard</code> component draws a read Board with each input bound to a Snapshot. Binding checks the
+            The <code>ExBoard</code> component draws a read Board with each input bound to a <a href="data">Snapshot</a>, read from
+            your objects, a query, a CSV or an <a href="data#from-an--xlsx-worksheet--under-a-schema">Excel worksheet</a>. Binding checks the
             Snapshot's shape against the input's declaration first; a column missing or of another type draws nothing but
             the refusal, naming the input and the column, so a change upstream is caught on the run that meets it. Grids
             and pivots stretch to their share of the row; a chart is drawn at its share of the Board's <code>Width</code>.

@@ -20,7 +20,7 @@ import { cellInput, columnInput, holdsOf, partsOf, read, textsOf, writeOptions }
 import { Run, cellFormatJson, cultureOf } from '../../sheet-engine/test/sheet-case';
 import { openXlsxWorkbook, saveXlsxWorkbook, XlsxOpenError, XlsxSaveError, type XlsxSaveOptions } from '../src/index';
 import { widthFromFile, widthToFile } from '../src/column-width-unit';
-import { codeShowsDate, showsDate } from '../src/date-formats';
+import { codeShowsDate, showsDate } from '../../shared/src/date-formats';
 import { isoDateSerial } from '../src/iso-date';
 import { builtInId } from '../src/number-formats';
 import { readStoredFormula } from '../src/stored-formula';
