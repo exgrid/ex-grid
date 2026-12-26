@@ -703,9 +703,11 @@ answer alike, because how the bytes arrive is ExGrid.Data's own.
 
 A case gives a `schema`, written as `@ex-grid/data`'s `CsvSchema` is (`columns`, each with its `name` and `kind` and any
 of `header`, `position`, `caption`, `culture` as a language tag, `decimalPoint`, `thousandsSeparator`, `dateFormats`,
-`trueText`, `falseText` and `blankText`; and any of `separator`, `hasHeader`, `encoding`, `blankText` and `recordKey`), a
-key left out being one the Schema leaves out; and a `file`, a list of pieces joined in order: a string is its UTF-8 bytes,
-`{"hex": "ef bb bf"}` the bytes written, and `{"repeat": "1\n", "times": 1500}` the string's UTF-8 bytes that many times.
+`trueText`, `falseText` and `blankText`; and any of `separator`, `hasHeader`, `encoding`, `quote`, `skipLines`, `comment`,
+`skipEmptyLines`, `blankText` and `recordKey`), a key left out being one the Schema leaves out; and a `file`, a list of pieces
+joined in order: a string is its UTF-8 bytes, `{"hex": "ef bb bf"}` the bytes written, `{"base64": "H4sI…"}` the bytes it
+holds (a file packed with gzip), `{"utf-16le": "A\n"}` and `{"utf-16be": "A\n"}` the string's UTF-16 without a mark, and
+`{"repeat": "1\n", "times": 1500}` the string's UTF-8 bytes that many times.
 
 Its `expect` is the Snapshot read, its `rows`, `recordKey` (`null` for none) and `columns`, each with its `name`, `caption`,
 `kind`, `values` written as an `arrowRead` case writes them, and a Text column's `dictionary`; or `{"refused": {message,
@@ -753,9 +755,9 @@ The C# runner writes the answers, with `EXGRID_WRITE_DATA_CASES=1`, reading each
 as is asked of it, so the sample is the one a `Uint8Array` or a `Blob` gives the Script Core.
 
 A case gives a `file`, written as a `csvRead` case writes one, and may give `options`, written as `@ex-grid/data`'s
-`CsvSuggestionOptions` are (`rows`, `encoding`, `separator`, `hasHeader`, and `culture` as a language tag); a separator or an
-encoding neither package reads with stands for one refused. Its `expect` is the suggestion: the `schema`, written as a
-`csvRead` case writes one with its `separator`, `hasHeader` and `encoding` stated; `columns`, each with its `marks`,
+`CsvSuggestionOptions` are (`rows`, `encoding`, `separator`, `quote`, `comment`, `skipLines`, `hasHeader`, and `culture` as a
+language tag); a separator, an encoding or a quote neither package reads with stands for one refused. Its `expect` is the suggestion: the `schema`, written as a
+`csvRead` case writes one with its `separator`, `hasHeader` and `encoding` stated, and the rest where it is not the default; `columns`, each with its `marks`,
 `isUnclear` and `examples`, in the Schema's order; the file's `marks`, each a `doubt` (the `CsvDoubt` member in camel case)
 and its `note`; `sampledRows`; and `isUnclear`. Or `{"refused": {message}}`, the `SnapshotException` or `SnapshotError`, or
 `{"refused": "argument"}` for options refused (`ArgumentException`, `TypeError`, `RangeError`).

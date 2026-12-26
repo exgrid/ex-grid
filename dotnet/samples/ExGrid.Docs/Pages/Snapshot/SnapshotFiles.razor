@@ -22,8 +22,12 @@
                     <td>A Snapshot, as a stream: the same</td>
                 </tr>
                 <tr>
-                    <td>CSV and other separated text<br /><code>.csv</code>, <code>.tsv</code></td>
-                    <td>Into a Snapshot, under a declared Schema: <a href="data#from-a-csv--under-a-schema"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a></td>
+                    <td>CSV and other separated text<br /><code>.csv</code>, <code>.tsv</code>, <code>.txt</code>, <code>.csv.gz</code></td>
+                    <td>
+                        Into a Snapshot, under a declared Schema: <a href="data#from-a-csv--under-a-schema"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a>.
+                        In UTF-8, UTF-16, Shift-JIS and Windows-1252, packed with gzip or not, with
+                        <a href="data#csv-files-as-other-tools-write-them">titles, comments and empty lines</a> around the records
+                    </td>
                     <td>An ExPivot report, an ExChart chart's values</td>
                 </tr>
                 <tr>
@@ -52,12 +56,14 @@
 
     <DocsSection Title="Opening a file">
         <p>
-            The two files here hold the same trades. Each says for itself how it is packed, so nothing has to be declared.
-            A file you choose is read by the page and goes nowhere.
+            The files here hold the same trades. An Arrow file says for itself what its columns are and how it is packed. A CSV
+            says neither, so the page asks for a <a href="data#from-a-csv--under-a-schema">suggested Schema</a>, reads the file
+            under it, and shows what the suggestion was not sure of: a title it skipped, a column that could be read two ways.
+            An application lets the user confirm those first. A file you choose is read by the page and goes nowhere.
         </p>
         <DocsExample Builtin="typeof(OpenDataFile)" Mud="typeof(OpenDataFileMud)"
                      Files="@(["Examples/Snapshot/DataFiles.cs", "Examples/Snapshot/SnapshotGrid.cs"])">
-            Hold the pointer over a button to see the line of Python that wrote the file.
+            Hold the pointer over a button to see what wrote the file.
         </DocsExample>
     </DocsSection>
 
@@ -66,7 +72,8 @@
             A packed file can be small and hold much: ZSTD writes a long run of one byte in a few. Before it gives a packed
             buffer any memory, <code>@@ex-grid/data</code> adds up what its blocks can hold, and refuses a buffer that claims
             more. A buffer that truly holds more than you want to take is still unpacked, up to 2 GB, so check the size of a
-            file you did not write before you hand it over, and read it where running out of memory harms nobody else.
+            file you did not write before you hand it over, and read it where running out of memory harms nobody else. A CSV
+            packed with gzip unpacks to at most 2 GiB, or to what <code>MaxUnpackedBytes</code> (<code>maxUnpackedBytes</code>) allows.
         </p>
     </DocsSection>
 </DocsPage>

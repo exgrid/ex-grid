@@ -22,7 +22,7 @@ export type { SnapshotProgress, SnapshotReadOptions } from './pacer';
 export type { DataShape, DataShapeColumn } from './arrow/reader';
 export { arrowStreamMediaType, readArrowShape, readArrowSnapshot, snapshotArrowMetadata } from './arrow/reader';
 export { writeArrowSnapshot } from './arrow/writer';
-export type { CsvColumn, CsvEncoding, CsvSchema, CsvSeparator } from './csv/schema';
+export type { CsvColumn, CsvEncoding, CsvQuote, CsvSchema, CsvSeparator } from './csv/schema';
 export { csvExcelFalse, csvExcelTrue, csvIsoDateFormats } from './csv/schema';
 export { readCsvSnapshot } from './csv/csv-read';
 export type { CsvColumnSuggestion, CsvDoubt, CsvMark, CsvSuggestion, CsvSuggestionOptions } from './csv/suggest';

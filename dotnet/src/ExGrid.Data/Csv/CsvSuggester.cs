@@ -76,16 +76,49 @@ internal static class CsvSuggester
             throw new ArgumentException("The suggestion's options declare no encoding.", nameof(options));
         if (options.Separator is { } declared && !Enum.IsDefined(declared))
             throw new ArgumentException($"The separator {(int)declared} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.", nameof(options));
+        if (!Enum.IsDefined(options.Quote))
+            throw new ArgumentException($"The quote {(int)options.Quote} is not one a CSV is read with: a double quote, a single one or none.", nameof(options));
+        if (CsvForm.CommentRefusal(options.Comment, options.Separator) is { } comment)
+            throw new ArgumentException(comment, nameof(options));
+        if (options.SkipLines < 0)
+            throw new ArgumentException($"The lines skipped at the top of the file are counted from 0, not {options.SkipLines}.", nameof(options));
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (sample, eof) = await SampleAsync(stream, options.Rows + 1, cancellationToken).ConfigureAwait(false);
-        var start = CsvLoad.Preamble(sample, options.Encoding, out var encoding);
-        var bytes = sample.AsMemory(start);
+        var known = options.SkipLines ?? 0;
+        using var file = await CsvBytes.OpenAsync(stream, options.Encoding, null, SnapshotLoadOptions.DefaultMaxUnpackedBytes, cancellationToken).ConfigureAwait(false);
+        var encoding = file.Encoding;
+        var (sample, eof) = await SampleAsync(file.Text, options.Rows + 1L + MaxLead + known, cancellationToken).ConfigureAwait(false);
+        ReadOnlyMemory<byte> bytes = sample;
         var culture = HeldCulture.Of(options.Culture ?? CultureInfo.InvariantCulture);
         var fileMarks = new List<CsvMark>();
 
-        var separator = options.Separator ?? Detect(bytes.Span, eof, options.Rows + 1, encoding, culture, fileMarks);
-        var records = Records(bytes.Span, Byte(separator), eof, options.Rows + 1, encoding);
+        CsvForm FormOf(CsvSeparator each, bool skipEmptyLines) => CsvForm.Of(each, options.Quote, options.Comment, skipEmptyLines);
+        var from = 0;
+        for (var i = 0; i < known && from < bytes.Length; i++)
+            from = CsvTokenizer.LineAfter(bytes.Span, from, final: true, out var after) ? after : from;
+        var tried = options.Separator is { } separated ? [separated] : Separators.Where(each => CsvForm.SeparatorByte(each) != options.Comment).ToArray();
+        var cuttings = new List<Cutting>();
+        foreach (var each in tried)
+        {
+            if (Cut(bytes.Span, from, each, FormOf(each, false), eof, options.Rows + 1, encoding, leads: options.SkipLines is null) is { } cutting)
+                cuttings.Add(cutting);
+        }
+        var chosen = options.Separator is null ? Detect(cuttings, culture, fileMarks) : cuttings.FirstOrDefault();
+        var separator = options.Separator ?? chosen?.Separator ?? CsvSeparator.Comma;
+        var lead = chosen is { Lead: > 0 } ? chosen.Table[0].Line : 0;
+        if (lead > 0)
+        {
+            var end = bytes.Span.IndexOfAny(CsvTokenizer.Cr, CsvTokenizer.Lf);
+            var line = CsvText.Show(encoding, bytes.Span[..(end < 0 ? bytes.Length : end)]);
+            fileMarks.Add(new CsvMark(CsvDoubt.SkippedLines, lead == 1
+                ? $"The first line holds fewer fields than the table after it, so it is skipped: {line}."
+                : string.Create(CultureInfo.InvariantCulture, $"The first {lead:N0} lines hold fewer fields than the table after them, so they are skipped; the first is {line}.")));
+        }
+        var empties = chosen is null ? [] : chosen.Empties.Select(e => e.Line + 1 + known).ToList();
+        if (empties.Count > 0)
+            fileMarks.Add(new CsvMark(CsvDoubt.EmptyLines, $"{Places("Line", empties)} {(empties.Count == 1 ? "is empty, and is" : "are empty, and are")} skipped."));
+        var skipLines = options.SkipLines ?? lead;
+        var records = Records(bytes.Span, lead > 0 ? chosen!.Table[0].At : from, skipLines + 1L, FormOf(separator, empties.Count > 0), eof, options.Rows + 1, encoding);
         if (records.Count == 0)
             throw new SnapshotException("The file is empty, so no Schema can be suggested.");
         var hasHeader = options.HasHeader ?? HeaderRow(records, separator, culture, fileMarks);
@@ -147,13 +180,17 @@ internal static class CsvSuggester
             Separator = separator,
             HasHeader = hasHeader,
             Encoding = encoding,
+            Quote = options.Quote,
+            SkipLines = skipLines,
+            Comment = options.Comment,
+            SkipEmptyLines = empties.Count > 0,
         };
         return new CsvSuggestion(schema, suggestions.AsReadOnly(), fileMarks.AsReadOnly(), data.Count);
     }
 
     /// <summary>Reads from the start of the stream until it holds more line breaks than twice
     /// <paramref name="records"/> — a CR LF counts twice, and a quoted field may hold breaks — or ends.</summary>
-    private static async ValueTask<(byte[] Sample, bool Eof)> SampleAsync(Stream stream, int records, CancellationToken cancellationToken)
+    private static async ValueTask<(byte[] Sample, bool Eof)> SampleAsync(Stream stream, long records, CancellationToken cancellationToken)
     {
         var buffer = new byte[Chunk];
         var length = 0;
@@ -172,33 +209,49 @@ internal static class CsvSuggester
             var fresh = buffer.AsSpan(length, read);
             breaks += fresh.Count((byte)'\n') + fresh.Count((byte)'\r');
             length += read;
-            if (breaks > (2L * records) + 2)
+            if (breaks > (2 * records) + 2)
                 return (buffer[..length], false);
         }
     }
 
+    /// <summary>A record of the sample, cut but not read: its fields, the line it begins on, from zero, and
+    /// where, whether it is a line with nothing in it, and its fields that read as a number, a date or a
+    /// Boolean.</summary>
+    private readonly record struct CutRecord(int Width, int Line, int At, bool IsEmpty, int Typed);
+
+    /// <summary>How the sample is cut at one separator.</summary>
+    /// <param name="Separator">The separator.</param>
+    /// <param name="Lead">The records before the table's first, which hold fewer fields.</param>
+    /// <param name="Table">The table's records, empty lines left out.</param>
+    /// <param name="Empties">The empty lines among them.</param>
+    /// <param name="Most">The number of fields most of the table's records have.</param>
+    private sealed record Cutting(CsvSeparator Separator, int Lead, List<CutRecord> Table, List<CutRecord> Empties, int Most)
+    {
+        /// <summary>Whether every record of the table has as many fields, two or more.</summary>
+        public bool IsEven { get; } = Most > 1 && Table.TrueForAll(r => r.Width == Most);
+
+        /// <summary>The table's records of as many fields as most have.</summary>
+        public int Alike { get; } = Table.Count(r => r.Width == Most);
+
+        /// <summary>The fields after the first record that read as a number, a date or a Boolean.</summary>
+        public int Typed { get; } = Table.Skip(1).Sum(r => r.Typed);
+    }
+
+    /// <summary>The most records passed over to find where a table begins.</summary>
+    private const int MaxLead = 20;
+
     /// <summary>The separator that splits every record of the sample into the same number of fields,
     /// two or more. When several do, the one whose fields read best as numbers and dates is suggested,
-    /// then the culture's list separator, and the file is marked.</summary>
-    private static CsvSeparator Detect(ReadOnlySpan<byte> bytes, bool eof, int records, CsvEncoding encoding, CultureInfo culture, List<CsvMark> marks)
+    /// then the culture's list separator, and the file is marked. Only where none does is a separator looked
+    /// for that splits every record after the file's first lines alike, a report's title say; those lines are
+    /// then skipped, and the file marked.</summary>
+    private static Cutting? Detect(List<Cutting> cuttings, CultureInfo culture, List<CsvMark> marks)
     {
-        var even = new List<(CsvSeparator Separator, int Typed)>();
-        var uneven = new List<(CsvSeparator Separator, int Alike)>();
-        var anySplit = false;
-        foreach (var candidate in Separators)
-        {
-            var counts = Widths(bytes, Byte(candidate), eof, records, encoding, out var faulted, out var typed);
-            if (faulted || counts.Count == 0)
-                continue;
-            anySplit |= counts.Exists(c => c > 1);
-            var modal = Modal(counts);
-            if (modal > 1 && counts.TrueForAll(c => c == modal))
-                even.Add((candidate, typed));
-            else if (modal > 1)
-                uneven.Add((candidate, counts.Count(c => c == modal)));
-        }
+        var even = cuttings.Where(c => c.IsEven && c.Lead == 0).ToList();
+        if (even.Count == 0)
+            even = cuttings.Where(c => c.IsEven).ToList();
         if (even.Count == 1)
-            return even[0].Separator;
+            return even[0];
         if (even.Count > 1)
         {
             var listSeparator = culture.TextInfo.ListSeparator;
@@ -206,70 +259,114 @@ internal static class CsvSuggester
                 .OrderByDescending(e => e.Typed)
                 .ThenByDescending(e => Character(e.Separator) == listSeparator)
                 .ToList();
-            var chosen = ordered[0].Separator;
+            var chosen = ordered[0];
             // The note says what chose it: the fields, else the culture, else only the order they are tried in.
             var reason = ordered[0].Typed > ordered[1].Typed
                 ? "since its fields read best as numbers and dates"
-                : Character(chosen) == listSeparator
+                : Character(chosen.Separator) == listSeparator
                     ? "since the fields read alike under each and it is the culture's list separator"
                     : "though the fields read alike under each and the culture's list separator is none of them";
             marks.Add(new CsvMark(CsvDoubt.Separator,
-                $"Every record splits evenly at {string.Join(" and at ", even.Select(e => Shown(e.Separator)))}; {Shown(chosen)} is suggested, {reason}."));
+                $"Every record splits evenly at {string.Join(" and at ", even.Select(e => Shown(e.Separator)))}; {Shown(chosen.Separator)} is suggested, {reason}."));
             return chosen;
         }
-        if (!anySplit || uneven.Count == 0)
-            return CsvSeparator.Comma;
-        var best = uneven.OrderByDescending(u => u.Alike).First().Separator;
-        marks.Add(new CsvMark(CsvDoubt.Separator,
-            $"No separator splits every record into the same number of fields; {Shown(best)} is suggested, since it splits the most records alike."));
+        var best = cuttings.Where(c => c.Most > 1).OrderByDescending(c => c.Alike).FirstOrDefault();
+        if (best is not null)
+        {
+            marks.Add(new CsvMark(CsvDoubt.Separator,
+                $"No separator splits every record into the same number of fields; {Shown(best.Separator)} is suggested, since it splits the most records alike."));
+        }
         return best;
     }
 
-    /// <summary>The number of fields of each record of the sample cut at <paramref name="separator"/>,
-    /// and how many fields after the first record read as a number, a date or a Boolean.</summary>
-    private static List<int> Widths(ReadOnlySpan<byte> bytes, byte separator, bool eof, int records, CsvEncoding encoding, out bool faulted, out int typed)
+    /// <summary>The sample cut at <paramref name="separator"/>; <see langword="null"/> when a record breaks
+    /// RFC 4180 under it, or there is none.</summary>
+    private static Cutting? Cut(ReadOnlySpan<byte> bytes, int start, CsvSeparator separator, CsvForm form, bool eof, int records, CsvEncoding encoding, bool leads)
     {
-        var tokenizer = new CsvTokenizer(separator, encoding);
-        var counts = new List<int>();
-        typed = 0;
-        faulted = false;
-        var pos = 0;
-        while (counts.Count < records)
+        var tokenizer = new CsvTokenizer(form, encoding);
+        var cuts = new List<CutRecord>();
+        var ended = false;
+        var pos = start;
+        var line = 0;
+        while (cuts.Count < (long)records + MaxLead)
         {
+            if (!tokenizer.Skip(bytes, pos, eof, out pos, out var skipped))
+                break;
+            line += skipped;
             var cut = tokenizer.Cut(bytes, pos, eof, out var next);
             if (cut is CutResult.NeedMore or CutResult.End)
+            {
+                ended = cut == CutResult.End;
                 break;
+            }
             if (cut == CutResult.Malformed)
             {
-                faulted = true;
-                break;
+                if (cuts.Count >= records)
+                    break;
+                return null;
             }
-            counts.Add(tokenizer.FieldCount);
-            if (counts.Count > 1)
+            var typed = 0;
+            for (var f = 0; f < tokenizer.FieldCount; f++)
             {
-                for (var f = 0; f < tokenizer.FieldCount; f++)
-                {
-                    var field = bytes.Slice(tokenizer.Start(f), tokenizer.Length(f));
-                    if (field.Length > 0 && Typed(Encoding.UTF8.GetString(field)))
-                        typed++;
-                }
+                var field = bytes.Slice(tokenizer.Start(f), tokenizer.Length(f));
+                if (field.Length > 0 && Typed(Encoding.UTF8.GetString(field)))
+                    typed++;
             }
+            cuts.Add(new CutRecord(tokenizer.FieldCount, line, pos, tokenizer.IsEmptyLine, typed));
+            line += 1 + tokenizer.Breaks;
             pos = next;
         }
-        return counts;
+        // Where records have more than one field an empty line is none, and those at the file's end are not even skipped.
+        if (ended && cuts.Exists(c => c.Width > 1))
+        {
+            while (cuts[^1].IsEmpty)
+                cuts.RemoveAt(cuts.Count - 1);
+        }
+        if (cuts.Count == 0)
+            return null;
+        var lead = leads ? Lead(cuts) : 0;
+        var sampled = cuts.Skip(lead).Take(records).ToList();
+        var several = sampled.Exists(c => c.Width > 1);
+        var table = sampled.Where(c => !several || !c.IsEmpty).ToList();
+        return new Cutting(separator, lead, table, several ? sampled.Where(c => c.IsEmpty).ToList() : [], Modal([.. table.Select(c => c.Width)]));
     }
 
-    /// <summary>The sample's records, each field decoded strictly; a record cut short by the end of
-    /// the sample is left out.</summary>
-    private static List<string[]> Records(ReadOnlySpan<byte> bytes, byte separator, bool eof, int records, CsvEncoding encoding)
+    /// <summary>The records before the sample's table: those of fewer fields before a run of records of as many
+    /// fields each, two or more, that reaches the sample's end; none when there is no such run, or it is not
+    /// told from what is before it.</summary>
+    private static int Lead(List<CutRecord> cuts)
     {
-        var tokenizer = new CsvTokenizer(separator, encoding);
+        var records = cuts.Where(c => !c.IsEmpty).ToList();
+        if (records.Count == 0 || records[^1].Width < 2)
+            return 0;
+        var width = records[^1].Width;
+        var from = records.Count;
+        while (from > 0 && records[from - 1].Width == width)
+            from--;
+        if (from == 0 || records.Count - from < 2 || records.Take(from).Any(r => r.Width >= width))
+            return 0;
+        var lead = cuts.IndexOf(records[from]);
+        return lead > MaxLead ? 0 : lead;
+    }
+
+    /// <summary>The sample's records from <paramref name="start"/>, which is on the line numbered
+    /// <paramref name="line"/>, each field decoded strictly; a record cut short by the end of the sample is left
+    /// out, and so are the empty lines after the last.</summary>
+    private static List<string[]> Records(ReadOnlySpan<byte> bytes, int start, long line, CsvForm form, bool eof, int records, CsvEncoding encoding)
+    {
+        var tokenizer = new CsvTokenizer(form, encoding);
         var result = new List<string[]>();
-        var pos = 0;
-        long line = 1;
+        var pos = start;
+        // The empty lines at the end of the records so far.
+        var empties = 0;
         while (result.Count < records)
         {
+            if (!tokenizer.Skip(bytes, pos, eof, out pos, out var skipped))
+                break;
+            line += skipped;
             var cut = tokenizer.Cut(bytes, pos, eof, out var next);
+            if (cut == CutResult.End && result.Exists(r => r.Length > 1))
+                result.RemoveRange(result.Count - empties, empties);
             if (cut is CutResult.NeedMore or CutResult.End)
                 break;
             if (cut == CutResult.Malformed)
@@ -285,11 +382,12 @@ internal static class CsvSuggester
             var fields = new string[tokenizer.FieldCount];
             for (var f = 0; f < fields.Length; f++)
             {
-                var content = Unescape(bytes.Slice(tokenizer.Start(f), tokenizer.Length(f)), tokenizer.Flags(f));
+                var content = Unescape(form, bytes.Slice(tokenizer.Start(f), tokenizer.Length(f)), tokenizer.Flags(f));
                 fields[f] = CsvText.Decode(encoding, content)
                     ?? throw new SnapshotException(null, null, string.Create(CultureInfo.InvariantCulture,
                         $"Line {line:N0}: the text is not valid {encoding.Name}; if the file is in another encoding, say which in the suggestion's options."));
             }
+            empties = tokenizer.IsEmptyLine ? empties + 1 : 0;
             result.Add(fields);
             line += 1 + tokenizer.Breaks;
             pos = next;
@@ -590,22 +688,13 @@ internal static class CsvSuggester
     private static int Modal(List<int> counts)
         => counts.Count == 0 ? 0 : counts.GroupBy(c => c).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
 
-    private static ReadOnlySpan<byte> Unescape(ReadOnlySpan<byte> content, byte flags)
+    private static ReadOnlySpan<byte> Unescape(CsvForm form, ReadOnlySpan<byte> content, byte flags)
     {
         if ((flags & CsvTokenizer.Doubled) == 0)
             return content;
         var copy = new byte[content.Length];
-        var written = 0;
-        for (var i = 0; i < content.Length; i++)
-        {
-            copy[written++] = content[i];
-            if (content[i] == CsvTokenizer.Quote)
-                i++;
-        }
-        return copy.AsSpan(0, written);
+        return copy.AsSpan(0, form.Undouble(content, copy));
     }
-
-    private static byte Byte(CsvSeparator separator) => (byte)Character(separator)[0];
 
     private static string Character(CsvSeparator separator) => separator switch
     {
@@ -655,13 +744,15 @@ internal static class CsvSuggester
         return named.Count <= 1 ? string.Concat(named) : $"{string.Join(", ", named.SkipLast(1))} and {named[^1]}";
     }
 
-    private static string Rows(List<int> rows)
+    private static string Rows(List<int> rows) => Places("Row", rows);
+
+    private static string Places(string what, List<int> places)
     {
-        var named = rows.Take(MaxNamed).Select(r => r.ToString(CultureInfo.InvariantCulture)).ToList();
-        if (rows.Count > MaxNamed)
-            named.Add(string.Create(CultureInfo.InvariantCulture, $"{rows.Count - MaxNamed:N0} more"));
+        var named = places.Take(MaxNamed).Select(r => r.ToString(CultureInfo.InvariantCulture)).ToList();
+        if (places.Count > MaxNamed)
+            named.Add(string.Create(CultureInfo.InvariantCulture, $"{places.Count - MaxNamed:N0} more"));
         var list = named.Count <= 1 ? string.Concat(named) : $"{string.Join(", ", named.SkipLast(1))} and {named[^1]}";
-        return (rows.Count == 1 ? "Row " : "Rows ") + list;
+        return $"{what}{(places.Count == 1 ? "" : "s")} {list}";
     }
 
     /// <summary>What is suggested for a column.</summary>

@@ -38,7 +38,7 @@ internal enum CsvFault
 }
 
 /// <summary>
-/// Cuts records into fields under RFC 4180, over bytes: a field in double quotes may hold the
+/// Cuts records into fields under RFC 4180, over bytes: a field in quotes may hold the
 /// separator, a line break and a doubled quote; a record ends at CR LF, LF or CR outside quotes. It
 /// keeps only where each field lies, so no text is made; a record cut short by the end of the bytes
 /// at hand is cut again, from its start, once more bytes have come.
@@ -50,7 +50,6 @@ internal enum CsvFault
 /// </summary>
 internal sealed class CsvTokenizer
 {
-    public const byte Quote = (byte)'"';
     public const byte Cr = (byte)'\r';
     public const byte Lf = (byte)'\n';
 
@@ -63,7 +62,12 @@ internal sealed class CsvTokenizer
     /// <summary>The lowest byte the second byte of a Shift-JIS character may be, <c>@</c>.</summary>
     private const byte FirstAsciiTrailByte = 0x40;
 
+    private readonly CsvForm form;
     private readonly byte separator;
+
+    /// <summary>The quote, when the file has one; what it holds otherwise is not looked at.</summary>
+    private readonly byte quote;
+    private readonly bool quotes;
 
     /// <summary>Whether a byte equal to the separator may be the second of a character: a pipe in Shift-JIS.</summary>
     private readonly bool separatorTrails;
@@ -74,7 +78,9 @@ internal sealed class CsvTokenizer
     private readonly Vector128<byte> separatorVector;
     private readonly Vector128<byte> crVector = Vector128.Create(Cr);
     private readonly Vector128<byte> lfVector = Vector128.Create(Lf);
-    private readonly Vector128<byte> quoteVector = Vector128.Create(Quote);
+
+    /// <summary>The quote sixteen times, or the separator, which ends a field anyway, when there is none.</summary>
+    private readonly Vector128<byte> quoteVector;
 
     private int[] starts = new int[16];
     private int[] lengths = new int[16];
@@ -86,15 +92,20 @@ internal sealed class CsvTokenizer
     /// <summary>The fields held: those of the records appended since <see cref="Clear"/>.</summary>
     private int held;
 
-    public CsvTokenizer(byte separator, CsvEncoding encoding)
+    public CsvTokenizer(CsvForm form, CsvEncoding encoding)
     {
-        this.separator = separator;
+        this.form = form;
+        separator = form.Separator;
+        quotes = form.Quote is not null;
+        quote = form.Quote ?? 0;
+        quoteVector = Vector128.Create(quotes ? quote : separator);
         separatorTrails = encoding.HasAsciiTrailBytes && separator >= FirstAsciiTrailByte;
         separatorVector = Vector128.Create(separator);
         stops[separator] = 1;
         stops[Cr] = 1;
         stops[Lf] = 1;
-        stops[Quote] = 2;
+        if (quotes)
+            stops[quote] = 2;
     }
 
     /// <summary>The fields of the record last cut.</summary>
@@ -126,6 +137,54 @@ internal sealed class CsvTokenizer
     public int Length(int field) => lengths[first + field];
 
     public byte Flags(int field) => flags[first + field];
+
+    /// <summary>Whether the record last cut is an empty line.</summary>
+    public bool IsEmptyLine => FieldCount == 1 && Length(0) == 0 && Flags(0) == 0;
+
+    /// <summary>
+    /// Where the next record begins from <paramref name="pos"/>, a line's beginning: past the comments, and the
+    /// empty lines the Schema skips, <paramref name="lines"/> of them. A comment is a line whatever it holds, a
+    /// quote included. False when the bytes at hand end inside such a line, and <paramref name="next"/> is then
+    /// where it begins.
+    /// </summary>
+    public bool Skip(ReadOnlySpan<byte> data, int pos, bool final, out int next, out int lines)
+    {
+        next = pos;
+        lines = 0;
+        if (form.Comment is null && !form.SkipEmptyLines)
+            return true;
+        while (next < data.Length && (data[next] == form.Comment || (form.SkipEmptyLines && data[next] is Cr or Lf)))
+        {
+            if (!LineAfter(data, next, final, out var after))
+                return false;
+            next = after;
+            lines++;
+        }
+        return true;
+    }
+
+    /// <summary>Where the line after the one <paramref name="pos"/> is in begins: past its CR LF, LF or CR, or the
+    /// end of the file. False when the bytes at hand end before it is told.</summary>
+    public static bool LineAfter(ReadOnlySpan<byte> data, int pos, bool final, out int next)
+    {
+        next = pos;
+        var length = data[pos..].IndexOfAny(Cr, Lf);
+        if (length < 0)
+        {
+            next = final ? data.Length : pos;
+            return final;
+        }
+        var end = pos + length;
+        if (data[end] == Cr)
+        {
+            if (end + 1 == data.Length && !final)
+                return false;
+            if (end + 1 < data.Length && data[end + 1] == Lf)
+                end++;
+        }
+        next = end + 1;
+        return true;
+    }
 
     /// <summary>Lets go of the fields held, to append the records of a new batch.</summary>
     public void Clear() => held = 0;
@@ -162,6 +221,8 @@ internal sealed class CsvTokenizer
         ref var origin = ref MemoryMarshal.GetReference(data);
         var end = data.Length;
         var stop = stops;
+        var quote = this.quote;
+        var quotes = this.quotes;
         var fields = 0;
         var breaks = 0;
         var p = pos;
@@ -174,7 +235,7 @@ internal sealed class CsvTokenizer
             int start;
             int length;
             byte flag;
-            if (p < end && data[p] == Quote)
+            if (quotes && p < end && data[p] == quote)
             {
                 // A quoted field: its content runs to a quote that is not doubled. The line breaks in
                 // it are counted on the way, CR LF as one.
@@ -203,7 +264,7 @@ internal sealed class CsvTokenizer
                         for (; q < end; q++)
                         {
                             var c = data[q];
-                            if (c == Quote || c == Cr || c == Lf)
+                            if (c == quote || c == Cr || c == Lf)
                             {
                                 at = q;
                                 break;
@@ -213,7 +274,7 @@ internal sealed class CsvTokenizer
                             return final ? Fault(CsvFault.Unclosed, p, fields) : CutResult.NeedMore;
                     }
                     var found = data[at];
-                    if (found != Quote)
+                    if (found != quote)
                     {
                         // CR, LF, or the LF of a CR LF already counted at its CR.
                         if (found == Cr || at == start || data[at - 1] != Cr)
@@ -223,7 +284,7 @@ internal sealed class CsvTokenizer
                     }
                     if (at + 1 < end)
                     {
-                        if (data[at + 1] != Quote)
+                        if (data[at + 1] != quote)
                         {
                             q = at;
                             break;
@@ -294,7 +355,7 @@ internal sealed class CsvTokenizer
                         break;
                     q++;
                 }
-                if (q < end && data[q] == Quote)
+                if (quotes && q < end && data[q] == quote)
                     return Fault(CsvFault.QuoteInside, q, fields);
                 if (q == end && !final)
                     return CutResult.NeedMore;

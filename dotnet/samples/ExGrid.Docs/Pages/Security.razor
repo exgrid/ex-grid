@@ -166,6 +166,7 @@
         <p>
             A packed file can be small and hold much. A buffer that claims more than its bytes can hold is refused before it
             is given memory (<code>@@ex-grid/data</code>), but one that truly unpacks to very much is unpacked, up to 2 GB.
+            A CSV packed with gzip is refused past the limit you set (<code>MaxUnpackedBytes</code>), which is 2 GiB when you set none.
             Set a limit on the size of the files your application takes, above all on a server, where one request that runs
             out of memory harms the others. <a href="data/files">File formats</a> lists what is read.
         </p>

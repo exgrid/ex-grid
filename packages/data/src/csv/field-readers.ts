@@ -43,6 +43,9 @@ export interface Refusal {
 export class CsvBatch {
     readonly data: Uint8Array;
     readonly decoding: Decoding;
+    /** A quote as a quoted field writes it, twice, and as it is read. */
+    readonly #twice: string;
+    readonly #quote: string;
     /** Where each field held begins in the file, how long it is, and what it is written with. */
     starts: Float64Array = new Float64Array(0);
     lengths: Int32Array = new Int32Array(0);
@@ -58,9 +61,11 @@ export class CsvBatch {
     #charStarts: Int32Array | undefined;
     #charEnds: Int32Array | undefined;
 
-    constructor(data: Uint8Array, decoding: Decoding) {
+    constructor(data: Uint8Array, decoding: Decoding, quote: number) {
         this.data = data;
         this.decoding = decoding;
+        this.#quote = quote < 0 ? '' : String.fromCharCode(quote);
+        this.#twice = this.#quote + this.#quote;
     }
 
     /** Takes the `records` records of `width` fields the tokenizer holds, the first of which begins at `from`. */
@@ -91,7 +96,7 @@ export class CsvBatch {
         } else {
             value = text.slice(int32At(this.#charStarts, index), int32At(this.#charEnds, index));
         }
-        return value !== undefined && (byteAt(this.flags, index) & doubled) !== 0 ? value.replaceAll('""', '"') : value;
+        return value !== undefined && (byteAt(this.flags, index) & doubled) !== 0 ? this.#undoubled(value) : value;
     }
 
     /** Field `index` as a refusal shows it: its text, or its bytes decoded leniently when they are not valid. */
@@ -100,7 +105,11 @@ export class CsvBatch {
         if (text !== undefined) return shown(text);
         const start = doubleAt(this.starts, index);
         const lenient = this.decoding.lenient(this.data.subarray(start, start + int32At(this.lengths, index)));
-        return shown((byteAt(this.flags, index) & doubled) !== 0 ? lenient.replaceAll('""', '"') : lenient);
+        return shown((byteAt(this.flags, index) & doubled) !== 0 ? this.#undoubled(lenient) : lenient);
+    }
+
+    #undoubled(text: string): string {
+        return text.replaceAll(this.#twice, this.#quote);
     }
 
     #decode(): void {
@@ -220,7 +229,7 @@ class TextFieldReader extends FieldReader {
         this.#builder = builder;
         this.#isKey = isKey;
         this.#encoding = batch.decoding.name;
-        this.#byBytes = batch.decoding.encoding === 'utf-8';
+        this.#byBytes = batch.decoding.oneWay;
         this.#cache = new ByteTextCache(batch.data, this.#byBytes);
         this.#codes = new Int32Array(records);
     }

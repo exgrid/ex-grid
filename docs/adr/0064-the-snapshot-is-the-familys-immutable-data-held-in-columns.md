@@ -180,9 +180,11 @@ they hold for every reader.**
   - Headers are matched exactly. A refusal names the near spelling it found ("the header has
     'notional'").
   - An Integer column refuses `12.0`.
-  - An empty line among records is refused.
+  - An empty line among records is refused. *(Since ADR-1001, 2026-12-26: unless the Schema skips them. One after the
+    last record is none.)*
   - A file that starts with a UTF-16 byte-order mark is refused by name. The decision lists UTF-8
-    and Shift-JIS, and a file in another encoding is better refused than misread.
+    and Shift-JIS, and a file in another encoding is better refused than misread. *(Since ADR-1001, 2026-12-26: read by that
+    mark, and in Windows-1252 as declared.)*
 - **Each date is read in its culture's own calendar**, so a Thai `2569` is the year 2026. A date
   is the clock it shows: a format with `Z` or `GMT` keeps the clock, and never converts to the
   machine's zone. A format with no year, or an offset with no date, is refused when the Schema is

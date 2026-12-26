@@ -12,9 +12,14 @@ import { foldCase } from '../../../shared/src/text-casing';
  * `|`, that systems other than Excel export with. */
 export type CsvSeparator = 'comma' | 'tab' | 'semicolon' | 'pipe';
 
-/** The encoding of a file that does not begin with UTF-8's byte-order mark. Text is decoded strictly: bytes
- * not valid in it are refused by row and column, never read as replacement characters. */
-export type CsvEncoding = 'utf-8' | 'shift-jis';
+/** The character a field that holds a separator or a line break is written between: a double quote, as RFC 4180 and
+ * Excel write it, a single one, or none, in a file that quotes nothing, where either is a character like any other. */
+export type CsvQuote = 'double' | 'single' | 'none';
+
+/** The encoding of a file that does not begin with a byte-order mark. `utf-16le` is what Excel saves as "Unicode
+ * Text", with a mark, and `windows-1252` what it saves as "CSV" in Western Europe and the Americas. Text is decoded
+ * strictly: bytes not valid in it are refused by row and column, never read as replacement characters. */
+export type CsvEncoding = 'utf-8' | 'shift-jis' | 'utf-16le' | 'utf-16be' | 'windows-1252';
 
 /** One column of a {@link CsvSchema}: which field of the file it is, the Snapshot column it becomes, and how
  * its text is read. An empty field is a Blank in every kind, quoted or not, as Excel reads it; so is each
@@ -60,7 +65,8 @@ export interface CsvColumn {
 }
 
 /** How a CSV is read into a Snapshot (ADR-0064): declared, never guessed. Quoting follows RFC 4180, and a
- * record ends at CR LF, LF or CR outside quotes. */
+ * record ends at CR LF, LF or CR outside quotes. Empty lines after the last record are not records, unless the file
+ * has one column, where each is a Blank. A file packed with gzip is unpacked as it is read (ADR-1001). */
 export interface CsvSchema {
     /** The columns to read, in the order the Snapshot holds them. A column of the file none matches is skipped. */
     readonly columns: readonly CsvColumn[];
@@ -68,8 +74,19 @@ export interface CsvSchema {
     readonly separator?: CsvSeparator;
     /** Whether the file's first record is a header row naming its columns; true when left out. */
     readonly hasHeader?: boolean;
-    /** The encoding of a file that does not begin with UTF-8's byte-order mark; UTF-8 when left out. */
+    /** The encoding of a file that does not begin with a byte-order mark; UTF-8 when left out. A file that begins
+     * with UTF-8's mark or UTF-16's is read as its mark says. */
     readonly encoding?: CsvEncoding;
+    /** The character a field is quoted with; `double` when left out. */
+    readonly quote?: CsvQuote;
+    /** The lines at the top of the file that are not of the table, such as a report's title: they are skipped,
+     * whatever they hold, before the header is read. None when left out. */
+    readonly skipLines?: number;
+    /** The character a line that is a comment begins with, `#` say: such a line is skipped wherever a record would
+     * begin. One punctuation character of ASCII that begins no quoted field and no number; none when left out. */
+    readonly comment?: string;
+    /** Whether an empty line between records is skipped, rather than refused; false when left out. */
+    readonly skipEmptyLines?: boolean;
     /** The texts that are a Blank, besides the empty field, in every column that declares none of its own. */
     readonly blankText?: readonly string[];
     /** The name of the Text or Integer column whose value tells each record from every other. A Blank key, and
@@ -95,7 +112,25 @@ export const csvExcelFalse: readonly string[] = Object.freeze(['FALSE']);
 
 /** An encoding's name, as a refusal names it. */
 export function encodingName(encoding: CsvEncoding): string {
-    return encoding === 'utf-8' ? 'UTF-8' : 'Shift-JIS';
+    switch (encoding) {
+        case 'utf-8': return 'UTF-8';
+        case 'shift-jis': return 'Shift-JIS';
+        case 'utf-16le':
+        case 'utf-16be': return 'UTF-16';
+        case 'windows-1252': return 'Windows-1252';
+        default: return encoding satisfies never;
+    }
+}
+
+/** How a file's bytes are cut into records: the character codes that part them. */
+export interface CsvForm {
+    /** The separator's character code. */
+    readonly separator: number;
+    /** The quote's character code, or -1 where nothing is quoted. */
+    readonly quote: number;
+    /** The character code a comment line begins with, or -1 for none. */
+    readonly comment: number;
+    readonly skipEmptyLines: boolean;
 }
 
 /** A column checked, with what it reads copied. */
@@ -119,8 +154,9 @@ export interface PlannedColumn {
 /** A Schema checked before any byte is read. */
 export interface CsvPlan {
     readonly columns: readonly PlannedColumn[];
-    /** The separator's character code. */
-    readonly separator: number;
+    readonly form: CsvForm;
+    /** The lines skipped at the top of the file. */
+    readonly skipLines: number;
     readonly hasHeader: boolean;
     readonly encoding: CsvEncoding;
     /** The Record Key's place among the columns, or -1. */
@@ -130,7 +166,16 @@ export interface CsvPlan {
 
 const kinds: readonly string[] = ['text', 'decimal', 'double', 'integer', 'date', 'boolean'];
 
-const encodings: readonly string[] = ['utf-8', 'shift-jis'];
+const encodings: readonly string[] = ['utf-8', 'shift-jis', 'utf-16le', 'utf-16be', 'windows-1252'];
+
+/** The encoding declared, UTF-8 when none is. */
+export function encodingOf(encoding: CsvEncoding | undefined): CsvEncoding {
+    if (encoding === undefined) return 'utf-8';
+    if (!encodings.includes(encoding)) {
+        throw wrong(`The encoding ${JSON.stringify(encoding)} is not one a CSV is read in: 'utf-8', 'shift-jis', 'utf-16le', 'utf-16be' or 'windows-1252'.`);
+    }
+    return encoding;
+}
 
 function wrong(message: string): TypeError {
     return new TypeError(message);
@@ -166,6 +211,37 @@ export function separatorCode(separator: CsvSeparator | undefined): number {
     }
 }
 
+/** The byte a quote is, a double one when none is declared, or -1 where nothing is quoted. */
+export function quoteCode(quote: CsvQuote | undefined): number {
+    switch (quote) {
+        case undefined:
+        case 'double': return 0x22;
+        case 'single': return 0x27;
+        case 'none': return -1;
+        default: throw wrong(`The quote '${String(quote satisfies never)}' is not one a CSV is read with: 'double', 'single' or 'none'.`);
+    }
+}
+
+/** What a comment may not begin with beside the separator: what begins a word, a number or a quoted field. */
+const beginsAValue = /^[0-9A-Za-z "'+\-.(]$/;
+
+/** The byte a comment line begins with, or -1 for none. */
+export function commentCode(comment: string | undefined, separator: number): number {
+    if (comment === undefined) return -1;
+    const code = typeof comment === 'string' && comment.length === 1 ? comment.charCodeAt(0) : -1;
+    if (code <= 0x20 || code >= 0x7f || beginsAValue.test(comment) || code === separator) {
+        throw wrong(`The comment character ${JSON.stringify(comment)} is not one that tells a comment from a record: it is one punctuation character of ASCII, such as '#', other than the separator, a quote and what a number begins with.`);
+    }
+    return code;
+}
+
+/** The lines skipped at the top of the file, none when none are declared. */
+export function skippedLinesOf(lines: number | undefined): number {
+    if (lines === undefined) return 0;
+    if (!Number.isSafeInteger(lines) || lines < 0 || lines > 0x7fff_ffff) throw wrong(`The lines skipped at the top of the file are a whole number from 0, not ${JSON.stringify(lines)}.`);
+    return lines;
+}
+
 /** Checks `schema` and copies what it declares; a Schema that contradicts itself is refused with a `TypeError`. */
 export function csvPlan(schema: CsvSchema): CsvPlan {
     if (!isList(schema.columns) || schema.columns.length === 0) throw wrong('A Schema declares at least one column.');
@@ -173,8 +249,16 @@ export function csvPlan(schema: CsvSchema): CsvPlan {
     const declaredHeader: unknown = schema.hasHeader;
     if (declaredHeader !== undefined && typeof declaredHeader !== 'boolean') throw wrong(`The Schema's hasHeader is ${JSON.stringify(declaredHeader)}, where it is true or false.`);
     const hasHeader = schema.hasHeader === undefined ? true : schema.hasHeader;
-    const encoding = schema.encoding === undefined ? 'utf-8' : schema.encoding;
-    if (!encodings.includes(encoding)) throw wrong(`The encoding '${encoding}' is not one a CSV is read in: 'utf-8' or 'shift-jis'.`);
+    const encoding = encodingOf(schema.encoding);
+    const declaredEmpty: unknown = schema.skipEmptyLines;
+    if (declaredEmpty !== undefined && typeof declaredEmpty !== 'boolean') throw wrong(`The Schema's skipEmptyLines is ${JSON.stringify(declaredEmpty)}, where it is true or false.`);
+    const form: CsvForm = Object.freeze({
+        separator,
+        quote: quoteCode(schema.quote),
+        comment: commentCode(schema.comment, separator),
+        skipEmptyLines: declaredEmpty === true,
+    });
+    const skipLines = skippedLinesOf(schema.skipLines);
     const schemaBlanks = texts(schema.blankText, "The Schema's blank texts");
 
     const names = new Set<string>();
@@ -247,7 +331,7 @@ export function csvPlan(schema: CsvSchema): CsvPlan {
             throw wrong(`Only a Text or an Integer column can be the Record Key; '${key.name}' is ${kindName(key.kind)}.`);
         }
     }
-    return Object.freeze({ columns: Object.freeze(columns), separator, hasHeader, encoding, keyOrdinal, recordKey: schema.recordKey });
+    return Object.freeze({ columns: Object.freeze(columns), form, skipLines, hasHeader, encoding, keyOrdinal, recordKey: schema.recordKey });
 }
 
 /** A kind as C#'s SnapshotKind names it. */

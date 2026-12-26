@@ -218,14 +218,6 @@ public class CsvRefusalTests
         Assert.Equal(0, Read(Texts("A") with { HasHeader = false }, "").RowCount);
     }
 
-    [Fact] // ADR-0064: a file that begins with UTF-16's byte-order mark is refused, since a CSV is read in UTF-8 or Shift-JIS
-    public void A_utf16_file_is_refused()
-    {
-        var file = System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes("A\nx\n")).ToArray();
-
-        Assert.Equal("The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares UTF-8.", Refusal(Texts("A"), file).Message);
-    }
-
     [Fact] // ADR-0064: a record longer than any spreadsheet writes is refused as a quote left open, rather than read into memory whole
     public void A_record_too_long_to_be_one_is_refused()
     {

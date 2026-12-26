@@ -150,24 +150,34 @@ public class CsvReadCaseTests
         if (written["hasHeader"] is { } hasHeader)
             schema = schema with { HasHeader = (bool)hasHeader };
         if (written["encoding"] is { } encoding)
-        {
-            schema = schema with
-            {
-                Encoding = (string)encoding! switch
-                {
-                    "utf-8" => CsvEncoding.Utf8,
-                    "shift-jis" => CsvEncoding.ShiftJis,
-                    var other => throw new InvalidOperationException($"\"{other}\" is not an encoding the cases name."),
-                },
-            };
-        }
+            schema = schema with { Encoding = EncodingNamed((string)encoding!) ?? throw new InvalidOperationException($"{encoding.ToJsonString()} is not an encoding the cases name.") };
+        if (written["quote"] is { } quote)
+            schema = schema with { Quote = Enum.Parse<CsvQuote>((string)quote!, ignoreCase: true) };
+        if (written["skipLines"] is { } skipLines)
+            schema = schema with { SkipLines = (int)skipLines };
+        if (written["comment"] is { } comment)
+            schema = schema with { Comment = ((string)comment!)[0] };
+        if (written["skipEmptyLines"] is { } skipEmptyLines)
+            schema = schema with { SkipEmptyLines = (bool)skipEmptyLines };
         return schema;
     }
+
+    /// <summary>The encoding the TypeScript `CsvEncoding` names so, or <see langword="null"/>.</summary>
+    internal static CsvEncoding? EncodingNamed(string name) => name switch
+    {
+        "utf-8" => CsvEncoding.Utf8,
+        "shift-jis" => CsvEncoding.ShiftJis,
+        "utf-16le" => CsvEncoding.Utf16LittleEndian,
+        "utf-16be" => CsvEncoding.Utf16BigEndian,
+        "windows-1252" => CsvEncoding.Windows1252,
+        _ => null,
+    };
 
     private static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
 
     /// <summary>The file, as the case writes it: a list of pieces, each UTF-8 text, <c>{"hex": "ef bb bf"}</c>
-    /// bytes, or <c>{"repeat": "1\n", "times": 1024}</c> UTF-8 text written that many times.</summary>
+    /// bytes, <c>{"base64": "H4sI…"}</c> bytes, <c>{"utf-16le": "A,B\n"}</c> or <c>{"utf-16be": "A,B\n"}</c>
+    /// text in UTF-16, or <c>{"repeat": "1\n", "times": 1024}</c> UTF-8 text written that many times.</summary>
     internal static byte[] Bytes(JsonNode file)
     {
         var bytes = new List<byte>();
@@ -180,6 +190,15 @@ public class CsvReadCaseTests
                     break;
                 case JsonObject hex when hex["hex"] is { } written:
                     bytes.AddRange(Convert.FromHexString(((string)written!).Replace(" ", "", StringComparison.Ordinal)));
+                    break;
+                case JsonObject base64 when base64["base64"] is { } written:
+                    bytes.AddRange(Convert.FromBase64String((string)written!));
+                    break;
+                case JsonObject low when low["utf-16le"] is { } written:
+                    bytes.AddRange(Encoding.Unicode.GetBytes((string)written!));
+                    break;
+                case JsonObject high when high["utf-16be"] is { } written:
+                    bytes.AddRange(Encoding.BigEndianUnicode.GetBytes((string)written!));
                     break;
                 case JsonObject repeat:
                     var once = Encoding.UTF8.GetBytes((string)Must(repeat, "repeat")!);

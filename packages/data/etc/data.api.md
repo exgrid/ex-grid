@@ -212,10 +212,10 @@ export interface CsvColumnSuggestion {
 }
 
 // @public
-export type CsvDoubt = 'empty' | 'leadingZeros' | 'bothSeparators' | 'ambiguousSeparator' | 'mixedDateFormats' | 'dayOrMonth' | 'mixedKinds' | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount';
+export type CsvDoubt = 'empty' | 'leadingZeros' | 'bothSeparators' | 'ambiguousSeparator' | 'mixedDateFormats' | 'dayOrMonth' | 'mixedKinds' | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount' | 'skippedLines' | 'emptyLines';
 
 // @public
-export type CsvEncoding = 'utf-8' | 'shift-jis';
+export type CsvEncoding = 'utf-8' | 'shift-jis' | 'utf-16le' | 'utf-16be' | 'windows-1252';
 
 // @public
 export const csvExcelFalse: readonly string[];
@@ -233,13 +233,20 @@ export interface CsvMark {
 }
 
 // @public
+export type CsvQuote = 'double' | 'single' | 'none';
+
+// @public
 export interface CsvSchema {
     readonly blankText?: readonly string[];
     readonly columns: readonly CsvColumn[];
+    readonly comment?: string;
     readonly encoding?: CsvEncoding;
     readonly hasHeader?: boolean;
+    readonly quote?: CsvQuote;
     readonly recordKey?: string;
     readonly separator?: CsvSeparator;
+    readonly skipEmptyLines?: boolean;
+    readonly skipLines?: number;
 }
 
 // @public
@@ -256,12 +263,15 @@ export interface CsvSuggestion {
 
 // @public
 export interface CsvSuggestionOptions {
+    readonly comment?: string;
     readonly culture?: string;
     readonly encoding?: CsvEncoding;
     readonly hasHeader?: boolean;
+    readonly quote?: CsvQuote;
     readonly rows?: number;
     readonly separator?: CsvSeparator;
     readonly signal?: AbortSignal;
+    readonly skipLines?: number;
 }
 
 // @public
@@ -720,6 +730,7 @@ export interface SnapshotProgress {
 
 // @public
 export interface SnapshotReadOptions {
+    readonly maxUnpackedBytes?: number;
     readonly onProgress?: (progress: SnapshotProgress) => void;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;

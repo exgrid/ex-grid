@@ -20,9 +20,9 @@ export function useDataFile(): { opened: OpenedFile; open: (file: DataFile | Fil
         const show = (next: OpenedFile): void => { if (turn === latest.current) setOpened(next); };
         try {
             const bytes = file instanceof File ? new Uint8Array(await file.arrayBuffer()) : await fetchFile(file);
-            const snapshot = await readDataFile(file.name, bytes);
+            const { snapshot, notes } = await readDataFile(file.name, bytes);
             show({
-                status: `${file.name}: ${snapshot.rowCount.toLocaleString('en-US')} rows, ${String(snapshot.columns.length)} columns, ${bytes.byteLength.toLocaleString('en-US')} bytes.`,
+                status: `${file.name}: ${snapshot.rowCount.toLocaleString('en-US')} rows, ${String(snapshot.columns.length)} columns, ${[`${bytes.byteLength.toLocaleString('en-US')} bytes.`, ...notes].join(' ')}`,
                 grid: { source: GridSource.from(snapshotRows(snapshot)), columns: snapshotColumns(snapshot) },
             });
         } catch (refused) {
