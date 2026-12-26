@@ -44,7 +44,7 @@
     <MudText Typo="Typo.caption" Class="mud-ex-pivot-note">@View.Note</MudText>
     @if (View.Refusal is { } refusal)
     {
-        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
     }
     <div class="mud-ex-pivot-calculated-commands">
         @foreach (var command in View.Commands)
