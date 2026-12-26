@@ -5,9 +5,9 @@
 // from one — the column, and the line of the file the record begins on, in ExGrid.Data's words, which the
 // shared cases under tests/cases/data hold both languages to.
 //
-// The bytes are cut without decoding them: the separator, CR, LF and the quote are ASCII, and in UTF-8 and
-// Shift-JIS no byte of a multi-byte character is any of them. The fields are then read column by column
-// (field-readers.ts), from their bytes where those are enough.
+// The bytes are cut without decoding them: the separator, CR, LF and the quote are ASCII, and no byte of a
+// multi-byte character is any of them but a pipe, in Shift-JIS, which the tokenizer tells apart. The fields are
+// then read column by column (field-readers.ts), from their bytes where those are enough.
 
 import { elementAt } from '../must';
 import { Pacer, type SnapshotReadOptions } from '../pacer';
@@ -104,7 +104,7 @@ class CsvRead {
         this.#plan = plan;
         this.#data = data;
         this.#decoding = new Decoding(encoding);
-        this.#tokenizer = new Tokenizer(data, plan.separator);
+        this.#tokenizer = new Tokenizer(data, plan.separator, encoding);
         this.#batch = new CsvBatch(data, this.#decoding);
         this.#builders = plan.columns.map(column => builderOf(column.kind, column.name, column.caption));
         this.#readers = plan.columns.map((column, c) => fieldReader(column, elementAt(this.#builders, c), this.#batch, batchSize, c === plan.keyOrdinal));

@@ -23,6 +23,7 @@ ExGrid.Data.ComputedColumn.RatioOfSums(ExGrid.Data.Snapshot! snapshot, System.Co
 ExGrid.Data.ComputedSnapshot
 ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedBlanks!>!
 ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
+ExGrid.Data.CsvSeparator.Pipe = 3 -> ExGrid.Data.CsvSeparator
 ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
 ExGrid.Data.DataShapeColumn.Computed.init -> void
 ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?

@@ -107,7 +107,8 @@ The four ways in:
      a Held Culture gives the family's Culture Table's separators, signs and names, the same on every machine;
      any other culture gives the machine's, as before. Since 2026-12-08 the Script Core's reader does the same:
      a Held Culture from `@ex-grid/data`'s copy of the table, any other from the browser's `Intl`.)* It also declares the strings that count as a Blank, such as `NULL` or `-`.
-   - **For the file**, it declares the encoding, the separator (comma, tab or semicolon), and
+   - **For the file**, it declares the encoding, the separator (comma, tab or semicolon; a pipe too
+     since 2026-12-26, below), and
      whether a header row comes first. Quoting follows RFC 4180.
    - **An empty field is a Blank, in every kind** (Q55), as Excel reads it.
    - **A declared column missing from the header is refused by name.** A column the Schema does not
@@ -237,6 +238,20 @@ they hold for every reader.**
   for every way in.
 - **The refusal named is the first record's, then the first declared column's**, as it was. Reading by columns would
   name the first column's; so once a record is refused, the columns after it are read only up to that record.
+
+*(2026-12-26, asked for by the user: a CSV may be separated by pipes.)*
+
+- **A pipe, `|`, is a fourth separator**, in `ExGrid.Data` and in `@ex-grid/data`. The first three are what Excel
+  writes. Trading and banking systems export with pipes, because an amount or a name seldom holds one. The set stays
+  closed: a separator is one of four names, never any character the Consumer writes, so a quote, a digit or a
+  character of two bytes cannot be declared as one.
+- **In Shift-JIS a pipe is told from the second byte of a character.** That byte may be any from `@` up, so it may be
+  a pipe's, as it is in `ポ` (`83 7C`), the first character of the Japanese for a pound, a position and a portfolio.
+  Cut at every such byte, a field would end inside its character. The comma, the tab, the semicolon, the quote and
+  the line ends lie below `@`, which is why the bytes could be cut unread until now. A pipe is a separator there only
+  when the bytes before it that could begin a character pair up. UTF-8 has no such byte.
+- **A suggestion tries a pipe last**, under the rules that stood. A file every record of which splits evenly at a
+  pipe, and at no other, is suggested with it; it was suggested with a comma before, as one column.
 
 ## One package, family-wide, adopted one product at a time
 

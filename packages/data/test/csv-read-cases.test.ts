@@ -54,8 +54,8 @@ function columnOf(value: Json): CsvColumn {
     };
 }
 
-function separatorOf(value: Json): 'comma' | 'tab' | 'semicolon' {
-    if (value === 'comma' || value === 'tab' || value === 'semicolon') return value;
+function separatorOf(value: Json): 'comma' | 'tab' | 'semicolon' | 'pipe' {
+    if (value === 'comma' || value === 'tab' || value === 'semicolon' || value === 'pipe') return value;
     throw new Error(`${JSON.stringify(value)} is not a separator the cases name.`);
 }
 

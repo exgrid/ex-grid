@@ -147,14 +147,15 @@ public class CsvTests
         Assert.Equal([1L, 2L], Values(snapshot, "Qty"));
     }
 
-    [Theory] // ADR-0064: the separator is as declared: a comma, a tab or a semicolon
+    [Theory] // ADR-0064: the separator is as declared: a comma, a tab, a semicolon or a pipe
     [InlineData(CsvSeparator.Comma, ",")]
     [InlineData(CsvSeparator.Tab, "\t")]
     [InlineData(CsvSeparator.Semicolon, ";")]
+    [InlineData(CsvSeparator.Pipe, "|")]
     public void The_separator_is_as_declared(CsvSeparator separator, string character)
     {
         var schema = Texts("A", "B") with { Separator = separator };
-        var others = string.Concat(",\t;".Where(c => c.ToString() != character));
+        var others = string.Concat(",\t;|".Where(c => c.ToString() != character));
 
         var snapshot = Read(schema, $"A{character}B\nx{others}y{character}z\n");
 

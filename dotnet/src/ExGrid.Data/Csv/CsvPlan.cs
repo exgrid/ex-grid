@@ -20,7 +20,8 @@ internal sealed class CsvPlan
         {
             CsvSeparator.Comma => (byte)',',
             CsvSeparator.Tab => (byte)'\t',
-            _ => (byte)';',
+            CsvSeparator.Semicolon => (byte)';',
+            _ => (byte)'|',
         };
     }
 
@@ -45,7 +46,7 @@ internal sealed class CsvPlan
         if (schema.Columns is null || schema.Columns.Count == 0)
             throw Wrong("A Schema declares at least one column.");
         if (!Enum.IsDefined(schema.Separator))
-            throw Wrong($"The separator {(int)schema.Separator} is not one a CSV is read with: a comma, a tab or a semicolon.");
+            throw Wrong($"The separator {(int)schema.Separator} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.");
         if (schema.Encoding is null)
             throw Wrong("The Schema declares no encoding.");
         var schemaBlanks = Texts(schema.BlankText, "The Schema's blank texts") ?? [];

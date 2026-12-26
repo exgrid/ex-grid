@@ -73,6 +73,10 @@ public sealed class CsvEncoding
     /// reader decodes itself.</summary>
     internal Encoding? Strict { get; }
 
+    /// <summary>Whether a character may take two bytes whose second is an ASCII character's, from <c>@</c>
+    /// up, as in Shift-JIS. In UTF-8 no byte of a longer character is.</summary>
+    internal bool HasAsciiTrailBytes => Strict is not null;
+
     /// <summary>The decoder that shows invalid bytes as replacement characters, for a refusal's
     /// message only.</summary>
     internal Encoding Lenient { get; }

@@ -144,7 +144,7 @@ internal sealed class CsvRead : IFieldContext
 
     private readonly CsvPlan plan;
     private readonly ColumnBuilder[] targets;
-    private readonly CsvTokenizer tokenizer;
+    private CsvTokenizer tokenizer;
     private readonly int[] fieldOf;
     private readonly long[] lines = new long[Batch];
     private FieldReader[] readers = [];
@@ -172,7 +172,7 @@ internal sealed class CsvRead : IFieldContext
         }
         if (plan.KeyOrdinal >= 0)
             builder.Key(plan.Columns[plan.KeyOrdinal].Name);
-        tokenizer = new CsvTokenizer(plan.Separator);
+        tokenizer = new CsvTokenizer(plan.Separator, plan.Schema.Encoding);
         fieldOf = new int[targets.Length];
         headerPending = plan.Schema.HasHeader;
         Encoding = plan.Schema.Encoding;
@@ -189,6 +189,8 @@ internal sealed class CsvRead : IFieldContext
     /// <summary>Starts reading in <paramref name="encoding"/>, which the file's preamble settled.</summary>
     public void Begin(CsvEncoding encoding)
     {
+        if (encoding != Encoding)
+            tokenizer = new CsvTokenizer(plan.Separator, encoding);
         Encoding = encoding;
         readers = new FieldReader[targets.Length];
         for (var c = 0; c < targets.Length; c++)

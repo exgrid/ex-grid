@@ -1833,6 +1833,331 @@
       }
     },
     {
+      "name": "ADR-0064 (Q33): the separator is a pipe when it splits every record alike",
+      "file": [
+        "A|B\n1,5|2,5\n3|4\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "decimal",
+              "decimalPoint": ","
+            },
+            {
+              "name": "B",
+              "kind": "decimal",
+              "decimalPoint": ","
+            }
+          ],
+          "separator": "pipe",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1,5",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2,5",
+              "4"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-0064 (Q33): the separator is a pipe where the amounts hold commas and the header none",
+      "file": [
+        "Id|Net|Gross\nT1|1,234|2,000.50\nT2|3,456|7,000\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Id",
+              "kind": "text"
+            },
+            {
+              "name": "Net",
+              "kind": "integer",
+              "thousandsSeparator": ","
+            },
+            {
+              "name": "Gross",
+              "kind": "decimal",
+              "thousandsSeparator": ","
+            }
+          ],
+          "separator": "pipe",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "T1",
+              "T2"
+            ]
+          },
+          {
+            "marks": [
+              {
+                "doubt": "ambiguousSeparator",
+                "note": "'1,234' (row 1) reads as 1234 with '.' as the decimal point, and as 1.234 with ','; '.' is suggested."
+              }
+            ],
+            "isUnclear": true,
+            "examples": [
+              "1,234",
+              "3,456"
+            ]
+          },
+          {
+            "marks": [
+              {
+                "doubt": "bothSeparators",
+                "note": "'2,000.50' (row 1) is written with both ',' and '.'; '.' is read as the decimal point and ',' as the thousands separator."
+              }
+            ],
+            "isUnclear": true,
+            "examples": [
+              "2,000.50",
+              "7,000"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-0064 (Q33): a comma and a pipe that split alike with text alone take the comma, the invariant list separator",
+      "file": [
+        "A,B|C,D\nx,y|z,w\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "text"
+            },
+            {
+              "name": "B|C",
+              "kind": "text"
+            },
+            {
+              "name": "D",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "x"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "y|z"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "w"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "separator",
+            "note": "Every record splits evenly at a comma and at a pipe; a comma is suggested, since the fields read alike under each and it is the culture's list separator."
+          },
+          {
+            "doubt": "header",
+            "note": "Every column holds text, so whether the first record is a header row cannot be told; it is taken as one."
+          }
+        ],
+        "sampledRows": 1,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-0064 (Q33): a semicolon and a pipe that split alike with text alone, neither the culture's list separator, take the semicolon",
+      "file": [
+        "A;B|C\nx;y|z\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "text"
+            },
+            {
+              "name": "B|C",
+              "kind": "text"
+            }
+          ],
+          "separator": "semicolon",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "x"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "y|z"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "separator",
+            "note": "Every record splits evenly at a semicolon and at a pipe; a semicolon is suggested, though the fields read alike under each and the culture's list separator is none of them."
+          },
+          {
+            "doubt": "header",
+            "note": "Every column holds text, so whether the first record is a header row cannot be told; it is taken as one."
+          }
+        ],
+        "sampledRows": 1,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-0064 (Q33): a Shift-JIS file of pipes is suggested, a character whose second byte is a pipe's left whole",
+      "file": [
+        {
+          "hex": "83 7c 83 57 83 56 83 87 83 93 7c 90 94 97 ca 0a 83 7c 83 93 83 68 7c 31 0a 83 8d 83 93 83 4f 7c 32 0a"
+        }
+      ],
+      "options": {
+        "encoding": "shift-jis"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "ポジション",
+              "kind": "text"
+            },
+            {
+              "name": "数量",
+              "kind": "integer"
+            }
+          ],
+          "separator": "pipe",
+          "hasHeader": true,
+          "encoding": "shift-jis"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "ポンド",
+              "ロング"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-0064 (Q33): a character whose second byte is a pipe's is no pipe in a Shift-JIS file of commas",
+      "file": [
+        {
+          "hex": "83 7c 83 57 83 56 83 87 83 93 2c 90 94 97 ca 0a 83 7c 83 93 83 68 2c 31 0a 83 7c 81 5b 83 67 83 74 83 48 83 8a 83 49 2c 32 0a"
+        }
+      ],
+      "options": {
+        "encoding": "shift-jis"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "ポジション",
+              "kind": "text"
+            },
+            {
+              "name": "数量",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "shift-jis"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "ポンド",
+              "ポートフォリオ"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
       "name": "ADR-0064 (Q33): two separators that split alike are settled by the typed fields",
       "file": [
         "A,B;C\n1,2;3\n4,5;6\n"
@@ -3528,7 +3853,7 @@
         "A\n1\n"
       ],
       "options": {
-        "separator": "pipe"
+        "separator": "colon"
       },
       "expect": {
         "refused": "argument"

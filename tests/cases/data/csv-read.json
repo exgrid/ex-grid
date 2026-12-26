@@ -2553,6 +2553,218 @@
       }
     },
     {
+      "name": "ADR-0064: a pipe separates fields where the Schema says so, and stands in a quoted one",
+      "schema": {
+        "separator": "pipe",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A|B\n1,5;x\ty|\"p|q\"\n|\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "1,5;x\ty",
+              null
+            ],
+            "dictionary": [
+              "1,5;x\ty"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "p|q",
+              null
+            ],
+            "dictionary": [
+              "p|q"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a record of too many fields between pipes is refused by its row",
+      "schema": {
+        "separator": "pipe",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A|B\nx|y\nx|y|\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the record has 3 fields where the header has 2 (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: in Shift-JIS a pipe is told from the second byte of a character that is a pipe's",
+      "schema": {
+        "separator": "pipe",
+        "encoding": "shift-jis",
+        "columns": [
+          {
+            "name": "ポジション",
+            "kind": "text"
+          },
+          {
+            "name": "数量",
+            "kind": "integer"
+          },
+          {
+            "name": "通貨",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "83 7c 83 57 83 56 83 87 83 93 7c 90 94 97 ca 7c 92 ca 89 dd 0a 83 8d 83 93 83 4f 7c 31 7c 83 7c 83 93 83 68 0a 83 83 83 7c 7c 32 7c 83 7c 0a 22 83 7c 7c 83 7c 22 7c 33 7c 83 7c 83 7c 0a b1 7c 34 7c 83 83 0a 83 83 7c 35 7c 98 9f 98 af 83 7c 0a 7c 36 7c b1 83 7c"
+        }
+      ],
+      "expect": {
+        "rows": 6,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "ポジション",
+            "caption": "ポジション",
+            "kind": "text",
+            "values": [
+              "ロング",
+              "ャポ",
+              "ポ|ポ",
+              "ｱ",
+              "ャ",
+              null
+            ],
+            "dictionary": [
+              "ロング",
+              "ャポ",
+              "ポ|ポ",
+              "ｱ",
+              "ャ"
+            ]
+          },
+          {
+            "name": "数量",
+            "caption": "数量",
+            "kind": "integer",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "name": "通貨",
+            "caption": "通貨",
+            "kind": "text",
+            "values": [
+              "ポンド",
+              "ポ",
+              "ポポ",
+              "ャ",
+              "弌弍ポ",
+              "ｱポ"
+            ],
+            "dictionary": [
+              "ポンド",
+              "ポ",
+              "ポポ",
+              "ャ",
+              "弌弍ポ",
+              "ｱポ"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: under UTF-8's byte-order mark a pipe after a character separates, though the Schema declares Shift-JIS",
+      "schema": {
+        "separator": "pipe",
+        "encoding": "shift-jis",
+        "columns": [
+          {
+            "name": "ポ",
+            "kind": "text"
+          },
+          {
+            "name": "数",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ef bb bf"
+        },
+        "ポ|数\nンポ|ポ\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "ポ",
+            "caption": "ポ",
+            "kind": "text",
+            "values": [
+              "ンポ"
+            ],
+            "dictionary": [
+              "ンポ"
+            ]
+          },
+          {
+            "name": "数",
+            "caption": "数",
+            "kind": "text",
+            "values": [
+              "ポ"
+            ],
+            "dictionary": [
+              "ポ"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "ADR-0064: UTF-8's byte-order mark is set aside, and a mark inside a field is a character of it",
       "schema": {
         "columns": [
