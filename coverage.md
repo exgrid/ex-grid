@@ -5,7 +5,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 95.3% | 87.5% | 89.3% | 76.2% |
+| ExGrid | 95.3% | 87.5% | 89.3% | 76.1% |
 | ExSheet | 95.9% | 86.7% | 92.1% | 86.2% |
 | ExPivot | 92.9% | 84.3% | 84.8% | 82.3% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
@@ -56,7 +56,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 16:37:48 |
+| Generated on: | 12/26/2026 - 17:02:09 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2302 |
@@ -66,8 +66,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Uncovered lines: | 13374 |
 | Coverable lines: | 142078 |
 | Total lines: | 194884 |
-| **Branch coverage:** | 86% (95996 of 111599) |
-| Covered branches: | 95996 |
+| **Branch coverage:** | 86% (95994 of 111599) |
+| Covered branches: | 95994 |
 | Total branches: | 111599 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|93.7%||
-|ExBoard.BoardDiff|98.1%|92.2%|
+|ExBoard.BoardDiff|98.1%|92.1%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -113,7 +113,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardSheetView|88.8%||
 |ExBoard.BoardSight|95.8%|92.3%|
 |ExBoard.BoardSource|95.8%|80%|
-|ExBoard.BoardSpec|96.1%|92.1%|
+|ExBoard.BoardSpec|96.1%|92%|
 |ExBoard.BoardSpec.DeclaredColumns|75%|100%|
 |ExBoard.BoardSpec.Reset|100%||
 |ExBoard.BoardSpec.ResetCells|100%||
@@ -220,7 +220,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.SheetViewSpec.Scope|100%|50%|
 |ExBoard.SheetViewSpecReading|100%||
 |ExBoard.SheetViewWorkbook|93.7%|88.1%|
-|ExBoard.SketchesChange|100%|97.3%|
+|ExBoard.SketchesChange|100%|98.2%|
 |ExBoard.TrendMeasured|100%||
 |ExBoard.TrendPlace|100%||
 |ExBoard.TrendPlaces|89.6%|78.2%|
@@ -950,10 +950,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumnRefusal|100%||
 |ExGrid.ComputedColumnRemoved|100%||
 |ExGrid.ComputedColumns|90%|72.2%|
-|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
+|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
+|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
 |ExGrid.ConditionDocument|100%||
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
@@ -1106,7 +1106,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Selection.SelectionRange|95.6%|70%|
 |ExGrid.ShapedColumn|100%||
 |ExGrid.ShapedFigure|82.3%|78.5%|
-|ExGrid.ShapedGrid|98.1%|89.9%|
+|ExGrid.ShapedGrid|98.1%|89.4%|
 |ExGrid.ShapedPage|93.3%|100%|
 |ExGrid.ShapedRow|100%|100%|
 |ExGrid.SortDocument|100%||
@@ -2254,7 +2254,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
