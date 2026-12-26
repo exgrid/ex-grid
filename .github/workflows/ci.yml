@@ -163,7 +163,7 @@ jobs:
           fi
           # WR-10's runs (ADR-0450's note of 2026-11-02): a pull request that changes a Wrapper, or how the
           # runs read the range it declares, runs them.
-          if grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/mudblazor-range\.mjs)$' <<<"${changed}" \
+          if grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/(mudblazor-range|read-json)\.mjs)$' <<<"${changed}" \
             || job_changed mudblazor-floor-hosts mudblazor-floor mudblazor-range; then
             echo "floor=true" >> "$GITHUB_OUTPUT"
           fi

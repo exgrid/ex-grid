@@ -7,6 +7,7 @@
 // The versions come from the package's registration, which says whether each is listed; a page the index does not
 // inline is fetched. Anything the registration does not say, or says in a form this does not read, refuses the run,
 // rather than letting a version go unrun: a version left out is a version the Wrappers claim and nothing has run.
+import { readJson } from './read-json.mjs';
 
 const REGISTRATION = 'https://api.nuget.org/v3/registration5-gz-semver2/mudblazor/index.json';
 
@@ -27,18 +28,11 @@ const compare = (a, b) => {
     return 0;
 };
 
-/** @param {string} url @returns {Promise<any>} */
-async function read(url) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-    if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
-    return response.json();
-}
-
-const index = await read(REGISTRATION);
+const index = await readJson(REGISTRATION);
 if (!Array.isArray(index.items)) throw new Error(`${REGISTRATION} is not a registration index: it has no 'items'.`);
 const versions = [];
 for (const page of index.items) {
-    const leaves = Array.isArray(page.items) ? page.items : (await read(page['@id'])).items;
+    const leaves = Array.isArray(page.items) ? page.items : (await readJson(page['@id'])).items;
     if (!Array.isArray(leaves)) throw new Error(`A page of ${REGISTRATION} has no versions: ${page['@id']}.`);
     for (const leaf of leaves) {
         const entry = leaf.catalogEntry;

@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readJson } from './read-json.mjs';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REGISTRY = 'https://registry.npmjs.org';
@@ -168,9 +169,7 @@ function registry(name) {
     if (answer === undefined) {
         answer = (async () => {
             const url = `${REGISTRY}/${name.replace('/', '%2f')}`;
-            const response = await fetch(url, { headers: { accept: 'application/vnd.npm.install-v1+json' }, signal: AbortSignal.timeout(60_000) });
-            if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
-            const body = await response.json();
+            const body = await readJson(url, { headers: { accept: 'application/vnd.npm.install-v1+json' } });
             if (typeof body['dist-tags']?.latest !== 'string' || typeof body.versions !== 'object') throw new Error(`${url} is not a package's metadata: it has no latest or no versions.`);
             const versions = Object.entries(body.versions).filter(([, manifest]) => manifest.deprecated === undefined).map(([version]) => version);
             return { latest: body['dist-tags'].latest, tags: new Map(Object.entries(body['dist-tags'])), versions };
