@@ -1,0 +1,794 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+
+added 294 packages, and audited 333 packages in 9s
+
+41 packages are looking for funding
+  run `npm fund` for details
+
+6 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+> ex-grid@0.0.0 build
+> npm run build -w packages && npm run build -w starters/create
+
+
+> @ex-grid/data@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/data-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/core@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-engine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-chart@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-engine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --ships-shared
+
+dist/ex-grid-core.min.js: 64681 bytes from 12 sources, version abd6ff6de5b3
+dist/ex-grid-script.min.js: 1310971 bytes from 383 sources, version 5d1f0f85d52b
+
+> @ex-grid/pivot-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-pivot
+
+dist/ex-pivot.min.js: 625276 bytes from 121 sources, version 2f844fe16e35
+
+> @ex-grid/chart-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-chart-core
+
+dist/ex-chart-core.min.js: 839938 bytes from 145 sources, version 338c4b7fc86d
+
+> @ex-grid/sheet-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-board --later-sheet
+
+dist/ex-board.min.js: 1871892 bytes from 319 sources, version aad006f17ddf
+dist/ex-board-sheet.min.js: 1111856 bytes from 230 sources
+
+> @ex-grid/sheet-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-sheet
+
+dist/ex-sheet.min.js: 1163765 bytes from 234 sources, version 3f9e47229ebd
+
+> @ex-grid/sheet-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mcp@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+
+> @ex-grid/create@0.0.0-dev build
+> node ../../tools/starters/build.mjs
+
+== pack 0.0.0-smoke.1798286700179
+npm notice
+npm notice package: @ex-grid/data@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.2kB README.md
+npm notice 87.7kB dist/index.d.ts
+npm notice 577.7kB dist/index.js
+npm notice 1.3MB dist/index.js.map
+npm notice 800B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/data
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-data-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 439.2 kB
+npm notice unpacked size: 2.0 MB
+npm notice shasum: a45c478dae4dfc1496d36119685c8da8d9e25017
+npm notice integrity: sha512-HYCrVKqr/uIq3[...]KGqE1roLVJKyg==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/core@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.4kB README.md
+npm notice 503.7kB dist/index.d.ts
+npm notice 2.2MB dist/index.js
+npm notice 4.9MB dist/index.js.map
+npm notice 79.1kB ex-grid.min.css
+npm notice 242.0kB ex-grid.min.css.map
+npm notice 817B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/core
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-core-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 1.9 MB
+npm notice unpacked size: 7.9 MB
+npm notice shasum: 815606632972a1f75eb7ea895ecd1105cfa42873
+npm notice integrity: sha512-9EwwJK1KJO0K4[...]+BbxSySq4VJMA==
+npm notice total files: 8
+npm notice
+npm notice
+npm notice package: @ex-grid/chart@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 283.6kB dist/index.d.ts
+npm notice 1.9MB dist/index.js
+npm notice 4.5MB dist/index.js.map
+npm notice 42.8kB ex-chart.min.css
+npm notice 92.2kB ex-chart.min.css.map
+npm notice 1.0kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/chart
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-chart-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 1.6 MB
+npm notice unpacked size: 6.8 MB
+npm notice shasum: d3136a18c6fdb0e35158a5f367c71296b7a3d437
+npm notice integrity: sha512-y9jG6jflv72tE[...]GYFbOd8Esm7SA==
+npm notice total files: 8
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-engine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.3kB README.md
+npm notice 179.0kB dist/index.d.ts
+npm notice 787.2kB dist/index.js
+npm notice 1.8MB dist/index.js.map
+npm notice 813B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-engine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-engine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 627.2 kB
+npm notice unpacked size: 2.7 MB
+npm notice shasum: 0c00ca7da12ff38b844d8930b0003d2ef69ed532
+npm notice integrity: sha512-NTefRezTFB5R8[...]v7XIMtVZS25/A==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 74.6kB dist/index.d.ts
+npm notice 544.6kB dist/index.js
+npm notice 1.2MB dist/index.js.map
+npm notice 22.5kB ex-pivot.min.css
+npm notice 51.5kB ex-pivot.min.css.map
+npm notice 883B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 429.2 kB
+npm notice unpacked size: 1.9 MB
+npm notice shasum: 2b2cfc0833117cc8227349a7b807ab0c05a9a598
+npm notice integrity: sha512-58Vf/KXsMfJn6[...]cyOIyKt+98tcw==
+npm notice total files: 8
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-chart@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 8.8kB dist/index.d.ts
+npm notice 15.1kB dist/index.js
+npm notice 46.0kB dist/index.js.map
+npm notice 1.1kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-chart
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-chart-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 20.1 kB
+npm notice unpacked size: 73.6 kB
+npm notice shasum: 51238788f84f0beed17714d04e703595987afc75
+npm notice integrity: sha512-9UHFQyGbkLLA2[...]jSeddqMvXYqhA==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-engine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.2kB README.md
+npm notice 358.6kB dist/index.d.ts
+npm notice 1.5MB dist/index.js
+npm notice 3.3MB dist/index.js.map
+npm notice 737B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-engine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-engine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 1.2 MB
+npm notice unpacked size: 5.2 MB
+npm notice shasum: 0b9f77b9d2ddf8704cedf92946317548cb08dd63
+npm notice integrity: sha512-d+c6zTS1R4ir4[...]az7YuE7T3sfDw==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 148.8kB dist/index.d.ts
+npm notice 818.6kB dist/index.js
+npm notice 1.7MB dist/index.js.map
+npm notice 29.3kB ex-sheet.min.css
+npm notice 77.0kB ex-sheet.min.css.map
+npm notice 975B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 640.5 kB
+npm notice unpacked size: 2.8 MB
+npm notice shasum: 32fe2c774242476b5fd278ec2e849f725fa15fac
+npm notice integrity: sha512-ic1HLWk8tYQ1P[...]RBKi2rhRHpP9Q==
+npm notice total files: 8
+npm notice
+npm notice
+npm notice package: @ex-grid/board@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 134.3kB dist/index.d.ts
+npm notice 642.6kB dist/index.js
+npm notice 1.3MB dist/index.js.map
+npm notice 1.2kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/board
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-board-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 510.8 kB
+npm notice unpacked size: 2.1 MB
+npm notice shasum: 8a9397734d30f7e98c723e156a2e43bc9e62fad4
+npm notice integrity: sha512-SakflMpvfNN61[...]WWbWG2cjvuycA==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/react@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 21.7kB dist/index.d.ts
+npm notice 16.7kB dist/index.js
+npm notice 55.2kB dist/index.js.map
+npm notice 814B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/react
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-react-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 26.1 kB
+npm notice unpacked size: 97.2 kB
+npm notice shasum: f495e646819ca381af9d84c12790a9b37ed5954a
+npm notice integrity: sha512-3OI+VzghfFVhL[...]w7tSmir+QpIiQ==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-react@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 10.3kB dist/index.d.ts
+npm notice 9.5kB dist/index.js
+npm notice 31.6kB dist/index.js.map
+npm notice 874B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-react
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-chart-react-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 13.9 kB
+npm notice unpacked size: 55.1 kB
+npm notice shasum: 9f8837fbaa764a1477a3a71168c3eb13fbe92f9f
+npm notice integrity: sha512-XOR7HJx3y6h57[...]JCa8sORJAUN3A==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-react@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 11.1kB dist/index.d.ts
+npm notice 6.2kB dist/index.js
+npm notice 24.3kB dist/index.js.map
+npm notice 873B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-react
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-react-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 11.1 kB
+npm notice unpacked size: 45.3 kB
+npm notice shasum: 9a314b51b21ae5e70e84851373d70994a5a7ba78
+npm notice integrity: sha512-IJFkLi4MjqbEO[...]elGscNLP+Kk/A==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-react@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 13.9kB dist/index.d.ts
+npm notice 15.7kB dist/index.js
+npm notice 48.8kB dist/index.js.map
+npm notice 921B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-react
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-react-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 22.4 kB
+npm notice unpacked size: 82.1 kB
+npm notice shasum: b70928b9ecfc10b7087639351012623c9275ca86
+npm notice integrity: sha512-2evhXAToLOsZB[...]NeXD5VAPR4PRA==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/board-react@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.9kB README.md
+npm notice 2.6kB dist/index.d.ts
+npm notice 3.5kB dist/index.js
+npm notice 11.0kB dist/index.js.map
+npm notice 1.1kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/board-react
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-board-react-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 6.3 kB
+npm notice unpacked size: 21.2 kB
+npm notice shasum: 608675ba66fab419d29026db5fe8af805b11dd0a
+npm notice integrity: sha512-ckGPQLDgjXi9p[...]yD3mKbi6yrNXw==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/mantine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 5.8kB dist/index.d.ts
+npm notice 26.6kB dist/index.js
+npm notice 65.2kB dist/index.js.map
+npm notice 1.0kB package.json
+npm notice 20.0kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/mantine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-mantine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 28.4 kB
+npm notice unpacked size: 121.4 kB
+npm notice shasum: fa86d4ec99f13aed35956007e8fa914cb43e56b5
+npm notice integrity: sha512-8pb0DzeX+mQyE[...]k1+uV1ks6Ndgw==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-mantine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 3.1kB dist/index.d.ts
+npm notice 9.2kB dist/index.js
+npm notice 20.3kB dist/index.js.map
+npm notice 1.2kB package.json
+npm notice 4.0kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-mantine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-chart-mantine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 11.2 kB
+npm notice unpacked size: 40.8 kB
+npm notice shasum: 8c780b94af1025029bd51df41db0861139d2bb34
+npm notice integrity: sha512-lGwpot+k34WLy[...]vWE3Fqtax7T+w==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/mui@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 5.9kB dist/index.d.ts
+npm notice 27.5kB dist/index.js
+npm notice 67.7kB dist/index.js.map
+npm notice 1.1kB package.json
+npm notice 17.8kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/mui
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-mui-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 29.1 kB
+npm notice unpacked size: 122.7 kB
+npm notice shasum: fa5e8bb985d5b339e516f13f82ebf93a5a281990
+npm notice integrity: sha512-dah/h65JSw5lT[...]wL8cG2mFdLI8g==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-mui@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 3.2kB dist/index.d.ts
+npm notice 10.9kB dist/index.js
+npm notice 24.0kB dist/index.js.map
+npm notice 1.3kB package.json
+npm notice 4.2kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-mui
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-chart-mui-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 12.6 kB
+npm notice unpacked size: 46.6 kB
+npm notice shasum: 194d9a7d9532f4d1f6830a8fa1b9b226611b9459
+npm notice integrity: sha512-q0wG69sMzd83q[...]yfhqfwGytEwmQ==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/data-xlsx@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 91.6kB dist/index.d.ts
+npm notice 352.2kB dist/index.js
+npm notice 842.9kB dist/index.js.map
+npm notice 1.1kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/data-xlsx
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-data-xlsx-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 311.2 kB
+npm notice unpacked size: 1.3 MB
+npm notice shasum: 10e8393c86f63e550d53b1aa1f4b422d3d6d4ba5
+npm notice integrity: sha512-G8OD6WgqCCEVh[...]OqArZkSQLjKJA==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-mantine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 3.4kB dist/index.d.ts
+npm notice 34.0kB dist/index.js
+npm notice 70.0kB dist/index.js.map
+npm notice 1.2kB package.json
+npm notice 14.4kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-mantine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-mantine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 26.5 kB
+npm notice unpacked size: 126.2 kB
+npm notice shasum: b7679b9a41d2c01d39626cf1fa3b76a8894638aa
+npm notice integrity: sha512-Zf9yUiy2RhtJ9[...]9WTaX8hqDXJPA==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-mui@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.1kB README.md
+npm notice 3.7kB dist/index.d.ts
+npm notice 37.7kB dist/index.js
+npm notice 77.3kB dist/index.js.map
+npm notice 1.3kB package.json
+npm notice 15.1kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-mui
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-mui-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 30.3 kB
+npm notice unpacked size: 138.2 kB
+npm notice shasum: b793c17e5230fba65aaac61bc14651730a6d80dc
+npm notice integrity: sha512-nKYNK8JnWgNz8[...]wJXTCjN77GhmA==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-xlsx@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.4kB README.md
+npm notice 7.5kB dist/index.d.ts
+npm notice 49.6kB dist/index.js
+npm notice 120.7kB dist/index.js.map
+npm notice 1.0kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-xlsx
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-pivot-xlsx-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 47.9 kB
+npm notice unpacked size: 181.3 kB
+npm notice shasum: 05da66f7a056f47afec0c05bdf8233c344b6472a
+npm notice integrity: sha512-ftBnubL9SVqCQ[...]K4GYwLSkcXFfA==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-mantine@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 2.2kB dist/index.d.ts
+npm notice 32.0kB dist/index.js
+npm notice 63.9kB dist/index.js.map
+npm notice 1.2kB package.json
+npm notice 7.9kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-mantine
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-mantine-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 26.7 kB
+npm notice unpacked size: 110.2 kB
+npm notice shasum: 8840c6917bd34550b34bea71571587955e12a451
+npm notice integrity: sha512-ql5YefAkCfum4[...]V2vw4ssjzCiCw==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-mui@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 2.3kB dist/index.d.ts
+npm notice 33.0kB dist/index.js
+npm notice 68.4kB dist/index.js.map
+npm notice 1.2kB package.json
+npm notice 9.2kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-mui
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-mui-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 29.6 kB
+npm notice unpacked size: 117.2 kB
+npm notice shasum: abe1cd78b23dd07401dd1a8982b43968d8c41fa7
+npm notice integrity: sha512-2pUD7b/5l0H5U[...]K6i58e2ffDpPA==
+npm notice total files: 7
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-xlsx@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 35.0kB dist/index.d.ts
+npm notice 210.8kB dist/index.js
+npm notice 507.6kB dist/index.js.map
+npm notice 1.1kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-xlsx
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-sheet-xlsx-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 194.4 kB
+npm notice unpacked size: 757.2 kB
+npm notice shasum: 8769052a8c6f634fae96fcfe895e4d7d44719dfa
+npm notice integrity: sha512-V5qDLP8o9d4G4[...]SeTexwyfHVw+w==
+npm notice total files: 6
+npm notice
+npm notice
+npm notice package: @ex-grid/create@0.0.0-smoke.1798286700179
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 7.0kB dist/index.js
+npm notice 740B package.json
+npm notice 652B template-mantine/package.json
+npm notice 71B template-mantine/src/app.css
+npm notice 2.0kB template-mantine/src/App.tsx
+npm notice 787B template-mantine/src/main.tsx
+npm notice 684B template-mui/package.json
+npm notice 71B template-mui/src/app.css
+npm notice 2.0kB template-mui/src/App.tsx
+npm notice 1.1kB template-mui/src/main.tsx
+npm notice 20B template/_gitignore
+npm notice 472B template/index.html
+npm notice 554B template/package.json
+npm notice 1.4kB template/README.md
+npm notice 189B template/src/app.css
+npm notice 1.7kB template/src/App.tsx
+npm notice 474B template/src/main.tsx
+npm notice 2.0kB template/src/trades.ts
+npm notice 420B template/tsconfig.json
+npm notice 685B template/vite.config.ts
+npm notice Tarball Details
+npm notice name: @ex-grid/create
+npm notice version: 0.0.0-smoke.1798286700179
+npm notice filename: ex-grid-create-0.0.0-smoke.1798286700179.tgz
+npm notice package size: 8.6 kB
+npm notice unpacked size: 25.9 kB
+npm notice shasum: 7b38442dfa11152c2201eebdf935fc548c810b9d
+npm notice integrity: sha512-m60MqBQeriOnd[...]qK+/N4ZeJTbGg==
+npm notice total files: 22
+npm notice
+   ex-grid-data-0.0.0-smoke.1798286700179.tgz
+   ex-grid-core-0.0.0-smoke.1798286700179.tgz
+   ex-grid-chart-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-engine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-chart-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-engine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-0.0.0-smoke.1798286700179.tgz
+   ex-grid-board-0.0.0-smoke.1798286700179.tgz
+   ex-grid-react-0.0.0-smoke.1798286700179.tgz
+   ex-grid-chart-react-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-react-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-react-0.0.0-smoke.1798286700179.tgz
+   ex-grid-board-react-0.0.0-smoke.1798286700179.tgz
+   ex-grid-mantine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-chart-mantine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-mui-0.0.0-smoke.1798286700179.tgz
+   ex-grid-chart-mui-0.0.0-smoke.1798286700179.tgz
+   ex-grid-data-xlsx-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-mantine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-mui-0.0.0-smoke.1798286700179.tgz
+   ex-grid-pivot-xlsx-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-mantine-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-mui-0.0.0-smoke.1798286700179.tgz
+   ex-grid-sheet-xlsx-0.0.0-smoke.1798286700179.tgz
+   ex-grid-create-0.0.0-smoke.1798286700179.tgz
+== what each tarball holds
+== an application that takes them from the tarballs alone
+
+added 129 packages in 8s
+npm package check: the packed data and sheet engine packages ran on Node.
+== the applications @ex-grid/create writes
+   builtin: written
+
+added 30 packages in 4s
+
+> starter-builtin@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 31 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-xUFGos60.css     73.36 kB │ gzip:  12.62 kB
+dist/assets/index-BwbnFLrP.js   1,312.69 kB │ gzip: 391.43 kB
+
+✓ built in 382ms
+   builtin: installed and built
+   builtin: opened in Chrome, and it stands
+   mantine: written
+
+added 51 packages in 3s
+
+> starter-mantine@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 962 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-Db65p_ym.css    349.64 kB │ gzip:  52.66 kB
+dist/assets/index-CYYjuDCA.js   1,420.01 kB │ gzip: 422.42 kB
+
+✓ built in 543ms
+   mantine: installed and built
+   mantine: opened in Chrome, and it stands
+   mui: written
+
+added 110 packages in 3s
+
+> starter-mui@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 924 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-DsTmXPBR.css     81.73 kB │ gzip:  13.91 kB
+dist/assets/index-DeBVoOHu.js   1,559.95 kB │ gzip: 470.65 kB
+
+✓ built in 579ms
+   mui: installed and built
+   mui: opened in Chrome, and it stands
+npm package check: 25 packages at 0.0.0-smoke.1798286700179, taken as a Consumer takes them, and what @ex-grid/create writes, built and opened.

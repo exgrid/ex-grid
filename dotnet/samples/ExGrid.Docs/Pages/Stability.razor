@@ -145,6 +145,9 @@
         <ul>
             <li><b>A copy draws no dashed outline.</b> The outline stands while the clipboard still holds the copy, and
                 Safari does not tell a page when the clipboard changes. The copy itself is the same.</li>
+            <li><b>A large copy holds the page still at its end.</b> From about 50,000 cells, once the copy's progress has been
+                shown, Safari reads the copied HTML over before it takes it: about half a second for 50,000 cells and about 2
+                seconds for 200,000 in Safari 27.2 on a Mac, and longer the more cells there are. The copy is whole.</li>
             <li><b>A React page brings its own Temporal for a date column's filter before Safari 27.3</b>, which is the
                 first Safari that has one: hand the grid a polyfill, such as <code>temporal-polyfill</code>. Blazor needs
                 nothing.</li>

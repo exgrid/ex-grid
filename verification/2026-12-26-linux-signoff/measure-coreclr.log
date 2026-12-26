@@ -1,0 +1,166 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/ExGrid.Data.Tests.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/ExGrid.Data.Tests.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Release/net11.0/ExGrid.Data.Tests.dll
+  ExGrid.Data.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Release/net10.0/ExGrid.Data.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.72
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+xUnit.net v3 In-Process Runner v2.0.3+216a74a292 (64-bit .NET 10.0.12)
+[37m  Discovering: ExGrid.Data.Tests
+[0m[37m  Discovered:  ExGrid.Data.Tests
+[0m[37m  Starting:    ExGrid.Data.Tests
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS, server GC False
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects [OUTPUT] Build, 1,000,000 records, 12 columns, keyed by Id: median 264 ms, best 258 ms, worst 273 ms (n=7), allocating 157.3 MiB
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects [OUTPUT] BuildAsync (30 ms slices), 1,000,000 records, 12 columns, keyed by Id: median 257 ms, best 247 ms, worst 306 ms (n=7)
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects [OUTPUT] Build, 1,000,000 records, 12 columns, no Record Key: median 252 ms, best 250 ms, worst 256 ms (n=7), allocating 145.5 MiB
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects [OUTPUT] BuildAsync (30 ms slices), 1,000,000 records, 12 columns, no Record Key: median 256 ms, best 251 ms, worst 270 ms (n=7)
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS, server GC False
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV [OUTPUT] The trade export: 1,000,000 rows, 89.7 MiB of UTF-8
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV [OUTPUT] Read from memory, 1,000,000 rows, 12 columns, keyed by Id: median 415 ms, best 404 ms, worst 422 ms (n=7), allocating 191.9 MiB
+[0m[90m    ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV [OUTPUT] Read from a file (in the page cache), 1,000,000 rows: median 446 ms, best 411 ms, worst 516 ms (n=7)
+[0m[37m  Finished:    ExGrid.Data.Tests
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   ExGrid.Data.Tests  Total: 1375, Errors: 0, Failed: 0, Skipped: 0, Not Run: 1373, Time: 32.328s
+[0m[0mdotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/ExGrid.Data.Arrow.Tests.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/ExGrid.Data.Arrow.Tests.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net11.0/ExGrid.Data.Arrow.dll
+  ExGrid.Data.Arrow.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Release/net10.0/ExGrid.Data.Arrow.Tests.dll
+  ExGrid.Data.Arrow.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Release/net11.0/ExGrid.Data.Arrow.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.34
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+xUnit.net v3 In-Process Runner v2.0.3+216a74a292 (64-bit .NET 10.0.12)
+[37m  Discovering: ExGrid.Data.Arrow.Tests
+[0m[37m  Discovered:  ExGrid.Data.Arrow.Tests
+[0m[37m  Starting:    ExGrid.Data.Arrow.Tests
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT] the demo's trades, keyed by TradeId: 1,000,000 rows, 11 columns
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   payload 75.7 MiB raw, 17.7 MiB with gzip, 18.2 MiB with Brotli
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   write best 125 ms, median 134 ms
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   read from memory best 223 ms, median 275 ms, allocating 214.3 MiB
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   read from a stream best 240 ms, median 256 ms
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT] ADR-0065's shape, without the unique id: 1,000,000 rows, 9 columns
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   payload 61.2 MiB raw, 10.7 MiB with gzip, 11.5 MiB with Brotli
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   write best 62 ms, median 65 ms
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   read from memory best 68 ms, median 71 ms, allocating 56.3 MiB
+[0m[90m    ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades [OUTPUT]   read from a stream best 77 ms, median 82 ms
+[0m[37m  Finished:    ExGrid.Data.Arrow.Tests
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   ExGrid.Data.Arrow.Tests  Total: 232, Errors: 0, Failed: 0, Skipped: 0, Not Run: 231, Time: 33.455s
+[0m[0mdotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/ExPivot.Engine.Tests.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/ExPivot.Engine.Tests.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExPivot.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Release/net10.0/ExPivot.Engine.Tests.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  ExPivot.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Release/net11.0/ExPivot.Engine.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.27
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+xUnit.net v3 In-Process Runner v2.0.3+216a74a292 (64-bit .NET 10.0.12)
+[37m  Discovering: ExPivot.Engine.Tests
+[0m[37m  Discovered:  ExPivot.Engine.Tests
+[0m[37m  Starting:    ExPivot.Engine.Tests
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, exact Sums (subtracted): build the batch        median      0.3 ms   min      0.2 ms   (n=30)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, exact Sums (subtracted): apply and fold         median      7.0 ms   min      3.2 ms   (n=30)   0 compacted   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, exact Sums (subtracted): the next answer        median      1.7 ms   min      0.8 ms   (n=30)   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, a double's Sum (leaves recomputed): build the batch median      0.3 ms   min      0.2 ms   (n=30)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, a double's Sum (leaves recomputed): apply and fold median     15.2 ms   min     13.0 ms   (n=30)   0 compacted   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, a double's Sum (leaves recomputed): the next answer median      0.3 ms   min      0.3 ms   (n=30)   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, Max of Notional (leaves recomputed): build the batch median      0.2 ms   min      0.2 ms   (n=30)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, Max of Notional (leaves recomputed): apply and fold median     12.5 ms   min     11.6 ms   (n=30)   0 compacted   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, Max of Notional (leaves recomputed): the next answer median      0.3 ms   min      0.3 ms   (n=30)   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, 270 dates, exact Sums: build the batch          median      0.2 ms   min      0.2 ms   (n=30)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, 270 dates, exact Sums: apply and fold           median      3.3 ms   min      2.5 ms   (n=30)   0 compacted   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records [OUTPUT] 1,000 changes, 270 dates, exact Sums: the next answer          median     19.3 ms   min     18.6 ms   (n=30)   GCs:
+[0m[90m    ExPivot.Engine.Tests.Measurements.Building_the_snapshot_from_typed_declarations [OUTPUT] Build, 1,000,000 records, 13 columns                           median    133.8 ms   min    132.2 ms   (n=5)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Building_the_snapshot_from_typed_declarations [OUTPUT] Build, 1,000,000 records, 13 columns, Record Key               median    148.6 ms   min    147.2 ms   (n=5)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main: 3 row fields, Product, two Sums                          median     20.4 ms   min     20.1 ms   (n=7)   2,976 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main with Month (a date part) in Columns                       median     39.0 ms   min     38.1 ms   (n=7)   26,784 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] 270 dates: TradeDate in Columns                                median     88.1 ms   min     86.6 ms   (n=7)   199,511 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main: 3 row fields, Product, two Sums (keyed: rows kept)       median     22.6 ms   min     21.7 ms   (n=7)   2,976 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main with Month (a date part) in Columns (keyed: rows kept)    median     40.4 ms   min     39.7 ms   (n=7)   26,784 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] 270 dates: TradeDate in Columns (keyed: rows kept)             median     93.1 ms   min     91.6 ms   (n=7)   199,511 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main, money held as decimal (no 64-bit scale)                  median     48.9 ms   min     48.5 ms   (n=7)   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Asking_a_million_records [OUTPUT] main, first question over untyped accessors (builds too)       median    284.6 ms   min    274.6 ms   (n=3)   GCs: g0+1/g2+0 g0+1/g2+0 g0+1/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: the answer made a cube  median      2.2 ms   min      2.0 ms   (n=9)   2,976 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: as asked                median      1.6 ms   min      1.5 ms   (n=9)   2,976 leaves, 760 rows x 10 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: Americas collapsed      median      1.2 ms   min      1.2 ms   (n=9)   2,976 leaves, 508 rows x 10 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: Region sorted Z to A    median      1.4 ms   min      1.4 ms   (n=9)   2,976 leaves, 760 rows x 10 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: Book sorted by Sum of Notional, largest first median      1.1 ms   min      1.0 ms   (n=9)   2,976 leaves, 760 rows x 10 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] main: 3 row fields, Product, two Sums: Tabular form            median      2.1 ms   min      1.7 ms   (n=9)   2,976 leaves, 760 rows x 10 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: the answer made a cube        median     97.5 ms   min     88.5 ms   (n=9)   199,511 leaves   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: as asked                      median      1.5 ms   min      1.2 ms   (n=9)   199,511 leaves, 760 rows x 542 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: Americas collapsed            median      1.0 ms   min      0.9 ms   (n=9)   199,511 leaves, 508 rows x 542 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: Region sorted Z to A          median      1.1 ms   min      1.1 ms   (n=9)   199,511 leaves, 760 rows x 542 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: Book sorted by Sum of Notional, largest first median      1.7 ms   min      1.6 ms   (n=9)   199,511 leaves, 760 rows x 542 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held [OUTPUT] 270 dates: TradeDate in Columns: Tabular form                  median      1.4 ms   min      1.4 ms   (n=9)   199,511 leaves, 760 rows x 542 value columns   GCs: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[37m  Finished:    ExPivot.Engine.Tests
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   ExPivot.Engine.Tests  Total: 1157, Errors: 0, Failed: 0, Skipped: 0, Not Run: 1153, Time: 74.015s
+[0m[0mdotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/ExSheet.Engine.Tests.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/ExSheet.Engine.Tests.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net11.0]
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExSheet.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Release/net10.0/ExSheet.Engine.Tests.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net11.0/ExSheet.Engine.dll
+  ExSheet.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Release/net11.0/ExSheet.Engine.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.02
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+xUnit.net v3 In-Process Runner v2.0.3+216a74a292 (64-bit .NET 10.0.12)
+[37m  Discovering: ExSheet.Engine.Tests
+[0m[37m  Discovered:  ExSheet.Engine.Tests
+[0m[37m  Starting:    ExSheet.Engine.Tests
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_full_recalculation [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS, server GC False, load average 1.63 3.64 4.27
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_full_recalculation [OUTPUT] SH-19's case: 10,000 rows by 20 columns, and 20 totals beside them; 50,020 Formulas, 20 of them reading a whole column, and 150,000 constants (seed 20261011)
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_full_recalculation [OUTPUT] SH-19's case: Sheet.Open, every Value computed: median 996.2 ms, best 979.0 ms, worst 1017.2 ms (n=7); collections by run: g0+4/g2+0 g0+4/g2+0 g0+4/g2+0 g0+4/g2+0 g0+4/g2+0 g0+4/g2+0 g0+4/g2+0
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS, server GC False, load average 1.56 3.53 4.22
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation [OUTPUT] SH-19's case: an edit to A1, which the whole running total reads: median 81.9 ms, best 77.7 ms, worst 86.1 ms (n=7); 10,010 recalculated, 10,011 Values changed; collections by run: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation [OUTPUT] SH-19's case: an edit to A10000, which its own row and the totals read: median 38.6 ms, best 36.3 ms, worst 40.9 ms (n=7); 11 recalculated, 12 Values changed; collections by run: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation [OUTPUT] SH-19's case: an edit to O5000, which only its column's total reads: median 33.0 ms, best 32.7 ms, worst 34.3 ms (n=7); 1 recalculated, 2 Values changed; collections by run: g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0 g0+0/g2+0
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_row_inserted_near_the_top [OUTPUT] 4 logical CPUs, .NET 10.0.12, Ubuntu 24.04.5 LTS, server GC False, load average 1.47 3.44 4.19
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_row_inserted_near_the_top [OUTPUT] SH-19's case: a row inserted at row 2: median 2083.9 ms, best 1964.8 ms, worst 2102.8 ms (n=7); 50,015 recalculated, 10,000 rows changed; collections by run: g0+11/g2+1 g0+10/g2+0 g0+11/g2+1 g0+11/g2+1 g0+10/g2+0 g0+10/g2+0 g0+10/g2+0
+[0m[90m    ExSheet.Engine.Tests.Measurements.SH19_a_row_inserted_near_the_top [OUTPUT] SH-19's case: that insertion undone: median 2575.2 ms, best 2466.3 ms, worst 3406.5 ms (n=7); collections by run: g0+12/g2+1 g0+12/g2+1 g0+12/g2+1 g0+12/g2+1 g0+13/g2+2 g0+13/g2+2 g0+13/g2+2
+[0m[37m  Finished:    ExSheet.Engine.Tests
+[0m[37m=== TEST EXECUTION SUMMARY ===
+[0m[37m   ExSheet.Engine.Tests  Total: 8891, Errors: 0, Failed: 0, Skipped: 0, Not Run: 8888, Time: 71.398s
+[0m[0m

@@ -1,0 +1,2 @@
+$ grep -rnE "fetch\(|node:(http|https|net|dgram|tls)|HttpClient|System\.Net" packages/mcp/src dotnet/src/ExGrid.Mcp --include=*.ts --include=*.cs --exclude-dir=obj --exclude-dir=bin   # MCP-5
+(grep exit 1; no match is exit 1)

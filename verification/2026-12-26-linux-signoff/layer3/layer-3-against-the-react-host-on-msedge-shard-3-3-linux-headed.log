@@ -1,0 +1,873 @@
+﻿2026-12-26T13:51:00.7988443Z Current runner version: '2.338.2'
+2026-12-26T13:51:00.8010264Z ##[group]Runner Image Provisioner
+2026-12-26T13:51:00.8010984Z Hosted Compute Agent
+2026-12-26T13:51:00.8011924Z Version: 20261111.635
+2026-12-26T13:51:00.8012489Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-26T13:51:00.8013115Z Build Date: 2026-11-11T01:49:01Z
+2026-12-26T13:51:00.8013704Z Worker ID: {9e03a797-826d-4e2e-97d0-a34695c9b954}
+2026-12-26T13:51:00.8014279Z Region: westus2
+2026-12-26T13:51:00.8014945Z Cloud: Azure
+2026-12-26T13:51:00.8015399Z ##[endgroup]
+2026-12-26T13:51:00.8016542Z ##[group]Operating System
+2026-12-26T13:51:00.8017173Z Ubuntu
+2026-12-26T13:51:00.8017610Z 24.04.5
+2026-12-26T13:51:00.8018076Z LTS
+2026-12-26T13:51:00.8018530Z ##[endgroup]
+2026-12-26T13:51:00.8018973Z ##[group]Runner Image
+2026-12-26T13:51:00.8019520Z Image: ubuntu-24.04
+2026-12-26T13:51:00.8020015Z Version: 20261129.29.1
+2026-12-26T13:51:00.8021094Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-26T13:51:00.8022341Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-26T13:51:00.8023164Z ##[endgroup]
+2026-12-26T13:51:00.8024071Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T13:51:00.8025777Z Contents: read
+2026-12-26T13:51:00.8026310Z Metadata: read
+2026-12-26T13:51:00.8026834Z ##[endgroup]
+2026-12-26T13:51:00.8028869Z Secret source: Actions
+2026-12-26T13:51:00.8029722Z Cache mode: write
+2026-12-26T13:51:00.8030338Z Prepare workflow directory
+2026-12-26T13:51:00.8512973Z Prepare all required actions
+2026-12-26T13:51:00.8569442Z Getting action download info
+2026-12-26T13:51:01.2957746Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-26T13:51:01.4309397Z Download action repository 'actions/download-artifact@v8' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+2026-12-26T13:51:01.6620964Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-26T13:51:01.8511960Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.7.0-rc.2 (afb7564f98606bd9f9ce5d84d365669fe737fad8)
+2026-12-26T13:51:01.8516091Z ##[group] Inputs
+2026-12-26T13:51:01.8516544Z   version: 0.7.0-rc.2
+2026-12-26T13:51:01.8517258Z   long: true
+2026-12-26T13:51:01.8517618Z ##[endgroup]
+2026-12-26T13:51:01.8518476Z Complete job name: Every layer, and the packages / Layer 3 against the react host on msedge, shard 3/3 (Linux, headed)
+2026-12-26T13:51:01.9209607Z ##[group]Run actions/checkout@v7
+2026-12-26T13:51:01.9210313Z with:
+2026-12-26T13:51:01.9210664Z   filter: blob:limit=1g
+2026-12-26T13:51:01.9211091Z   sparse-checkout-cone-mode: false
+2026-12-26T13:51:01.9211588Z   sparse-checkout: /*
+!/verification/
+
+2026-12-26T13:51:01.9212085Z   repository: exgrid/ex-grid
+2026-12-26T13:51:01.9216052Z   token: ***
+2026-12-26T13:51:01.9216406Z   ssh-strict: true
+2026-12-26T13:51:01.9216783Z   ssh-user: git
+2026-12-26T13:51:01.9217154Z   persist-credentials: true
+2026-12-26T13:51:01.9217594Z   clean: true
+2026-12-26T13:51:01.9217938Z   fetch-depth: 1
+2026-12-26T13:51:01.9218289Z   fetch-tags: false
+2026-12-26T13:51:01.9218661Z   show-progress: true
+2026-12-26T13:51:01.9219033Z   lfs: false
+2026-12-26T13:51:01.9219371Z   submodules: false
+2026-12-26T13:51:01.9219742Z   set-safe-directory: true
+2026-12-26T13:51:01.9220170Z   allow-unsafe-pr-checkout: false
+2026-12-26T13:51:01.9220786Z env:
+2026-12-26T13:51:01.9221174Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:01.9221621Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:01.9221998Z   LONG_RUN: true
+2026-12-26T13:51:01.9222345Z   COVERAGE: false
+2026-12-26T13:51:01.9222720Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:01.9223179Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:01.9223588Z ##[endgroup]
+2026-12-26T13:51:02.2141322Z Syncing repository: exgrid/ex-grid
+2026-12-26T13:51:02.2143033Z ##[group]Getting Git version info
+2026-12-26T13:51:02.2143655Z Working directory is '/home/runner/work/ex-grid/ex-grid'
+2026-12-26T13:51:02.2145138Z [command]/usr/bin/git version
+2026-12-26T13:51:02.3046681Z git version 2.56.1
+2026-12-26T13:51:02.3061217Z ##[endgroup]
+2026-12-26T13:51:02.3072744Z Temporarily overriding HOME='/home/runner/work/_temp/792bb5d8-a298-414c-ab49-ce23132b1ef8' before making global git config changes
+2026-12-26T13:51:02.3075198Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T13:51:02.3077913Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:51:02.3124317Z Deleting the contents of '/home/runner/work/ex-grid/ex-grid'
+2026-12-26T13:51:02.3127348Z ##[group]Determining repository object format
+2026-12-26T13:51:02.3128559Z ##[endgroup]
+2026-12-26T13:51:02.3129608Z ##[group]Initializing the repository
+2026-12-26T13:51:02.3132172Z [command]/usr/bin/git init /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:51:02.3371004Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-26T13:51:02.3372586Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-26T13:51:02.3373981Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-26T13:51:02.3375214Z hint: call:
+2026-12-26T13:51:02.3375733Z hint:
+2026-12-26T13:51:02.3376437Z hint: 	git config --global init.defaultBranch <name>
+2026-12-26T13:51:02.3377297Z hint:
+2026-12-26T13:51:02.3378110Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-26T13:51:02.3379478Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-26T13:51:02.3380550Z hint:
+2026-12-26T13:51:02.3381088Z hint: 	git branch -m <name>
+2026-12-26T13:51:02.3381714Z hint:
+2026-12-26T13:51:02.3382610Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-26T13:51:02.3384127Z Initialized empty Git repository in /home/runner/work/ex-grid/ex-grid/.git/
+2026-12-26T13:51:02.3390147Z [command]/usr/bin/git remote add origin https://github.com/exgrid/ex-grid
+2026-12-26T13:51:02.3441843Z ##[endgroup]
+2026-12-26T13:51:02.3442806Z ##[group]Disabling automatic garbage collection
+2026-12-26T13:51:02.3444470Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-26T13:51:02.3494962Z ##[endgroup]
+2026-12-26T13:51:02.3495868Z ##[group]Setting up auth
+2026-12-26T13:51:02.3496538Z Removing SSH command configuration
+2026-12-26T13:51:02.3497743Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T13:51:02.3525739Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T13:51:02.3903181Z Removing HTTP extra header
+2026-12-26T13:51:02.3908287Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T13:51:02.3947710Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T13:51:02.4160684Z Removing includeIf entries pointing to credentials config files
+2026-12-26T13:51:02.4164511Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T13:51:02.4202695Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T13:51:02.4407920Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-26T13:51:02.4448918Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path /home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:51:02.4485124Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:51:02.4522594Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:51:02.4566376Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:51:02.4602242Z ##[endgroup]
+2026-12-26T13:51:02.4603236Z ##[group]Fetching the repository
+2026-12-26T13:51:02.4608607Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:limit=1g --depth=1 origin +refs/tags/v0.7.0-rc.2:refs/tags/v0.7.0-rc.2
+2026-12-26T13:51:10.9644224Z From https://github.com/exgrid/ex-grid
+2026-12-26T13:51:10.9645666Z  * [new tag]           v0.7.0-rc.2 -> v0.7.0-rc.2
+2026-12-26T13:51:10.9652732Z [command]/usr/bin/git tag --list v0.7.0-rc.2
+2026-12-26T13:51:10.9694950Z v0.7.0-rc.2
+2026-12-26T13:51:10.9702069Z [command]/usr/bin/git rev-parse refs/tags/v0.7.0-rc.2^{commit}
+2026-12-26T13:51:10.9733818Z afb7564f98606bd9f9ce5d84d365669fe737fad8
+2026-12-26T13:51:10.9737790Z ##[endgroup]
+2026-12-26T13:51:10.9738277Z ##[group]Determining the checkout info
+2026-12-26T13:51:10.9738923Z ##[endgroup]
+2026-12-26T13:51:10.9739451Z ##[group]Setting up sparse checkout
+2026-12-26T13:51:10.9741971Z [command]/usr/bin/git config core.sparseCheckout true
+2026-12-26T13:51:10.9782394Z [command]/usr/bin/git rev-parse --git-path info/sparse-checkout
+2026-12-26T13:51:10.9812378Z .git/info/sparse-checkout
+2026-12-26T13:51:10.9818660Z ##[endgroup]
+2026-12-26T13:51:10.9819320Z ##[group]Checking out the ref
+2026-12-26T13:51:10.9822642Z [command]/usr/bin/git checkout --progress --force refs/tags/v0.7.0-rc.2
+2026-12-26T13:51:11.5540793Z Note: switching to 'refs/tags/v0.7.0-rc.2'.
+2026-12-26T13:51:11.5541262Z 
+2026-12-26T13:51:11.5541546Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-26T13:51:11.5542043Z changes and commit them, and you can discard any commits you make in this
+2026-12-26T13:51:11.5542422Z state without impacting any branches by switching back to a branch.
+2026-12-26T13:51:11.5542635Z 
+2026-12-26T13:51:11.5542790Z If you want to create a new branch to retain commits you create, you may
+2026-12-26T13:51:11.5543172Z do so (now or later) by using -c with the switch command. Example:
+2026-12-26T13:51:11.5543388Z 
+2026-12-26T13:51:11.5543755Z   git switch -c <new-branch-name>
+2026-12-26T13:51:11.5543909Z 
+2026-12-26T13:51:11.5544008Z Or undo this operation with:
+2026-12-26T13:51:11.5544153Z 
+2026-12-26T13:51:11.5544278Z   git switch -
+2026-12-26T13:51:11.5544412Z 
+2026-12-26T13:51:11.5544598Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-26T13:51:11.5545090Z 
+2026-12-26T13:51:11.5545315Z HEAD is now at afb7564f Release notes for 0.7.0-rc.2, cut from main after the refactoring (#956)
+2026-12-26T13:51:11.5572075Z ##[endgroup]
+2026-12-26T13:51:11.5622218Z [command]/usr/bin/git log -1 --format=%H
+2026-12-26T13:51:11.5655523Z afb7564f98606bd9f9ce5d84d365669fe737fad8
+2026-12-26T13:51:11.6029725Z Prepare all required actions
+2026-12-26T13:51:11.6110911Z ##[group]Run ./.github/actions/sdk
+2026-12-26T13:51:11.6111154Z with:
+2026-12-26T13:51:11.6111329Z   runtimes: 10.0
+2026-12-26T13:51:11.6111501Z   fallback: true
+2026-12-26T13:51:11.6111669Z env:
+2026-12-26T13:51:11.6111843Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:11.6112058Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:11.6112233Z   LONG_RUN: true
+2026-12-26T13:51:11.6112413Z   COVERAGE: false
+2026-12-26T13:51:11.6112602Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:11.6112824Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:11.6113026Z ##[endgroup]
+2026-12-26T13:51:11.6162002Z ##[start-action display=global.json rolls forward across feature bands, from an SDK there is;id=__parallel_0_0.__run]
+2026-12-26T13:51:11.6194372Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:11.6195042Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:11.6195314Z [36;1mroll=$(jq -r '.sdk.rollForward' global.json)[0m
+2026-12-26T13:51:11.6196017Z [36;1m[[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/sdk installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }[0m
+2026-12-26T13:51:11.6196821Z [36;1m# Dependabot's NuGet updater downloads exactly the SDK named there, and gave up on every run where that was[0m
+2026-12-26T13:51:11.6197304Z [36;1m# 11.0.100-rc.1, which no server has (ADR-0530's note of 2026-12-25).[0m
+2026-12-26T13:51:11.6197628Z [36;1mnamed=$(jq -r '.sdk.version' global.json)[0m
+2026-12-26T13:51:11.6198296Z [36;1m[[ "$named" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || { echo "::error::global.json names the SDK '$named', which cannot be downloaded: a prerelease is named with its build, as 11.0.100-rc.1.26425.128 is."; exit 1; }[0m
+2026-12-26T13:51:11.6241725Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:11.6242025Z env:
+2026-12-26T13:51:11.6242206Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:11.6242437Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:11.6242616Z   LONG_RUN: true
+2026-12-26T13:51:11.6242789Z   COVERAGE: false
+2026-12-26T13:51:11.6242972Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:11.6243193Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:11.6243392Z ##[endgroup]
+2026-12-26T13:51:11.6348022Z Prepare all required actions
+2026-12-26T13:51:11.6348456Z Getting action download info
+2026-12-26T13:51:11.6382155Z ##[end-action id=__parallel_0_0.__run;outcome=success;conclusion=success;duration_ms=21]
+2026-12-26T13:51:11.6385118Z ##[start-action display=Run set -euo pipefail;id=__parallel_0_0.install]
+2026-12-26T13:51:11.6407097Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:11.6407484Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:11.6407895Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-26T13:51:11.6408517Z [36;1mchannel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)[0m
+2026-12-26T13:51:11.6409346Z [36;1mversion=$(curl -fsSL --retry 3 --retry-all-errors "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-26T13:51:11.6410388Z [36;1m[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-26T13:51:11.6411141Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-26T13:51:11.6411779Z [36;1mcurl -fsSL --retry 3 --retry-all-errors -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-26T13:51:11.6412348Z [36;1mfor try in 1 2 3; do[0m
+2026-12-26T13:51:11.6412809Z [36;1m  bash "$script" --version "$version" --install-dir "$HOME/.dotnet" && break[0m
+2026-12-26T13:51:11.6413308Z [36;1m  (( try < 3 )) || exit 1[0m
+2026-12-26T13:51:11.6413626Z [36;1m  sleep 5[0m
+2026-12-26T13:51:11.6413836Z ##[group]Run actions/download-artifact@v8
+2026-12-26T13:51:11.6413890Z [36;1mdone[0m
+2026-12-26T13:51:11.6414217Z with:
+2026-12-26T13:51:11.6414246Z [36;1mecho "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"[0m
+2026-12-26T13:51:11.6414472Z   name: layer3-hosts
+2026-12-26T13:51:11.6414853Z [36;1mecho "$HOME/.dotnet" >> "$GITHUB_PATH"[0m
+2026-12-26T13:51:11.6414952Z   path: hosts
+2026-12-26T13:51:11.6415237Z   merge-multiple: false
+2026-12-26T13:51:11.6415290Z [36;1mecho "version=$version" >> "$GITHUB_OUTPUT"[0m
+2026-12-26T13:51:11.6415550Z   repository: exgrid/ex-grid
+2026-12-26T13:51:11.6415839Z   run-id: 51956203801
+2026-12-26T13:51:11.6416127Z   skip-decompress: false
+2026-12-26T13:51:11.6416415Z   digest-mismatch: error
+2026-12-26T13:51:11.6416676Z env:
+2026-12-26T13:51:11.6416917Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:11.6417223Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:11.6417477Z   LONG_RUN: true
+2026-12-26T13:51:11.6417717Z   COVERAGE: false
+2026-12-26T13:51:11.6418020Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:11.6418383Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:11.6418864Z ##[endgroup]
+2026-12-26T13:51:11.6458874Z Waiting for background step(s) to complete: Run ./.github/actions/sdk, Run ./.github/actions/npm, Run actions/download-artifact@v8
+2026-12-26T13:51:11.6466627Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:11.6467066Z env:
+2026-12-26T13:51:11.6467325Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:11.6467631Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:11.6467903Z   LONG_RUN: true
+2026-12-26T13:51:11.6468159Z   COVERAGE: false
+2026-12-26T13:51:11.6468453Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:11.6468795Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:11.6469093Z ##[endgroup]
+2026-12-26T13:51:11.7629094Z Downloading single artifact
+2026-12-26T13:51:12.0433877Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-26T13:51:12.0480457Z Preparing to download the following artifacts:
+2026-12-26T13:51:12.0481323Z - layer3-hosts (ID: 17915810233, Size: 72498223, Expected Digest: sha256:6f9e5dcadfea2e055c3ef0f5c872ff507d8fdd0ce71ed32ad5ae55afa90fd27b)
+2026-12-26T13:51:12.5470642Z Redirecting to blob download url: https://productionresultssa12.blob.core.windows.net/actions-results/2187cb92-503f-4816-8293-3e4c9eb2ad0d/workflow-job-run-18ac2529-778b-51b3-bd4c-dc040ae1a717/artifacts/e5d39098aaa4cdedd7a5cb3ae8e8192302bf1bdbb24aa0ad756940b26e2a3812.zip
+2026-12-26T13:51:12.5472347Z Starting download of artifact to: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-26T13:51:12.6346470Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-26T13:51:12.7965533Z ##[group]Run ./.github/actions/npm
+2026-12-26T13:51:12.7965773Z env:
+2026-12-26T13:51:12.7965962Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:12.7966383Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:12.7966568Z   LONG_RUN: true
+2026-12-26T13:51:12.7966748Z   COVERAGE: false
+2026-12-26T13:51:12.7966960Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:12.7967193Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:12.7967395Z ##[endgroup]
+2026-12-26T13:51:12.7970841Z ##[start-action display=Run actions/setup-node@v7;id=__parallel_0_1.__actions_setup-node]
+2026-12-26T13:51:12.8023727Z ##[group]Run actions/setup-node@v7
+2026-12-26T13:51:12.8023957Z with:
+2026-12-26T13:51:12.8024145Z   node-version-file: .node-version
+2026-12-26T13:51:12.8024401Z   cache: npm
+2026-12-26T13:51:12.8024606Z   cache-dependency-path: package-lock.json
+2026-12-26T13:51:12.8025021Z   check-latest: false
+2026-12-26T13:51:12.8025216Z   allow-alpha: false
+2026-12-26T13:51:12.8027222Z   token: ***
+2026-12-26T13:51:12.8027414Z   package-manager-cache: true
+2026-12-26T13:51:12.8027631Z env:
+2026-12-26T13:51:12.8027809Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:12.8028025Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:12.8028205Z   LONG_RUN: true
+2026-12-26T13:51:12.8028378Z   COVERAGE: false
+2026-12-26T13:51:12.8028577Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:12.8028817Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:12.8029019Z ##[endgroup]
+2026-12-26T13:51:12.8607953Z (node:2076) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-26T13:51:12.8608956Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-26T13:51:12.9175045Z Node version file is not JSON file
+2026-12-26T13:51:12.9180238Z Node version file is not TOML file
+2026-12-26T13:51:12.9180841Z Resolved .node-version as 26.12.1
+2026-12-26T13:51:12.9196833Z Attempting to download 26.12.1...
+2026-12-26T13:51:14.7650836Z Acquiring 26.12.1 - x64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-x64.tar.gz
+2026-12-26T13:51:14.7652975Z Extracting ...
+2026-12-26T13:51:14.7654503Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/c2c8e590-6b3f-43aa-9bad-54e4c848751f -f /home/runner/work/_temp/4f7cff8a-7351-4120-8004-42a1d638cf0c
+2026-12-26T13:51:15.2670126Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz size is 211478232 bytes.
+2026-12-26T13:51:15.2675581Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-26T13:51:15.3042945Z Adding to the cache ...
+2026-12-26T13:51:15.7321778Z SHA256 digest of downloaded artifact is 6f9e5dcadfea2e055c3ef0f5c872ff507d8fdd0ce71ed32ad5ae55afa90fd27b
+2026-12-26T13:51:15.7322775Z Artifact download completed successfully.
+2026-12-26T13:51:15.7323267Z Total of 1 artifact(s) downloaded
+2026-12-26T13:51:15.7326912Z Download artifact has finished successfully
+2026-12-26T13:51:17.6304027Z ##[group]Environment details
+2026-12-26T13:51:17.8262412Z node: v26.12.1
+2026-12-26T13:51:17.8262726Z npm: 11.20.0
+2026-12-26T13:51:17.8262964Z yarn: 1.22.22
+2026-12-26T13:51:17.8263676Z ##[endgroup]
+2026-12-26T13:51:17.8278216Z [command]/opt/hostedtoolcache/node/26.12.1/x64/bin/npm config get cache
+2026-12-26T13:51:17.9062310Z /home/runner/.npm
+2026-12-26T13:51:18.1386746Z Cache hit for: node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a
+2026-12-26T13:51:19.1375206Z dotnet-install: Downloaded file size is 211478232 bytes.
+2026-12-26T13:51:19.1375980Z dotnet-install: The remote and local file sizes are equal.
+2026-12-26T13:51:19.4137512Z Received 33554432 of 88896140 (37.7%), 32.0 MBs/sec
+2026-12-26T13:51:19.4693139Z dotnet-install: Installed version is 11.0.101
+2026-12-26T13:51:19.4746905Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-26T13:51:19.4747862Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-26T13:51:19.4748987Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-26T13:51:19.4749901Z dotnet-install: Installation finished successfully.
+2026-12-26T13:51:19.4778315Z ##[end-action id=__parallel_0_0.install;outcome=success;conclusion=success;duration_ms=7839]
+2026-12-26T13:51:19.4783820Z ##[start-action display=The SDK global.json resolves;id=__parallel_0_0.__run_2]
+2026-12-26T13:51:19.4870182Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:19.4870605Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:19.4870940Z [36;1mif [[ -z "$INSTALLED" ]]; then[0m
+2026-12-26T13:51:19.4871342Z [36;1m  if [[ "$FALLBACK" != true ]]; then[0m
+2026-12-26T13:51:19.4872146Z [36;1m    echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."[0m
+2026-12-26T13:51:19.4872922Z [36;1m    exit 1[0m
+2026-12-26T13:51:19.4873200Z [36;1m  fi[0m
+2026-12-26T13:51:19.4874047Z [36;1m  resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }[0m
+2026-12-26T13:51:19.4875636Z [36;1m  echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."[0m
+2026-12-26T13:51:19.4876391Z [36;1melse[0m
+2026-12-26T13:51:19.4876680Z [36;1m  resolved=$(dotnet --version)[0m
+2026-12-26T13:51:19.4877088Z [36;1m  if [[ "$resolved" != "$INSTALLED" ]]; then[0m
+2026-12-26T13:51:19.4877680Z [36;1m    echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."[0m
+2026-12-26T13:51:19.4878222Z [36;1m    exit 1[0m
+2026-12-26T13:51:19.4878509Z [36;1m  fi[0m
+2026-12-26T13:51:19.4878780Z [36;1mfi[0m
+2026-12-26T13:51:19.4879053Z [36;1mecho ".NET SDK $resolved"[0m
+2026-12-26T13:51:19.4879568Z [36;1m# The compiler's errors and warnings as annotations on the lines they name, as[0m
+2026-12-26T13:51:19.4880449Z [36;1m# actions/setup-dotnet registered them (its csc.json).[0m
+2026-12-26T13:51:19.4880965Z [36;1mecho "::add-matcher::$GITHUB_ACTION_PATH/csc.json"[0m
+2026-12-26T13:51:19.4935654Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:19.4936102Z env:
+2026-12-26T13:51:19.4936387Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:19.4936716Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:19.4936992Z   LONG_RUN: true
+2026-12-26T13:51:19.4937480Z   COVERAGE: false
+2026-12-26T13:51:19.4937778Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:19.4938123Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:19.4938482Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:19.4938832Z   INSTALLED: 11.0.101
+2026-12-26T13:51:19.4939130Z   FALLBACK: true
+2026-12-26T13:51:19.4939398Z ##[endgroup]
+2026-12-26T13:51:19.5383293Z .NET SDK 11.0.101
+2026-12-26T13:51:19.5416687Z ##[end-action id=__parallel_0_0.__run_2;outcome=success;conclusion=success;duration_ms=63]
+2026-12-26T13:51:19.5421130Z ##[start-action display=The runtimes beside the SDK;id=__parallel_0_0.__run_3]
+2026-12-26T13:51:19.5470682Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:19.5471088Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:19.5471427Z [36;1m[[ -n "$INSTALLED" ]] || exit 0[0m
+2026-12-26T13:51:19.5471887Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-26T13:51:19.5472342Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-26T13:51:19.5472707Z [36;1mfor channel in $RUNTIMES; do[0m
+2026-12-26T13:51:19.5473324Z [36;1m  version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/aspnetcore/Runtime/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-26T13:51:19.5474456Z [36;1m  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/aspnetcore/Runtime/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-26T13:51:19.5475328Z [36;1m  for try in 1 2 3; do[0m
+2026-12-26T13:51:19.5475889Z [36;1m    bash "$script" --runtime aspnetcore --version "$version" --install-dir "$HOME/.dotnet" && break[0m
+2026-12-26T13:51:19.5476502Z [36;1m    (( try < 3 )) || exit 1[0m
+2026-12-26T13:51:19.5476832Z [36;1m    sleep 5[0m
+2026-12-26T13:51:19.5477119Z [36;1m  done[0m
+2026-12-26T13:51:19.5477541Z [36;1m  for runtime in Microsoft.NETCore.App Microsoft.AspNetCore.App; do[0m
+2026-12-26T13:51:19.5478529Z [36;1m    "$HOME/.dotnet/dotnet" --list-runtimes | grep -F "$runtime $version " || { echo "::error::ASP.NET Core's archive for $version left no $runtime of it."; exit 1; }[0m
+2026-12-26T13:51:19.5479312Z [36;1m  done[0m
+2026-12-26T13:51:19.5479565Z [36;1mdone[0m
+2026-12-26T13:51:19.5528349Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:19.5528765Z env:
+2026-12-26T13:51:19.5529055Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:19.5529395Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:19.5529778Z   LONG_RUN: true
+2026-12-26T13:51:19.5530688Z   COVERAGE: false
+2026-12-26T13:51:19.5530981Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:19.5531341Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:19.5531689Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:19.5532018Z   RUNTIMES: 10.0
+2026-12-26T13:51:19.5532299Z   INSTALLED: 11.0.101
+2026-12-26T13:51:19.5533739Z ##[endgroup]
+2026-12-26T13:51:19.8740137Z Received 88896140 of 88896140 (100.0%), 58.0 MBs/sec
+2026-12-26T13:51:19.8740978Z Cache Size: ~85 MB (88896140 B)
+2026-12-26T13:51:19.8837966Z [command]/usr/bin/tar -xf /home/runner/work/_temp/5af5385b-4e43-4e4e-9d53-9f0c8c7f9adc/cache.tzst -P -C /home/runner/work/ex-grid/ex-grid --use-compress-program unzstd
+2026-12-26T13:51:20.0426140Z Cache restored successfully
+2026-12-26T13:51:20.0476402Z Cache restored from key: node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a
+2026-12-26T13:51:20.0610362Z ##[end-action id=__parallel_0_1.__actions_setup-node;outcome=success;conclusion=success;duration_ms=7263]
+2026-12-26T13:51:20.0612667Z ##[start-action display=The npm workspace's dependencies;id=__parallel_0_1.__run]
+2026-12-26T13:51:20.0693195Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-26T13:51:20.0693500Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-26T13:51:20.0732091Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:20.0732586Z env:
+2026-12-26T13:51:20.0732788Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:20.0733014Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:20.0733197Z   LONG_RUN: true
+2026-12-26T13:51:20.0733395Z   COVERAGE: false
+2026-12-26T13:51:20.0733600Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:20.0733835Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:20.0734063Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:20.0734285Z ##[endgroup]
+2026-12-26T13:51:20.4832641Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-26T13:51:21.4511848Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz size is 49497588 bytes.
+2026-12-26T13:51:21.4519484Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-26T13:51:22.4157595Z dotnet-install: Downloaded file size is 49497588 bytes.
+2026-12-26T13:51:22.4192868Z dotnet-install: The remote and local file sizes are equal.
+2026-12-26T13:51:22.4601952Z dotnet-install: Installed version is 10.0.16
+2026-12-26T13:51:22.4685210Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-26T13:51:22.4686617Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-26T13:51:22.4688731Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-26T13:51:22.4704477Z dotnet-install: Installation finished successfully.
+2026-12-26T13:51:22.4723393Z Microsoft.NETCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-26T13:51:22.4757121Z Microsoft.AspNetCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-26T13:51:22.4767662Z ##[end-action id=__parallel_0_0.__run_3;outcome=success;conclusion=success;duration_ms=2934]
+2026-12-26T13:51:25.9000608Z 
+2026-12-26T13:51:25.9001455Z added 294 packages in 6s
+2026-12-26T13:51:25.9725858Z ##[end-action id=__parallel_0_1.__run;outcome=success;conclusion=success;duration_ms=5911]
+2026-12-26T13:51:25.9752643Z Finished waiting for background step(s).
+2026-12-26T13:51:25.9753018Z   Run ./.github/actions/sdk: Succeeded
+2026-12-26T13:51:25.9753297Z   Run ./.github/actions/npm: Succeeded
+2026-12-26T13:51:25.9753552Z   Run actions/download-artifact@v8: Succeeded
+2026-12-26T13:51:25.9937217Z ##[group]Run dpkg-query --show google-chrome-stable microsoft-edge-stable
+2026-12-26T13:51:25.9937698Z [36;1mdpkg-query --show google-chrome-stable microsoft-edge-stable[0m
+2026-12-26T13:51:25.9976156Z shell: /usr/bin/bash -e {0}
+2026-12-26T13:51:25.9976387Z env:
+2026-12-26T13:51:25.9976583Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:25.9976826Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:25.9977016Z   LONG_RUN: true
+2026-12-26T13:51:25.9977199Z   COVERAGE: false
+2026-12-26T13:51:25.9977406Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:25.9977643Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:25.9977866Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:25.9978127Z ##[endgroup]
+2026-12-26T13:51:26.0245362Z google-chrome-stable	158.0.8127.88-1
+2026-12-26T13:51:26.0245926Z microsoft-edge-stable	158.0.4370.45-1
+2026-12-26T13:51:26.0336882Z ##[group]Run ./lanes.sh 4 npx playwright test --project=msedge  --shard=3/3
+2026-12-26T13:51:26.0337324Z [36;1m./lanes.sh 4 npx playwright test --project=msedge  --shard=3/3[0m
+2026-12-26T13:51:26.0375671Z shell: /usr/bin/bash -e {0}
+2026-12-26T13:51:26.0376056Z env:
+2026-12-26T13:51:26.0376252Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:26.0376486Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:26.0376674Z   LONG_RUN: true
+2026-12-26T13:51:26.0376858Z   COVERAGE: false
+2026-12-26T13:51:26.0377058Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:26.0377297Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:26.0377537Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:26.0377812Z   EXGRID_HOSTS: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-26T13:51:26.0378081Z   EXGRID_HOSTING: react
+2026-12-26T13:51:26.0378280Z   EXGRID_SOAK: 1
+2026-12-26T13:51:26.0378469Z   PWTEST_SHARD_WEIGHTS: 438:363:329
+2026-12-26T13:51:26.0378738Z ##[endgroup]
+2026-12-26T13:51:27.0450506Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/react at http://localhost:5297
+2026-12-26T13:51:27.2722083Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.2725379Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-1/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:27.3736858Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.3737879Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:27.4306648Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:27.4327249Z [DemoApi]       Now listening on: http://localhost:8297
+2026-12-26T13:51:27.4333805Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:27.4334468Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:27.4335040Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:27.4335481Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:27.4335875Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:27.4336329Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:27.4446568Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.4447189Z [DemoApi]       Generated 20000 trades in 0.2 s: 1.6 MB.
+2026-12-26T13:51:27.5871638Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.5872924Z [DemoApi]       Serving 20000 trades at version 187d64e1-0 from /tmp/exgrid-demo-data/lane-1/runs/trades-v1-20000.2793.187d64e1.sqlite.
+2026-12-26T13:51:27.6771979Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/react at http://localhost:5307
+2026-12-26T13:51:27.8821593Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.8823189Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-2/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:27.9814249Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:27.9815466Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:28.0159134Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:28.0160026Z [DemoApi]       Now listening on: http://localhost:8307
+2026-12-26T13:51:28.0162100Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.0162979Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:28.0163579Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.0164203Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:28.0164947Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.0165813Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:28.0454487Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.0455370Z [DemoApi]       Generated 20000 trades in 0.2 s: 1.6 MB.
+2026-12-26T13:51:28.0515812Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.0517227Z [DemoApi]       Serving 20000 trades at version fa6648f4-0 from /tmp/exgrid-demo-data/lane-2/runs/trades-v1-20000.2830.fa6648f4.sqlite.
+2026-12-26T13:51:28.2159760Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/react at http://localhost:5317
+2026-12-26T13:51:28.4186916Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.4187728Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-3/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:28.5309191Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.5310308Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:28.5643988Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:28.5655533Z [DemoApi]       Now listening on: http://localhost:8317
+2026-12-26T13:51:28.5672427Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.5673013Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:28.5673538Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.5674037Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:28.5674600Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:28.5675435Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:28.5916628Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.5917243Z [DemoApi]       Generated 20000 trades in 0.2 s: 1.6 MB.
+2026-12-26T13:51:28.5976725Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.5978087Z [DemoApi]       Serving 20000 trades at version aa8c6847-0 from /tmp/exgrid-demo-data/lane-3/runs/trades-v1-20000.2867.aa8c6847.sqlite.
+2026-12-26T13:51:28.7553580Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/react at http://localhost:5327
+2026-12-26T13:51:28.9641083Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:28.9641994Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-4/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:29.0761826Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:29.0762808Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:29.1081669Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:29.1082665Z [DemoApi]       Now listening on: http://localhost:8327
+2026-12-26T13:51:29.1087068Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:29.1088019Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:29.1088892Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:29.1089783Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:29.1090552Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:29.1091522Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:29.1339598Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:29.1340149Z [DemoApi]       Generated 20000 trades in 0.2 s: 1.6 MB.
+2026-12-26T13:51:29.1399528Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:29.1400915Z [DemoApi]       Serving 20000 trades at version 8b02e2b0-0 from /tmp/exgrid-demo-data/lane-4/runs/trades-v1-20000.2903.8b02e2b0.sqlite.
+2026-12-26T13:51:31.8880157Z 
+2026-12-26T13:51:31.8880936Z Running 284 tests using 4 workers, shard 3 of 3
+2026-12-26T13:51:31.8881186Z 
+2026-12-26T13:52:02.4745876Z   ✓    4 [msedge] › sheet-find.spec.mjs:64:9 › ADR-0332 Find and Replace on a Sheet (builtin) › SF-1: within the Sheet, the default, a step searches the Sheet shown alone and says no match (ADR-0332 §5) @behaviour (5.3s)
+2026-12-26T13:52:03.7534168Z   ✓    1 [msedge] › sheet-comments.spec.mjs:23:1 › SH-172/SH-173/DC-75: keys typed straight after Shift+F2 are the Note's and straight after Ctrl+Enter the Sheet's, and each panel stands beside its cell (ADR-0776) @behaviour (6.6s)
+2026-12-26T13:52:04.4147650Z   ✓    5 [msedge] › sheet-find.spec.mjs:77:9 › ADR-0332 Find and Replace on a Sheet (builtin) › SF-2: within the Workbook, a step goes on to the next Sheet, shows it and selects the match there, marked as current (ADR-0332 §4, §5) @behaviour (1.9s)
+2026-12-26T13:52:04.7726960Z   ✓    2 [msedge] › sheet-data-validation.spec.mjs:29:1 › SH-165/SH-168: a Warning set by the keys has the keyboard before the next key, and the gesture goes on after its answer (ADR-0773) @behaviour (7.6s)
+2026-12-26T13:52:04.8505264Z   ✓    3 [msedge] › sheet-conditional-format.spec.mjs:29:1 › SH-116/SH-117: a rule chosen, written and moved by the keys paints the cells it holds on, follows an edit and is undone (ADR-0770) @behaviour (7.7s)
+2026-12-26T13:52:06.4108587Z   ✓    7 [msedge] › sheet-find.spec.mjs:100:9 › ADR-0332 Find and Replace on a Sheet (builtin) › SF-3: Replace All within the Workbook writes every Sheet, says the count, and is one undo step (ADR-0332 §2, §5) @behaviour (2.0s)
+2026-12-26T13:52:07.8333977Z   ✓    8 [msedge] › sheet-data-validation.spec.mjs:83:1 › SH-166/SH-167/DC-72: a list's button stands beside the Focus's cell and its list under it, the message making way (ADR-0773, ADR-0774) @behaviour (3.0s)
+2026-12-26T13:52:09.6693597Z   ✓    6 [msedge] › sheet-comments.spec.mjs:60:1 › SH-173: however long the thread and low the Sheet, the reply is typed in view above the buttons (ADR-0776) @behaviour (5.9s)
+2026-12-26T13:52:09.9420093Z   ✓    9 [msedge] › sheet-conditional-format.spec.mjs:89:1 › SH-117: a rule past the edge of a long list comes into view as the keys go to it, and the page stays where it stands (ADR-0770) @behaviour (5.1s)
+2026-12-26T13:52:13.2757564Z   ✓   13 [msedge] › sheet-conditional-format.spec.mjs:136:1 › SH-125/DC-70/DC-71: a Data Bar and an Icon Set chosen by the keys are painted behind and beside the numbers, and follow an edit (ADR-0771, ADR-0772) @behaviour (3.3s)
+2026-12-26T13:52:14.7870325Z   ✓   14 [msedge] › sheet-conditional-format.spec.mjs:197:1 › DC-70: a Data Bar thins out over its cell's own Fill, which shows past its end (ADR-0771) @behaviour (1.5s)
+2026-12-26T13:52:14.8097827Z   ✓   11 [msedge] › sheet-frozen-panes.spec.mjs:57:1 › SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B where they stand while the wheel scrolls the rest, and the Selection is painted on its cell inside them (ADR-0730) @behaviour (6.9s)
+2026-12-26T13:52:15.7652762Z   ✓   10 [msedge] › sheet-fonts.spec.mjs:77:1 › SH-224: a title of 28 points stands whole in a row that grew to it, the Row Heading as tall, and an undo gives the row its height back (ADR-0875) @behaviour (9.3s)
+2026-12-26T13:52:17.1740542Z   ✓   12 [msedge] › sheet-comments.spec.mjs:81:1 › SH-173: a Comment changed at the edge of a long thread has its field in view, and the page stays where it stands (ADR-0776) @behaviour (7.5s)
+2026-12-26T13:52:19.0178791Z   ✓   18 [msedge] › sheet-comments.spec.mjs:115:1 › SH-171/DC-74: a Note paints its cell's top-right corner red and a thread purple, the number where it was, and the pointer resting on it reads it (ADR-0775, ADR-0776) @behaviour (1.8s)
+2026-12-26T13:52:19.0465542Z   ✓   15 [msedge] › sheet-hiding.spec.mjs:24:1 › SH-91/SH-92: Ctrl+9 hides rows 3 and 4, the Row Headings beside them are marked in the gap colour, a right press on a Row Heading unhides them and Ctrl+0 hides a column (ADR-0731) @behaviour (4.2s)
+2026-12-26T13:52:20.3969273Z   ✓   19 [msedge] › sheet-comments.spec.mjs:156:1 › DC-74: a Note's mark is painted over its cell's own Fill (ADR-0775) @behaviour (1.4s)
+2026-12-26T13:52:22.8839903Z   ✓   16 [msedge] › sheet-merged-cells.spec.mjs:32:5 › SH-250/SH-252/VZ-80: under the builtin Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, the arrows leave it by its edges, and an undo gives the cells back (ADR-0877) @behaviour (8.0s)
+2026-12-26T13:52:23.0290825Z   ✓   17 [msedge] › sheet-fonts.spec.mjs:95:1 › SH-224: a web font that arrives after a number was set in it widens the number's column once more, and one undo takes back the font and both widths (ADR-0875 section 3) @behaviour (7.3s)
+2026-12-26T13:52:27.8626083Z   ✓   20 [msedge] › sheet-observed-functions.spec.mjs:10:9 › observed functions under builtin › ADR-0047/0051: observed function completion commits and recalculates the extended SUMIF range @behaviour (8.8s)
+2026-12-26T13:52:27.8803986Z   ✓   22 [msedge] › sheet-merged-cells.spec.mjs:68:1 › SH-251/VZ-81: a Merged Cell with a Fill is one ground, with no gridline in it, and the Selection shades it as it does a cell beside it (ADR-0877, ADR-0071) @behaviour (5.0s)
+2026-12-26T13:52:28.9355630Z   ✓   21 [msedge] › sheet-overhang.spec.mjs:47:1 › SH-219/SH-220: a title over the empty cells beside it is painted as it is in one cell wide enough for it, and as it was once its own cell is scrolled away (ADR-0874) @behaviour (8.5s)
+2026-12-26T13:52:29.3716266Z   ✓   23 [msedge] › sheet-fonts.spec.mjs:136:5 › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as that font's own digits need and no wider, under the builtin Chrome (ADR-0875, ADR-0016) @behaviour (6.3s)
+2026-12-26T13:52:31.6872526Z   ✓   24 [msedge] › sheet-observed-functions.spec.mjs:39:9 › observed functions under builtin › ADR-0058: the lookup mode list writes the chosen value with Tab @behaviour (3.8s)
+2026-12-26T13:52:32.2974147Z   ✓   25 [msedge] › sheet-merged-cells.spec.mjs:117:1 › VZ-82: what is typed in a Merged Cell is in sight where the frozen edge runs through it and where it is taller than the grid (ADR-0877) @behaviour (4.4s)
+2026-12-26T13:52:33.5705831Z   ✓   26 [msedge] › sheet-overhang.spec.mjs:89:5 › SH-221: under the builtin Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @behaviour (4.6s)
+2026-12-26T13:52:33.6346586Z   ✓   27 [msedge] › sheet-paper.spec.mjs:57:9 › SH-39/SH-40/DC-58 (built-in Chrome, light scheme): the Paper is white, the Ink black, and recorded colours read as recorded (ADR-0071, ticket 48) @behaviour (4.2s)
+2026-12-26T13:52:34.8001794Z   ✓   31 [msedge] › sheet-paper.spec.mjs:57:9 › SH-39/SH-40/DC-58 (built-in Chrome, dark scheme): the Paper is white, the Ink black, and recorded colours read as recorded (ADR-0071, ticket 48) @behaviour (1.2s)
+2026-12-26T13:52:35.9760038Z   ✓   28 [msedge] › sheet-protection.spec.mjs:24:1 › SH-78: on a Protected Sheet a key, F2 and a double click open nothing on a Locked cell and the notice names it, while an unlocked cell takes typing (ADR-0650 section 6) @behaviour (4.3s)
+2026-12-26T13:52:37.5734489Z   ✓   33 [msedge] › sheet-protection.spec.mjs:55:1 › SH-79: the tab of a Protected Sheet paints its lock mark, and Unprotect Sheet from its menu lets a Locked cell open (ADR-0650 sections 8 and 9) @behaviour (1.6s)
+2026-12-26T13:52:38.4209273Z   ✓   32 [msedge] › sheet-paper.spec.mjs:121:5 › SH-39 (built-in Chrome): on the Paper the Selection and the Cell Editor keep their light-scheme look in the dark scheme (ADR-0071, ticket 48) @behaviour (3.6s)
+2026-12-26T13:52:38.7293703Z   ✓   30 [msedge] › sheet-overhang.spec.mjs:110:1 › SH-219: the Selection shades a cell with a Fill that a text runs over as it does one beside it (ADR-0874, ADR-0071) @behaviour (5.1s)
+2026-12-26T13:52:40.8003347Z   ✓   35 [msedge] › sheet-paper.spec.mjs:158:5 › SH-39 (built-in Chrome): Reference Outlines and the pointed shade keep their light-scheme colours on the Paper, and the Formula Bar's References follow the scheme (ADR-0071, ADR-0057) @behaviour (2.4s)
+2026-12-26T13:52:42.6277134Z   ✓   34 [msedge] › sheet-sort.spec.mjs:13:1 › SH-96/SH-98: Custom Sort… from the Context Menu opens the Sort dialog on its first column; a level set in the selects and Enter sort the rows as one step, and Ctrl+Z puts them back (ADR-0732) @behaviour (5.0s)
+2026-12-26T13:52:42.6310104Z   ✓   29 [msedge] › sheet-row-heights.spec.mjs:43:1 › SH-215/SH-216: Wrap text shows a note on its lines, all inside a row that grew to them, the Row Heading as tall; the edge drags the row in points, the note then at the bottom of it, and a double click fits it again (ADR-0873) @behaviour (10.3s)
+2026-12-26T13:52:43.2524386Z   ✓   36 [msedge] › sheet-spill.spec.mjs:12:9 › builtin Chrome › ADR-0125: a spill paints, and a spilled cell's bar shows the Anchor's Formula dimmed (builtin) @behaviour (4.5s)
+2026-12-26T13:52:44.2875522Z   ✓   40 [msedge] › sheet-spill.spec.mjs:30:9 › builtin Chrome › ADR-0125: typing into a spilled cell makes the Anchor #SPILL!, and Delete lets it spill again (builtin) @behaviour (1.0s)
+2026-12-26T13:52:46.0586546Z   ✓   38 [msedge] › sheet-row-heights.spec.mjs:84:5 › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the builtin Chrome, the letters typed straight after it included; Enter commits them, the cell wraps and its row grows, and one undo takes all of it back (ADR-0873, ADR-0879) @behaviour (3.4s)
+2026-12-26T13:52:46.5645182Z   ✓   39 [msedge] › sheet-tabs-shown.spec.mjs:19:1 › SH-107: Tab Color paints the tab in the colour chosen, filled when not selected and along its foot when selected (ADR-0735 sections 3 and 5) @behaviour (3.9s)
+2026-12-26T13:52:47.2397319Z   ✓   37 [msedge] › sheet-paper.spec.mjs:209:5 › UX-19/SH-39 (built-in Chrome): on the Paper the Focus among several ranges is one Device Pixel inside its cell in the Focus outline's colour, beside the Headings, a Pinned Column and the header and in the open, in either scheme (ADR-0008, 2026-10-12; ADR-0071) @behaviour (6.4s)
+2026-12-26T13:52:47.5528671Z   ✓   41 [msedge] › sheet-today.spec.mjs:62:9 › a browser in Pacific/Kiritimati › ADR-0121/0122: TODAY() is the day in the browser's zone, Pacific/Kiritimati @behaviour (3.2s)
+2026-12-26T13:52:47.6447400Z   ✓   43 [msedge] › sheet-tabs-shown.spec.mjs:47:1 › SH-107: Hide takes the tab away, Ctrl+PageDown typed at once passes over it, Hide is not offered on the only Sheet shown, and Unhide… shows it again (ADR-0735 sections 3 and 4) @behaviour (1.1s)
+2026-12-26T13:52:49.9771479Z   ✓   44 [msedge] › sheet-paper.spec.mjs:269:1 › UX-19/SH-54 (built-in Chrome): R4's three selections on the Paper: the active cell's border, the white line outside it and what lies past its gridline (ADR-0008, 2026-10-12; ADR-0071) @behaviour (2.7s)
+2026-12-26T13:52:50.8094249Z   ✓   42 [msedge] › sheet-row-heights.spec.mjs:106:1 › SH-216: an indent wider than its column gives way to it, so every cell of the row stands under its own header, the text cut and the number #### (ADR-0873, ADR-0016) @behaviour (4.7s)
+2026-12-26T13:52:51.0401334Z   ✓   45 [msedge] › sheet-today.spec.mjs:66:9 › a browser in Pacific/Kiritimati › ADR-0124: NOW() is the moment in the browser's zone, Pacific/Kiritimati @behaviour (3.4s)
+2026-12-26T13:52:51.9805014Z   ✓   47 [msedge] › sheet-paper.spec.mjs:339:1 › UX-19/SH-54 (built-in Chrome): run 18a's D4 filled yellow among several ranges: the border, a white line outside it on the top and the left, the Fill on the right and the bottom, and no outline round the Cell Editor until the keyboard leaves (ADR-0008, run 18a; ADR-0018 section 6, ED-27; ADR-0071) @behaviour (2.0s)
+2026-12-26T13:52:52.6400194Z   ✓   50 [msedge] › sheet-paper.spec.mjs:457:1 › SH-39: setting --ex-sheet-paper and --ex-sheet-ink changes the Paper and the Ink (ADR-0071, ADR-0027) @behaviour (646ms)
+2026-12-26T13:52:52.7802017Z   ✓   46 [msedge] › sheet-toolbar.spec.mjs:113:9 › under the builtin Chrome › SH-48/ADR-0100: the toolbar stands above the Formula Bar, outside the grid's root, and the grid below it (builtin) @behaviour (5.1s)
+2026-12-26T13:52:53.4177522Z   ✓   51 [msedge] › sheet-paper.spec.mjs:476:5 › SH-39 (built-in Chrome): a pinned cell that draws a line layer keeps its row gridline beneath it (ADR-0071, ADR-0050 item 15, ticket 90) @behaviour (759ms)
+2026-12-26T13:52:53.9082235Z   ✓   49 [msedge] › sheet-today.spec.mjs:62:9 › a browser in Pacific/Pago_Pago › ADR-0121/0122: TODAY() is the day in the browser's zone, Pacific/Pago_Pago @behaviour (2.7s)
+2026-12-26T13:52:55.3037254Z   ✓   52 [msedge] › sheet-toolbar.spec.mjs:157:9 › under the builtin Chrome › SH-50/ADR-0100: while a cell is edited every item is greyed out, the page's own included (builtin) @behaviour (2.5s)
+2026-12-26T13:52:56.1718221Z   ✓   48 [msedge] › sheet-toolbar.spec.mjs:136:9 › under the builtin Chrome › SH-50/ADR-0100: Bold sets bold, is shown pressed over a bold Focus, and the keyboard stays on the Sheet (builtin) @behaviour (5.3s)
+2026-12-26T13:52:56.4128795Z   ✓   53 [msedge] › sheet-paper.spec.mjs:524:9 › DC-58/SH-39 (built-in Chrome, light scheme): the Cell Editor keeps the edited cell's Font, in the Font's own colour, and its box (ADR-0050 item 15, ADR-0071, ticket 88) @behaviour (3.0s)
+2026-12-26T13:52:56.4719834Z   ✓   54 [msedge] › sheet-today.spec.mjs:66:9 › a browser in Pacific/Pago_Pago › ADR-0124: NOW() is the moment in the browser's zone, Pacific/Pago_Pago @behaviour (2.5s)
+2026-12-26T13:52:57.6796933Z   ✓   55 [msedge] › sheet-toolbar.spec.mjs:174:9 › under the builtin Chrome › ADR-0100: a Fill chosen from the palette is painted, and the face then sets it again (builtin) @behaviour (2.4s)
+2026-12-26T13:52:58.8887418Z   ✓   58 [msedge] › sheet-today.spec.mjs:75:5 › a zone the Consumer gives › ADR-0121: the Consumer's zone goes before the browser's @behaviour (2.4s)
+2026-12-26T13:52:58.9917725Z   ✓   57 [msedge] › sheet-paper.spec.mjs:524:9 › DC-58/SH-39 (built-in Chrome, dark scheme): the Cell Editor keeps the edited cell's Font, in the Font's own colour, and its box (ADR-0050 item 15, ADR-0071, ticket 88) @behaviour (2.6s)
+2026-12-26T13:53:00.5031223Z   ✓   61 [msedge] › sheet-paper.spec.mjs:563:5 › DC-58/SH-39 (built-in Chrome): the Cell Editor keeps a Fill as its ground, and ADR-0057's coloured References read over it (ADR-0050 item 15, ADR-0071, ticket 88) @behaviour (1.5s)
+2026-12-26T13:53:02.2478421Z   ✓   60 [msedge] › sheet-today.spec.mjs:81:5 › a zone the Consumer gives › SH-60 / ADR-0124: NOW() is the moment in the Consumer's zone, not the browser's @behaviour (3.3s)
+2026-12-26T13:53:02.2851443Z   ✓   62 [msedge] › sheet-paper.spec.mjs:697:5 › SH-41 (built-in Chrome): a bold number is #### exactly when it does not fit at the bold widths (ADR-0071, ADR-0016) @behaviour (1.8s)
+2026-12-26T13:53:03.0081521Z   ✓   56 [msedge] › sheet-toolbar.spec.mjs:193:9 › under the builtin Chrome › ADR-0100/ADR-0071 (decided 2026-10-12): over #### Italic and Bold widen no column; Underline and Strikethrough widen one at the standard width, never one sized by its grip, each taken back by one Ctrl+Z (builtin) @behaviour (6.8s)
+2026-12-26T13:53:04.0449672Z   ✓   59 [msedge] › sheet-toolbar.spec.mjs:231:9 › under the builtin Chrome › ADR-0100/ADR-0071 (decided with the user, 2026-10-14): over #### the Font Colour, by its face and from its list, widens the column at the standard width and leaves a sized one, each taken back by one Ctrl+Z; the Fill Colour face widens no column (builtin) @behaviour (6.4s)
+2026-12-26T13:53:04.4260125Z   ✓   66 [msedge] › sheet-toolbar.spec.mjs:327:1 › SH-48/ADR-0100: the page can hide the toolbar, and the Sheet keeps its Sheet Tabs under the grid @behaviour (370ms)
+2026-12-26T13:53:04.9618018Z   ✓   63 [msedge] › sheet-today.spec.mjs:86:5 › a zone the Consumer gives › ADR-0121: a fixed day goes before any zone @behaviour (2.7s)
+2026-12-26T13:53:05.6792475Z   ✓   65 [msedge] › sheet-toolbar.spec.mjs:292:9 › under the builtin Chrome › ADR-0100: the page's own action runs over the Selection (builtin) @behaviour (2.6s)
+2026-12-26T13:53:05.7921009Z   ✓   64 [msedge] › sheet-paper.spec.mjs:714:5 › SH-41/VZ-19 (built-in Chrome): a bold number shown a hundredth over the bold edge is painted whole, wherever its column's edges fall on Device Pixels (ADR-0071, ADR-0016, ADR-0090) @behaviour (3.5s)
+2026-12-26T13:53:06.8101649Z   ✓   70 [msedge] › sheet-paper.spec.mjs:736:5 › SH-41 (built-in Chrome): General fits a bold number to the bold widths, and both are painted whole (ADR-0071, ADR-0047) @behaviour (999ms)
+2026-12-26T13:53:07.3025150Z   ✓   67 [msedge] › sheet-toolbar.spec.mjs:334:1 › SH-50/ADR-0100: the toolbar is one tab stop; the arrows move among its items, Enter presses one, and the keyboard goes back to the Sheet @behaviour (2.9s)
+2026-12-26T13:53:07.8510851Z   ✓   71 [msedge] › sheet-paper.spec.mjs:750:5 › SH-41 (built-in Chrome): an italic number that fits is not cut at either edge (ADR-0071, ADR-0016) @behaviour (1.0s)
+2026-12-26T13:53:08.3702216Z   ✓   69 [msedge] › sheet-toolbar.spec.mjs:354:5 › SH-52/ADR-0100: Alt released alone shows the rows' KeyTips, H shows Excel's letters, and 1 sets bold with the keyboard back on the Sheet (builtin) @behaviour (2.7s)
+2026-12-26T13:53:10.1335260Z   ✓   72 [msedge] › sheet-toolbar.spec.mjs:386:5 › SH-52/ADR-0100/ADR-0039 (R2 (b), 2026-10-12): Alt, H, F, C puts the keyboard in the Font Colour list; Escape goes back to the Home row's KeyTips, Escape to the rows', Escape to the Sheet, and the next list is the only one (builtin) @behaviour (2.8s)
+2026-12-26T13:53:10.6628814Z   ✓   74 [msedge] › sheet-toolbar.spec.mjs:526:5 › ADR-0100: Tab goes through every control of the toolbar and out of it; the keys typed on each are that control's, nothing is held, and the band's own keys work after (builtin) @behaviour (2.3s)
+2026-12-26T13:53:11.4322543Z   ✓   73 [msedge] › sheet-toolbar.spec.mjs:432:5 › SH-52/ADR-0100 (2026-10-12; R2 (a), observed): Format Cells is Alt, H, O, E, as Excel's Format menu reaches it — O narrows the KeyTips, E opens it (builtin) @behaviour (3.6s)
+2026-12-26T13:53:12.6081863Z   ✓   75 [msedge] › sheet-toolbar.spec.mjs:586:1 › SH-52/ADR-0100: F10, H, A, C centres the Focus cell; Escape backs out a level; Alt with an arrow is a chord @behaviour (2.5s)
+2026-12-26T13:53:13.0568188Z   ✓   76 [msedge] › sheet-toolbar.spec.mjs:610:1 › SH-51/ADR-0100: Ctrl+F1 hides the toolbar the page binds, and shows it again @behaviour (2.4s)
+2026-12-26T13:53:16.4604416Z   ✓   77 [msedge] › sheet-vs-excel.spec.mjs:118:1 › item 1: Ctrl+Down stops at each block edge, then the last row (ADR-0050 §2, ticket 07) @behaviour (5.0s)
+2026-12-26T13:53:16.8320145Z   ✓   79 [msedge] › sheets.spec.mjs:29:1 › SH-13/DC-25: typing and Formulas stay in the Sheet that has the keyboard @behaviour (3.8s)
+2026-12-26T13:53:18.2467268Z   ✓   81 [msedge] › sheets.spec.mjs:51:1 › SH-13: each Sheet keeps its own undo stack @behaviour (1.4s)
+2026-12-26T13:53:18.6418037Z   ✓   78 [msedge] › sheet.spec.mjs:28:1 › SH-18: an Entry and a Formula typed into cells commit, compute and move the Focus down @behaviour (6.0s)
+2026-12-26T13:53:18.7789165Z   ✓   80 [msedge] › sheet-vs-excel.spec.mjs:149:1 › item 2: Ctrl+Shift+Right from inside a row block selects to its end, then to the last column (ADR-0050 §2, ADR-0052, ticket 07) @behaviour (2.3s)
+2026-12-26T13:53:19.9302001Z   ✓   82 [msedge] › sheets.spec.mjs:73:1 › ADR-0018: a completion list, a pointing outline and the Formula Bar belong to one Sheet @behaviour (1.7s)
+2026-12-26T13:53:20.2900238Z   ✓   84 [msedge] › sheet-vs-excel.spec.mjs:171:1 › item 3: a column letter selects the column, Shift+click extends, the Focus on the top visible row (ADR-0050 §1, ADR-0052, ticket 06) @behaviour (1.5s)
+2026-12-26T13:53:20.3996093Z   ✓   85 [msedge] › sheets.spec.mjs:116:1 › ADR-0018: a Context Menu opens in the Sheet it was asked of, and its command acts there @behaviour (463ms)
+2026-12-26T13:53:21.6908280Z   ✓   86 [msedge] › sheet-vs-excel.spec.mjs:192:1 › item 4: a row number selects the row, Shift+click extends, the Focus in the first column on screen (ADR-0050 §1, ADR-0052, ticket 06) @behaviour (1.4s)
+2026-12-26T13:53:22.6363125Z   ✓   87 [msedge] › sheets.spec.mjs:157:1 › SH-31/DC-25: each Sheet outlines a Linked Table's column only in the grid of its own Pointing Scope @behaviour (2.2s)
+2026-12-26T13:53:22.9089989Z   ✓   83 [msedge] › sheet.spec.mjs:52:1 › SH-18/DC-7: Ctrl+arrow stops at the end of each block, Ctrl+Shift+arrow extends to it @behaviour (4.3s)
+2026-12-26T13:53:23.1925193Z   ✓   88 [msedge] › sheet-vs-excel.spec.mjs:207:1 › item 5: the corner selects every cell, the Focus on the top-left visible cell (ADR-0050 §1, ADR-0052, ticket 06) @behaviour (1.5s)
+2026-12-26T13:53:24.0872591Z   ✓   89 [msedge] › sheets.spec.mjs:197:1 › ADR-0018/ADR-0057: each Sheet keeps its own colours while the other edits, under highlights named for it @behaviour (1.4s)
+2026-12-26T13:53:25.4816878Z   ✓   91 [msedge] › sheet-vs-excel.spec.mjs:239:1 › active cell, case 1: Shift+arrows move the far corner, the Focus stays, and the view follows the Extent (ADR-0052) @behaviour (2.3s)
+2026-12-26T13:53:26.1311099Z   ✓   90 [msedge] › sheet.spec.mjs:77:1 › SH-18/DC-2/DC-3: a column heading, a Row Heading and the corner select, and nothing sorts @behaviour (3.2s)
+2026-12-26T13:53:26.3828114Z   ✓   93 [msedge] › sheet-vs-excel.spec.mjs:254:1 › active cell, case 2: while a drag is held the Name Box shows 4R x 3C, and D5 stays active after D5 to B2 (ADR-0052) @behaviour (895ms)
+2026-12-26T13:53:26.4332572Z   ✓   92 [msedge] › sizing.spec.mjs:51:1 › a sorted Auto header and a Japanese Auto header paint whole (FN-12d, ADR-0016) @behaviour (2.3s)
+2026-12-26T13:53:26.7960414Z   ✓   96 [msedge] › sizing.spec.mjs:57:1 › a Japanese header double-clicked to fit paints whole at its fitted width (FN-12d, ADR-0016) @behaviour (357ms)
+2026-12-26T13:53:27.0955448Z   ✓   97 [msedge] › sizing.spec.mjs:66:1 › a bold total the estimate fits paints whole, and a #### run fits its cell (FN-12e, ADR-0016) @behaviour (295ms)
+2026-12-26T13:53:27.3216611Z   ✓   95 [msedge] › sheet-vs-excel.spec.mjs:269:1 › DC-39: a range extended by key shows no size in the Name Box: it names the Focus throughout (ADR-0052) @behaviour (933ms)
+2026-12-26T13:53:28.0972032Z   ✓   98 [msedge] › sizing.spec.mjs:81:1 › a double-click on an edge fits a value the Viewport has not painted (FN-12a, ADR-0016) @behaviour (997ms)
+2026-12-26T13:53:28.4692430Z   ✓  100 [msedge] › sizing.spec.mjs:97:1 › Shift+click on a header selects whole columns and does not sort (SR-2a, ADR-0012) @behaviour (367ms)
+2026-12-26T13:53:28.7632380Z   ✓   99 [msedge] › sheet-vs-excel.spec.mjs:284:1 › active cell, case 3: after Enter, Shift+arrow moves the edge opposite the Focus, and nothing from the middle (ADR-0052) @behaviour (1.4s)
+2026-12-26T13:53:28.9907494Z   ✓  101 [msedge] › sizing.spec.mjs:114:1 › a press on a header released on its own column is a click, and sorts (SR-2d, SR-1, ADR-0012) @behaviour (513ms)
+2026-12-26T13:53:29.1743004Z   ✓   94 [msedge] › sheet.spec.mjs:134:1 › DC-3: the Row Headings stay at the left edge while the Sheet scrolls sideways @behaviour (3.0s)
+2026-12-26T13:53:29.5656285Z   ✓  102 [msedge] › sheet-vs-excel.spec.mjs:310:1 › active cell, case 6: Ctrl+click on the active cell takes it out and the first remaining cell of the range made last is active (ADR-0052) @behaviour (794ms)
+2026-12-26T13:53:30.2315909Z   ✓  103 [msedge] › sizing.spec.mjs:126:1 › a press that reaches another header selects whole columns, and never sorts, even released on its own (SR-2d, ADR-0012) @behaviour (1.2s)
+2026-12-26T13:53:30.6466838Z   ✓  105 [msedge] › sheet-vs-excel.spec.mjs:323:1 › active cell, cases 7 and 8: Ctrl+. walks the corners, Ctrl+Backspace scrolls back to the Focus, Shift+Backspace collapses (ADR-0052) @behaviour (1.1s)
+2026-12-26T13:53:31.1828216Z   ✓  106 [msedge] › sizing.spec.mjs:150:1 › a press on one header released on another sorts nothing: the click lands on the header all the same (SR-2d, ADR-0012) @behaviour (945ms)
+2026-12-26T13:53:31.7022486Z   ✓  107 [msedge] › sheet-vs-excel.spec.mjs:345:1 › active cell, cases 12 and 13: typing enters the Focus only, and Ctrl+Enter fills the Selection and moves nothing (ADR-0052) @behaviour (1.1s)
+2026-12-26T13:53:31.7606501Z   ✓  108 [msedge] › sizing.spec.mjs:165:1 › a press on a header that reaches another column's cells selects whole columns (SR-2d, ADR-0012) @behaviour (560ms)
+2026-12-26T13:53:32.4859435Z   ✓  104 [msedge] › sheet.spec.mjs:174:1 › SH-18/DC-11: the Name Box takes the Focus to an address, scrolled into view @behaviour (3.3s)
+2026-12-26T13:53:32.7237606Z   ✓  110 [msedge] › sizing.spec.mjs:178:1 › Ctrl+click on a header adds the whole column, a second takes it out, and neither sorts (SR-2e, ADR-0012) @behaviour (949ms)
+2026-12-26T13:53:33.5145621Z   ✓  109 [msedge] › sheet-vs-excel.spec.mjs:364:1 › third run, main keys case 5: Ctrl+Enter with =A1 over B2:C3 writes it in the Focus and shifts its relative References into the other cells, as one undo step (ADR-0050, 2026-09-28; SH-27) @behaviour (1.8s)
+2026-12-26T13:53:33.6047348Z   ✓  112 [msedge] › sizing.spec.mjs:195:1 › Ctrl+drag across headers adds the columns crossed as one range, and does not sort (SR-2e, ADR-0012) @behaviour (864ms)
+2026-12-26T13:53:33.9755173Z   ✓  114 [msedge] › sizing.spec.mjs:214:1 › Meta counts as Ctrl on a header only where Meta is Command (SR-2e, ADR-0012) @behaviour (358ms)
+2026-12-26T13:53:34.4056946Z   ✓  115 [msedge] › sizing.spec.mjs:230:1 › a drag on a resize grip resizes and is not a Heading drag (ticket 21, ADR-0016) @behaviour (424ms)
+2026-12-26T13:53:34.4376767Z   ✓  113 [msedge] › sheet-vs-excel.spec.mjs:392:1 › item 6: the Name Box selects what it is given and scrolls only as far as it must (ADR-0050, ticket 09) @behaviour (918ms)
+2026-12-26T13:53:35.1052564Z   ✓  116 [msedge] › sizing.spec.mjs:238:1 › with the view at the top, a header Shift+click then Shift+→ never scrolls down (SR-2c, ADR-0052) @behaviour (692ms)
+2026-12-26T13:53:35.2830805Z   ✓  117 [msedge] › sheet-vs-excel.spec.mjs:425:1 › item 7: in Enter mode an arrow key commits and moves (ADR-0012, ticket 08) @behaviour (835ms)
+2026-12-26T13:53:35.3496772Z   ✓  111 [msedge] › sheet.spec.mjs:215:9 › ticket 78 under the builtin Chrome › ticket 78/ADR-0051: a press into the Name Box selects its text, B2 typed replaces it and Enter goes there; a second press places the caret @behaviour (2.9s)
+2026-12-26T13:53:35.8297147Z   ✓  118 [msedge] › sizing.spec.mjs:252:1 › with the view at the top, Ctrl+Space on the first row then Shift+→ never scrolls down (SR-2c, ADR-0052) @behaviour (711ms)
+2026-12-26T13:53:36.0267449Z   ✓  119 [msedge] › sheet-vs-excel.spec.mjs:438:1 › item 8: F2 on a Formula shows it with the caret at the end, and the arrows move the caret (ADR-0051, ticket 08) @behaviour (726ms)
+2026-12-26T13:53:36.3715517Z   ✓  121 [msedge] › sizing.spec.mjs:271:1 › dragging the edge of one of several whole columns resizes them all (FN-12c, ADR-0016) @behaviour (529ms)
+2026-12-26T13:53:36.6820815Z   ✓  122 [msedge] › sheet-vs-excel.spec.mjs:458:1 › item 9: Point mode by keys writes each Reference as the pointer moves (ADR-0051, ticket 11) @behaviour (649ms)
+2026-12-26T13:53:36.8257560Z   ✓  123 [msedge] › sizing.spec.mjs:288:1 › columns narrower than a wide box are not stretched, and a resize changes no column width (UX-11b, ADR-0045) @behaviour (442ms)
+2026-12-26T13:53:37.3704906Z   ✓  125 [msedge] › sizing.spec.mjs:313:1 › a window narrower than the pinned block suspends pinning, and widening restores it (FN-6a, ADR-0045) @behaviour (535ms)
+2026-12-26T13:53:37.4977273Z   ✓  124 [msedge] › sheet-vs-excel.spec.mjs:476:1 › item 10: Point mode by mouse writes the clicked cell, then the dragged range (ADR-0051, ticket 11) @behaviour (806ms)
+2026-12-26T13:53:38.3559315Z   ✓  127 [msedge] › sheet-vs-excel.spec.mjs:493:1 › item 11: F2 while pointing turns the arrows back to the caret (ADR-0051, ticket 11) @behaviour (846ms)
+2026-12-26T13:53:39.0358210Z   ✓  120 [msedge] › sheet.spec.mjs:244:9 › ticket 78 under the builtin Chrome › ticket 78/ADR-0051: the commit a press into the Name Box makes renames it, and what is typed replaces the new name; a Reject still takes the keyboard back @behaviour (3.7s)
+2026-12-26T13:53:39.1937261Z   ✓  128 [msedge] › sheet-vs-excel.spec.mjs:507:1 › item 12: typing = in the Formula Bar and pressing Down does not point (ADR-0051, ticket 11) @behaviour (823ms)
+2026-12-26T13:53:39.8913441Z   ✓  126 [msedge] › stretch.spec.mjs:35:5 › in parents with a definite height › a sized box: the grid is the box, rows reach its bottom, and the DOM is the box's (VZ-12a, ADR-0028) @behaviour (2.5s)
+2026-12-26T13:53:40.1476405Z   ✓  130 [msedge] › sheet-vs-excel.spec.mjs:516:1 › item 13: completion lists candidates, Tab takes one with its parenthesis, Escape closes only the list (ADR-0051, ticket 10) @behaviour (942ms)
+2026-12-26T13:53:40.2012823Z   ✓  131 [msedge] › stretch.spec.mjs:47:5 › in parents with a definite height › the rest of a flex column: the grid starts under the toolbar and ends with the column (VZ-12a, ADR-0028) @behaviour (298ms)
+2026-12-26T13:53:40.8351221Z   ✓  133 [msedge] › stretch.spec.mjs:90:5 › in a box that follows the window › the Viewport follows the window, both ways (VZ-12a, ADR-0028/0045) @behaviour (627ms)
+2026-12-26T13:53:41.0705101Z   ✓  132 [msedge] › sheet-vs-excel.spec.mjs:539:1 › item 14: the argument hint names every argument and marks the current one (ADR-0051, ticket 10) @behaviour (915ms)
+2026-12-26T13:53:41.3590338Z   ✓  134 [msedge] › stretch.spec.mjs:98:5 › in a box that follows the window › a column that cannot be filtered shows its commands alone, and Tab closes them as a Cancel (KB-30, ADR-0039/0044) @behaviour (504ms)
+2026-12-26T13:53:42.0497741Z   ✓  136 [msedge] › stretch.spec.mjs:116:5 › in a box that follows the window › a column menu with less than a row of room closes, and the keyboard is the grid's (UX-11a, ADR-0040) @behaviour (673ms)
+2026-12-26T13:53:42.1744099Z   ✓  135 [msedge] › sheet-vs-excel.spec.mjs:551:1 › item 15: Escape in the Formula Bar cancels the edit and gives the keys back to the grid (ADR-0051, ticket 09) @behaviour (1.1s)
+2026-12-26T13:53:43.2656578Z   ✓  129 [msedge] › sheet.spec.mjs:328:5 › ticket 32/ADR-0010: in Caret in the Cell Editor, Home and End move the caret, with Shift extend the selection, and nothing scrolls the grid away @behaviour (4.2s)
+2026-12-26T13:53:43.3109772Z   ✓  138 [msedge] › sheet-vs-excel.spec.mjs:566:1 › item 16: a copied Formula pastes with its relative References shifted (ADR-0048, ticket 14) @behaviour (1.1s)
+2026-12-26T13:53:44.5243338Z   ✓  140 [msedge] › sheet-vs-excel.spec.mjs:579:1 › item 17: a 3×3 block pasted onto one cell fills 3×3 and becomes the Selection (ADR-0050, ticket 14) @behaviour (1.2s)
+2026-12-26T13:53:44.5260743Z   -  141 [msedge] › sheet-vs-excel.spec.mjs:595:6 › item 18: cells from Excel, and to Excel (ADR-0048, ticket 14) @behaviour
+2026-12-26T13:53:44.7130562Z   ✓  137 [msedge] › stripes.spec.mjs:87:1 › a pinned and a scrollable cell of one striped row paint the same ground (UX-15) @behaviour (2.6s)
+2026-12-26T13:53:45.0864083Z   ✓  142 [msedge] › sheet-vs-excel.spec.mjs:608:1 › item 19: pasted text =A1+1 is a Formula (ADR-0048, ticket 14) @behaviour (551ms)
+2026-12-26T13:53:45.2347603Z   ✓  143 [msedge] › stripes.spec.mjs:111:1 › a group or total row paints its own ground over the stripe and still counts (UX-16) @behaviour (514ms)
+2026-12-26T13:53:45.5717838Z   ✓  144 [msedge] › sheet-vs-excel.spec.mjs:613:1 › item 19: pasted text 1,234 is 1234 formatted #,##0, as Excel takes it (ADR-0048, ticket 14) @behaviour (471ms)
+2026-12-26T13:53:46.2827729Z   ✓  146 [msedge] › sheet-vs-excel.spec.mjs:618:1 › item 19 and Part A item 10: pasted text =1+ is taken as that text (ADR-0048, ticket 14) @behaviour (698ms)
+2026-12-26T13:53:46.3150072Z   ✓  145 [msedge] › stripes.spec.mjs:178:1 › a group or total row paints its tint once, on its pinned and its scrollable cells alike (ADR-0024, ADR-0038) @behaviour (1.1s)
+2026-12-26T13:53:47.0529190Z   ✓  148 [msedge] › stripes.spec.mjs:208:1 › the hover band reads the same over a group row's pinned and scrollable cells (ADR-0024, ADR-0029) @behaviour (724ms)
+2026-12-26T13:53:47.1138980Z   ✓  139 [msedge] › sheet.spec.mjs:328:5 › ticket 32/ADR-0010: in Caret in the Formula Bar, Home and End move the caret, with Shift extend the selection, and nothing scrolls the grid away @behaviour (3.8s)
+2026-12-26T13:53:47.2567166Z   ✓  147 [msedge] › sheet-vs-excel.spec.mjs:624:1 › fourth run, active cell item 3: one value of plain text over a range goes into its top-left alone, and the Selection collapses to it (ADR-0014, amended 2026-09-29) @behaviour (964ms)
+2026-12-26T13:53:48.2349807Z   ✓  151 [msedge] › sheet-vs-excel.spec.mjs:646:1 › one cell copied inside the Sheet still fills the whole range, as Excel's own copy does (ADR-0014, amended 2026-09-29) @behaviour (962ms)
+2026-12-26T13:53:48.5360391Z   ✓  149 [msedge] › stripes.spec.mjs:226:1 › a Cell State ground and the overlays paint over the stripe (UX-16) @behaviour (1.5s)
+2026-12-26T13:53:48.8716005Z   ✓  153 [msedge] › stripes.spec.mjs:258:1 › under forced colours no stripe is painted (UX-16) @behaviour (326ms)
+2026-12-26T13:53:50.3048301Z   ✓  150 [msedge] › sheet.spec.mjs:397:1 › SH-18/DC-22: the Formula Bar and the Cell Editor are one text; each commits and cancels once @behaviour (3.2s)
+2026-12-26T13:53:50.8195119Z   ✓  152 [msedge] › sheet-vs-excel.spec.mjs:666:1 › run 18a: a lone number over an empty cell, dragged right, goes on as a series; two numbers are copied (ADR-0050 item 5) @behaviour (2.6s)
+2026-12-26T13:53:51.1220274Z   ✓  154 [msedge] › stripes.spec.mjs:277:1 › the vertical scrollbar paints a thumb in its gutter (ADR-0029, UX-10) @behaviour (2.2s)
+2026-12-26T13:53:51.7337364Z   ✓  157 [msedge] › stripes.spec.mjs:304:1 › a pinned cell paints its row's rule as the scrollable cells show it, and none while the rule is off (ticket 92, ADR-0029, ADR-0038) @behaviour (603ms)
+2026-12-26T13:53:52.4007454Z   ✓  156 [msedge] › sheet-vs-excel.spec.mjs:687:1 › item 20: a series filled up goes backwards, and the Focus stays on the source (ADR-0050, ADR-0052, ticket 15) @behaviour (1.6s)
+2026-12-26T13:53:53.5081835Z   ✓  155 [msedge] › sheet.spec.mjs:440:1 › SH-18: inserting a row keeps every Reference naming its cell, and one Ctrl+Z restores it @behaviour (3.2s)
+2026-12-26T13:53:53.9973595Z   ✓  159 [msedge] › sheet-vs-excel.spec.mjs:700:1 › item 20: text in two cells filled left repeats backwards (ADR-0050, ticket 15) @behaviour (1.6s)
+2026-12-26T13:53:54.1294350Z   ✓  158 [msedge] › surface.spec.mjs:30:1 › CH-7, ADR-0274: a missing value is a hole: its point is not drawn, nor the four faces round it @behaviour (2.4s)
+2026-12-26T13:53:54.6003841Z   ✓  162 [msedge] › surface.spec.mjs:36:1 › ADR-0274: the tooltip names the grid point nearest the pointer, each value through its format @behaviour (462ms)
+2026-12-26T13:53:54.7677666Z   ✓  161 [msedge] › sheet-vs-excel.spec.mjs:711:1 › item 21: with several ranges selected there is no fill handle (ADR-0050, ticket 15) @behaviour (765ms)
+2026-12-26T13:53:55.2092964Z   ✓  163 [msedge] › surface.spec.mjs:59:1 › ADR-0274, ADR-0272: a drag turns the surface, a turn for the box's height, and the view is raised when it ends @behaviour (601ms)
+2026-12-26T13:53:55.6252468Z   ✓  165 [msedge] › surface.spec.mjs:73:1 › ADR-0274: the surface is seen from above, so the walls behind it meet at the floor's far corner @behaviour (407ms)
+2026-12-26T13:53:55.7190293Z   ✓  164 [msedge] › sheet-vs-excel.spec.mjs:721:1 › item 22: inserting rows above a selected range keeps the Selection where it was, and the Focus (ADR-0046, ADR-0052, ticket 13) @behaviour (942ms)
+2026-12-26T13:53:55.7199456Z   -  167 [msedge] › sheet-vs-excel.spec.mjs:734:6 › item 24: a rename is undone by Ctrl+Z, as Excel undoes it (ADR-0048, ticket 12) @behaviour
+2026-12-26T13:53:56.8752590Z   ✓  160 [msedge] › sheet.spec.mjs:476:1 › SH-5/SH-18: deleting a row rewrites the References below it, a deleted target is #REF!, and one Ctrl+Z restores it @behaviour (3.4s)
+2026-12-26T13:53:56.9495733Z   ✓  166 [msedge] › surface.spec.mjs:82:1 › ADR-0274: a drag to the right brings the near side of the surface to the right, and a drag down tips its top toward the viewer @behaviour (1.3s)
+2026-12-26T13:53:57.2838440Z   ✓  168 [msedge] › sheet-vs-excel.spec.mjs:742:1 › item 25: a long text is cut with an ellipsis, by decision; Excel lets it run over (ADR-0046) @behaviour (1.6s)
+2026-12-26T13:53:57.8681739Z   ✓  170 [msedge] › surface.spec.mjs:105:1 › ADR-0274: the surface turns below its floor, to a pitch of -90, and seen from below its top is behind it @behaviour (914ms)
+2026-12-26T13:53:58.4725193Z   ✓  172 [msedge] › surface.spec.mjs:127:1 › ADR-0274: a drag with the right button pans and opens no menu, and draws no slice @behaviour (594ms)
+2026-12-26T13:53:58.8827239Z   ✓  171 [msedge] › sheet-vs-excel.spec.mjs:750:1 › item 26: a number or a date too wide for a column the user sized shows #### (ADR-0016, SH-26) @behaviour (1.6s)
+2026-12-26T13:53:59.6071367Z   ✓  173 [msedge] › surface.spec.mjs:140:1 › ADR-0274: the arrow keys turn the surface, + zooms and Shift with an arrow pans @behaviour (1.1s)
+2026-12-26T13:54:00.0081201Z   ✓  169 [msedge] › sheet.spec.mjs:515:1 › SH-5/SH-18: inserting a column rewrites every Reference across it, and one Ctrl+Z restores it @behaviour (3.1s)
+2026-12-26T13:54:00.2347834Z   ✓   68 [msedge] › sheet-today.spec.mjs:97:5 › NOW() over time › SH-60 / ADR-0124: NOW() moves on as the minute turns, in the Consumer's zone @behaviour (55.2s)
+2026-12-26T13:54:00.7401583Z   ✓  175 [msedge] › surface.spec.mjs:155:1 › ADR-0274: the wheel zooms the surface by how far it moved @behaviour (1.1s)
+2026-12-26T13:54:01.7068306Z   ✓  178 [msedge] › surface.spec.mjs:165:1 › ADR-0274: a click on a grid point draws its slice beside the surface, and new data keeps it @behaviour (955ms)
+2026-12-26T13:54:02.7174462Z   ✓  174 [msedge] › text-contrast.spec.mjs:17:5 › text whose letters are left to the page › UX-24 / ADR-1010: white letters a page gives every button are named, on the ground a popover paints @behaviour (3.8s)
+2026-12-26T13:54:03.2120168Z   ✓  176 [msedge] › sheet.spec.mjs:547:1 › SH-5/SH-18: deleting a column makes a Reference to it #REF!, and one Ctrl+Z restores it @behaviour (3.2s)
+2026-12-26T13:54:03.6076654Z   ✓  179 [msedge] › surface.spec.mjs:180:1 › ADR-0274: the slice through the hole breaks there, and the 2D chart has a gap @behaviour (1.9s)
+2026-12-26T13:54:04.0314556Z   ✓  182 [msedge] › surface.spec.mjs:193:1 › ADR-0282: the drawing is handed over as SVG text with its colours resolved @behaviour (411ms)
+2026-12-26T13:54:04.3097667Z   ✓  177 [msedge] › sheet-today.spec.mjs:120:5 › a browser that does not say its zone › SH-60 / ADR-0121/0124: with no zone known, TODAY() and NOW() are #GETTING_DATA, and a zone the Consumer gives answers them @behaviour (4.0s)
+2026-12-26T13:54:04.5166410Z   ✓  180 [msedge] › text-contrast.spec.mjs:40:5 › text whose letters are left to the page › UX-24 / ADR-1010: the reading puts every application's stylesheet on and takes it off within one task, and the page keeps its own @behaviour (1.8s)
+2026-12-26T13:54:04.6859258Z   ✓  183 [msedge] › surface.spec.mjs:198:1 › ADR-0257: a surface the page interpolated names its method, draws no dot between the quotes, and keeps its hole @behaviour (642ms)
+2026-12-26T13:54:05.5773000Z   ✓  186 [msedge] › surface.spec.mjs:216:1 › ADR-0310: colours that diverge from zero paint below it red and above it blue, and the bar marks zero @behaviour (880ms)
+2026-12-26T13:54:06.1297472Z   ✓  187 [msedge] › surface.spec.mjs:226:1 › ADR-0311: a mesh is drawn as its own triangles, with a dot at each node and none where the domain has a hole @behaviour (535ms)
+2026-12-26T13:54:06.8951119Z   ✓  184 [msedge] › touch.spec.mjs:15:1 › RT-2 / ADR-0700 section 4: a tap selects its cell and the field it focuses asks for no software keyboard; a double tap edits @behaviour (2.5s)
+2026-12-26T13:54:07.2982185Z   ✓  188 [msedge] › surface.spec.mjs:234:1 › ADR-0311: a node is read in the tooltip, and a click on it slices through its position, cutting the triangles @behaviour (1.2s)
+2026-12-26T13:54:07.5944863Z   ✓  181 [msedge] › sheet.spec.mjs:575:1 › SH-16/SH-18: the Linked Table reads #GETTING_DATA until its first snapshot, then the values @behaviour (4.3s)
+2026-12-26T13:54:07.7262762Z   ✓  185 [msedge] › trailing-columns.spec.mjs:74:1 › @behaviour VZ-50 VZ-51 VZ-52 / ADR-0857: the last column stands at the right edge at every scroll, pressed and painted there (3.2s)
+2026-12-26T13:54:08.0436969Z   ✓  190 [msedge] › surface.spec.mjs:248:1 › ADR-0312: an axis and the vertical scale placed by their logarithm are labelled at round values @behaviour (733ms)
+2026-12-26T13:54:08.5127122Z   ✓  192 [msedge] › trailing-columns.spec.mjs:82:1 › @behaviour VZ-54 / ADR-0857: the column menu pins from a column to the right, and releases both edges (774ms)
+2026-12-26T13:54:09.2484971Z   ✓  193 [msedge] › surface.spec.mjs:255:1 › CH-97, ADR-0948: seen flat, a surface leaves the wheel to the page, and a click draws the slice under the pointer @behaviour (1.2s)
+2026-12-26T13:54:09.9107227Z   ✓  191 [msedge] › sheet.spec.mjs:595:1 › SH-29 (ADR-0048): the commands grey out while 99 is typed over C4, and Enter puts 99 in Plums' row @behaviour (2.3s)
+2026-12-26T13:54:11.0476918Z   ✓  195 [msedge] › surface.spec.mjs:279:1 › CH-157, ADR-0967: a surface of many faces is painted on a canvas in the colours of its bar, at the values its bar says, and again when a Visual Token changes @behaviour (1.8s)
+2026-12-26T13:54:11.5599483Z   ✓  194 [msedge] › undo.spec.mjs:71:1 › KB-51, KB-52, ED-45 / ADR-0790: an undo brings the cell it put back into view under live prices, and typing after a redo lands there @behaviour (3.0s)
+2026-12-26T13:54:11.7054659Z   ✓  197 [msedge] › surface.spec.mjs:318:1 › CH-163, ADR-0969: a click with Ctrl held lays another slice over the first, and each has the colour of its line on the surface @behaviour (651ms)
+2026-12-26T13:54:12.0288746Z   ✓  198 [msedge] › undo.spec.mjs:85:1 › KB-51 / ADR-0790, ADR-0240: what is typed while a server still holds the undo waits, and lands in the cell the next undo left @behaviour (458ms)
+2026-12-26T13:54:12.1887347Z   ✓  189 [msedge] › touch.spec.mjs:38:1 › ADR-0700 section 5: a long press opens the Selection's actions, whose Copy and Paste go through the real clipboard @behaviour (5.3s)
+2026-12-26T13:54:12.7087621Z   ✓  199 [msedge] › surface.spec.mjs:338:1 › CH-164, ADR-0969: Enter reads the surface's points with the keys, none of which moves the page @behaviour (994ms)
+2026-12-26T13:54:13.5422367Z   ✓  200 [msedge] › undo.spec.mjs:146:1 › ED-48 / ADR-0790, ADR-0858: deleted rows come back into view, and typing after an added row is undone lands where it stood @behaviour (1.5s)
+2026-12-26T13:54:14.1447309Z   ✓  196 [msedge] › sheet.spec.mjs:646:1 › SH-29 (ADR-0048/0049): the buttons follow each way an edit opens and ends, and a Linked Table push is taken meanwhile @behaviour (4.2s)
+2026-12-26T13:54:15.9547486Z   ✓  203 [msedge] › undo.spec.mjs:190:1 › KB-52, KB-53 / ADR-0790: a step a server took brings the grid to where the server says the line went, and typing after it lands there @behaviour (2.4s)
+2026-12-26T13:54:16.1892724Z   ✓  201 [msedge] › touch.spec.mjs:62:1 › RT-5 / ADR-0045 Q6: the Selection Handle a tap shows moves the Extent under the finger, and a long press copies the range it made @behaviour (3.9s)
+2026-12-26T13:54:17.6400473Z   ✓  204 [msedge] › sheet.spec.mjs:700:9 › ST-2 (ADR-0007): an edit opened with F2 and not typed into closes when its row leaves the Window, and the next key is the grid's (0 ms) @behaviour (3.5s)
+2026-12-26T13:54:18.8635623Z   ✓  202 [msedge] › surface.spec.mjs:360:1 › CH-161, ADR-0969: one finger up a surface scrolls the page and turns nothing, one along it turns it, two zoom it and not the page, and a tap reads the point under it @behaviour (6.1s)
+2026-12-26T13:54:18.8920084Z   -  208 [msedge] › windows-desktop.spec.mjs:45:1 › ADR-0450: keys through the OS meet the browser first: Ctrl+2 on a page that leaves it switches tabs, and Alt left to the browser takes the next key @behaviour
+2026-12-26T13:54:18.9047995Z   -  209 [msedge] › windows-desktop.spec.mjs:72:1 › SH-42/ADR-0071/ADR-0450: Ctrl+1 to Ctrl+5 through the OS reach /sheet before the browser switches tabs @behaviour
+2026-12-26T13:54:18.9181589Z   -  210 [msedge] › windows-desktop.spec.mjs:104:1 › SH-51/ADR-0100/ADR-0450: Ctrl+F1 through the OS hides the toolbar and shows it again @behaviour
+2026-12-26T13:54:18.9397559Z   -  211 [msedge] › windows-desktop.spec.mjs:122:5 › SH-52/ADR-0100/ADR-0450: Alt released alone, and F10, through the OS show the KeyTips and leave the browser's menu shut (builtin) @behaviour
+2026-12-26T13:54:18.9654689Z   -  212 [msedge] › windows-desktop.spec.mjs:141:5 › SH-52/ADR-0100/ADR-0450: while an edit is open, Alt and F10 through the OS start no KeyTips, and the edit keeps the keyboard (builtin) @behaviour
+2026-12-26T13:54:18.9964220Z   -  213 [msedge] › windows-desktop.spec.mjs:207:1 › VZ-16/ADR-0090/ADR-0450: a real browser zoom is told to the grid as it changes, and at a real 2.25 a thin line is one Device Pixel and a gridline two @behaviour
+2026-12-26T13:54:19.0306355Z   -  214 [msedge] › windows-ime.spec.mjs:85:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k1, k2): the IME switched on over a selected cell composes from the first key in the Keyboard Field drawn over it; nothing moves while it lasts; its end opens the Cell Editor holding it; Enter commits (builtin) @behaviour
+2026-12-26T13:54:19.0457563Z   -  215 [msedge] › windows-ime.spec.mjs:116:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k3): Escape during a composition ends it empty and leaves the edit open and empty; Escape again cancels it (builtin) @behaviour
+2026-12-26T13:54:19.0544396Z   -  216 [msedge] › windows-ime.spec.mjs:134:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k4): Down while a composition is converted is the IME's: the Focus stays and nothing is written (builtin) @behaviour
+2026-12-26T13:54:19.0625639Z   -  217 [msedge] › windows-ime.spec.mjs:152:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k5): with the IME left on by an earlier edit, a press on the cell, then keys at machine speed, compose from the first key (builtin) @behaviour
+2026-12-26T13:54:19.0688782Z   -  218 [msedge] › windows-ime.spec.mjs:170:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k6, k6y): a second clause typed after the first was converted is one entry with it, read key by key and typed at machine speed alike (builtin) @behaviour
+2026-12-26T13:54:19.0775395Z   -  219 [msedge] › windows-ime.spec.mjs:195:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k7): two compositions and the keys after them at machine speed are typed in order, nothing lost, doubled or reordered (builtin) @behaviour
+2026-12-26T13:54:19.0847224Z   -  220 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k8): a press on D12 during a composition puts it in D10, commits it there and selects D12 (builtin) @behaviour
+2026-12-26T13:54:19.0941298Z   -  221 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k8x): a press on D8 during a composition puts it in D10, commits it there and selects D8 (builtin) @behaviour
+2026-12-26T13:54:19.1057539Z   -  222 [msedge] › windows-ime.spec.mjs:223:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k9): a press on the Formula Bar during a composition puts it in the edit, and the bar takes the keyboard holding it (builtin) @behaviour
+2026-12-26T13:54:19.1123318Z   -  223 [msedge] › windows-ime.spec.mjs:248:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k10): a press on a column's header during a composition ends it in D10 first, then selects the column (builtin) @behaviour
+2026-12-26T13:54:19.1218822Z   -  224 [msedge] › windows-ime.spec.mjs:265:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k12): Space with the IME on and nothing composed is the IME's ideographic space, and opens an edit holding it (builtin) @behaviour
+2026-12-26T13:54:19.1297944Z   -  225 [msedge] › windows-ime.spec.mjs:275:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k13, k13x): with the IME on and nothing composed, the arrows, Tab, Enter, Delete, and the copy and the paste are the grid's (builtin) @behaviour
+2026-12-26T13:54:19.1359877Z   -  226 [msedge] › windows-ime.spec.mjs:301:9 › /sheet under the builtin Chrome › ED-30/ADR-0080/ADR-0450 (k16): a press on the composition's own text loses nothing: what it composed reaches D10 (builtin) @behaviour
+2026-12-26T13:54:19.1478047Z   -  227 [msedge] › windows-ime.spec.mjs:319:9 › /sheet under the builtin Chrome › DC-47/ED-30/ADR-0057/ADR-0450: a composition after =A1+ shows the field's own text while it lasts, and A1's colour comes back when it ends (builtin) @behaviour
+2026-12-26T13:54:19.1627916Z   -  228 [msedge] › windows-ime.spec.mjs:344:5 › ED-30/ADR-0080/ADR-0450 (k11): over a cell that does not edit nothing composes and nothing opens; over one that does, the IME composes (builtin) @behaviour
+2026-12-26T13:54:19.1738454Z   -  229 [msedge] › windows-ime.spec.mjs:374:5 › ED-30/ADR-0080/ADR-0450 (k14): a composition in the second Sheet is its own: the first Sheet's open edit stands, and nothing reaches it (builtin) @behaviour
+2026-12-26T13:54:20.0462016Z   ✓  206 [msedge] › touch.spec.mjs:94:1 › RT-3 / ADR-0700 section 14: the Selection's actions button opens its menu over the range as it stands, whose Clear contents and Edit need no key @behaviour (3.8s)
+2026-12-26T13:54:20.1884862Z   ✓  205 [msedge] › virtualisation.spec.mjs:39:1 › the far corner is reachable and painted at 10⁶ rows (BIG-1) @behaviour (4.2s)
+2026-12-26T13:54:21.0598932Z   ✓  207 [msedge] › sheet.spec.mjs:700:9 › ST-2 (ADR-0007): an edit opened by a press into the Formula Bar and not typed into closes when its row leaves the Window, and the next key is the grid's (0 ms) @behaviour (3.4s)
+2026-12-26T13:54:21.6749619Z   ✓  232 [msedge] › virtualisation.spec.mjs:79:1 › a reveal is repainted: the offset moves a pixel and back, and the core paints nothing for it (VZ-18, ADR-0012) @behaviour (1.5s)
+2026-12-26T13:54:22.6037533Z   ✓  230 [msedge] › workbook.spec.mjs:24:9 › ADR-0331 Sheet Tabs (builtin) › WB-1: Ctrl+PageDown and Ctrl+PageUp show the Sheet after and before, and stop at the last and the first @behaviour (3.4s)
+2026-12-26T13:54:22.8032125Z   ✓  234 [msedge] › virtualisation.spec.mjs:113:1 › a scroll the user makes during a reveal's repaint stands, and the grid paints where it stands (VZ-18, ADR-0012) @behaviour (1.1s)
+2026-12-26T13:54:23.8047314Z   ✓  231 [msedge] › touch.spec.mjs:142:1 › ADR-0045 Q11 / ADR-0262: on a phone narrower than the grid, a long press's menu stands inside the screen, not where the grid's box would put it @behaviour (3.7s)
+2026-12-26T13:54:24.1558242Z   ✓  235 [msedge] › workbook.spec.mjs:42:9 › ADR-0331 Sheet Tabs (builtin) › WB-2: keys typed at once after Ctrl+PageDown land on the Sheet shown, at its own Focus, and nothing on the Sheet left @behaviour (1.5s)
+2026-12-26T13:54:24.5226208Z   ✓  233 [msedge] › sheet.spec.mjs:797:1 › SH-2: the Focus reaches XFD1048576 and the DOM does not grow with the extent @behaviour (3.5s)
+2026-12-26T13:54:24.6239864Z   ✓  236 [msedge] › virtualisation.spec.mjs:154:1 › the spacer is laid out as declared under the Layout Ceiling, and the last row ends flush (VZ-15) @behaviour (1.8s)
+2026-12-26T13:54:25.4016144Z   ✓  238 [msedge] › workbook.spec.mjs:66:9 › ADR-0331 Sheet Tabs (builtin) › WB-3: each Sheet keeps where it was scrolled @behaviour (1.2s)
+2026-12-26T13:54:25.9625958Z   ✓  241 [msedge] › workbook.spec.mjs:82:9 › ADR-0331 Sheet Tabs (builtin) › WB-4: a press on a tab shows its Sheet and leaves the keyboard in the grid @behaviour (553ms)
+2026-12-26T13:54:26.3805046Z   ✓  240 [msedge] › virtualisation.spec.mjs:209:1 › the element count is the same at 10³, 10⁵ and 10⁶ rows (VZ-1, BIG-2, DOM-1) @behaviour (1.7s)
+2026-12-26T13:54:26.9367480Z   ✓  237 [msedge] › touch.spec.mjs:162:1 › RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the screen, and its OK commits what was typed @behaviour (3.1s)
+2026-12-26T13:54:27.0180987Z   ✓  239 [msedge] › sheet.spec.mjs:833:5 › KB-8 under the builtin Chrome: a character, Escape, Escape, a character opens an edit in the selected cell @behaviour (2.5s)
+2026-12-26T13:54:27.6820400Z   ✓  242 [msedge] › workbook.spec.mjs:97:9 › ADR-0331 Sheet Tabs (builtin) › WB-5/ADR-0240: keys typed at once after a press on a tab land on the Sheet shown, at its own Focus @behaviour (1.7s)
+2026-12-26T13:54:28.1638660Z   ✓  246 [msedge] › workbook.spec.mjs:124:9 › ADR-0331 Sheet Tabs (builtin) › WB-6/ADR-0240: Escape on the tab list, then ↓ at once, moves the Focus in the grid @behaviour (471ms)
+2026-12-26T13:54:28.3561570Z   ✓  243 [msedge] › virtualisation.spec.mjs:224:1 › the first and the last row paint their own data, there and back again (BIG-5) @behaviour (2.0s)
+2026-12-26T13:54:28.9507263Z   ✓  247 [msedge] › workbook.spec.mjs:144:9 › ADR-0331 Sheet Tabs (builtin) › WB-6/ADR-0240: → on the tab list selects the next tab without scrolling the page @behaviour (768ms)
+2026-12-26T13:54:29.7809660Z   ✓  244 [msedge] › touch.spec.mjs:214:1 › RT-11 / ADR-0700 section 10: by touch, Resize by dragging stands a handle whose drag reports the width once @behaviour (2.8s)
+2026-12-26T13:54:30.4441617Z   ✓  249 [msedge] › workbook.spec.mjs:175:9 › ADR-0331 Sheet Tabs (builtin) › WB-5: the Name Box goes to a cell on another Sheet, shows that Sheet and scrolls the cell into view @behaviour (1.5s)
+2026-12-26T13:54:30.5187451Z   ✓  245 [msedge] › sheet.spec.mjs:861:5 › KB-8 under the builtin Chrome: after Escape and an arrow, or a press, Tab cycles; after Escape alone it leaves the Sheet @behaviour (3.5s)
+2026-12-26T13:54:31.4567289Z   ✓  248 [msedge] › virtualisation.spec.mjs:257:1 › a scroll to the end made as the grid becomes ready is not undone by the Layout Ceiling (BIG-5, ADR-0053) @behaviour (3.1s)
+2026-12-26T13:54:31.7508174Z   ✓  251 [msedge] › workbook.spec.mjs:191:9 › ADR-0331 Sheet Tabs (builtin) › WB-6: a Formula typed at once across Ctrl+PageUp points at the Sheet before, and Enter commits it on its own Sheet @behaviour (1.3s)
+2026-12-26T13:54:33.2245977Z   ✓  254 [msedge] › workbook.spec.mjs:215:9 › ADR-0331 Sheet Tabs (builtin) › WB-7: a press on a tab while a Formula is typed keeps the edit, and a press on a cell there writes its Reference @behaviour (1.5s)
+2026-12-26T13:54:33.3765032Z   ✓  250 [msedge] › touch.spec.mjs:235:1 › RT-11 / ADR-0700 section 10: by touch, Move by dragging stands a handle whose drag reports the order, and a header swipe pans without sorting @behaviour (3.5s)
+2026-12-26T13:54:34.2094463Z   ✓  255 [msedge] › workbook.spec.mjs:242:9 › ADR-0331 Sheet Tabs (builtin) › WB-8/ADR-0331: + adds a Sheet after the one shown and shows it, and Ctrl+PageDown typed at once steps from it @behaviour (973ms)
+2026-12-26T13:54:34.8917068Z   ✓  257 [msedge] › workbook.spec.mjs:258:9 › ADR-0331 Sheet Tabs (builtin) › WB-8/ADR-0331: Shift+F11 adds a Sheet before the one shown, and Ctrl+PageDown typed at once steps from it @behaviour (671ms)
+2026-12-26T13:54:35.7027813Z   ✓  252 [msedge] › wrapped-text.spec.mjs:39:1 › VZ-66: a wrapped column's lines all stand inside their cell and their row, English and Japanese, at every place and at both widths, and a row is exactly as tall as the most lines in it (ADR-0872) @behaviour (5.2s)
+2026-12-26T13:54:35.8562448Z   ✓  258 [msedge] › workbook.spec.mjs:273:9 › ADR-0331 Sheet Tabs (builtin) › WB-9/ADR-0331: a double click renames on the tab, typed and committed at machine speed, and the Formulas follow @behaviour (940ms)
+2026-12-26T13:54:36.8177476Z   ✓  260 [msedge] › workbook.spec.mjs:293:9 › ADR-0331 Sheet Tabs (builtin) › WB-9/ADR-0331: a name Excel refuses is refused by name and stays open; Escape keeps the old name and ↓ typed at once moves in the grid @behaviour (947ms)
+2026-12-26T13:54:37.0986600Z   ✓  253 [msedge] › virtualisation.spec.mjs:307:1 › a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour (5.6s)
+2026-12-26T13:54:37.6180618Z   ✓  259 [msedge] › wrapped-text.spec.mjs:72:1 › ED-94: a note is edited on its lines over its cell, as tall as the browser lays them, Alt+Enter breaks one at the caret, and the row grows with what is committed (ADR-0879) @behaviour (1.9s)
+2026-12-26T13:54:37.6790228Z   ✓  261 [msedge] › workbook.spec.mjs:317:9 › ADR-0331 Sheet Tabs (builtin) › WB-10/ADR-0331: Delete on the tab's menu, from the keys, and Ctrl+Z typed at once gives the Sheet back @behaviour (852ms)
+2026-12-26T13:54:38.2677548Z   ✓  264 [msedge] › workbook.spec.mjs:343:9 › ADR-0331 Sheet Tabs (builtin) › WB-11/ADR-0331: Shift+F10 on a tab opens its menu, Move Right moves it, and Ctrl+PageUp typed at once steps from it @behaviour (571ms)
+2026-12-26T13:54:38.7791317Z   ✓  262 [msedge] › virtualisation.spec.mjs:334:1 › scrolling changes which rows exist, not how many elements do (ADR-0004 P1, across a scroll) @behaviour (1.7s)
+2026-12-26T13:54:38.8972710Z   ✓  256 [msedge] › touch.spec.mjs:271:1 › RT-6 / ADR-0700 section 11: on a Sheet, Fill from a long press previews under the handle, writes nothing on the lift, and Apply fills once, one Undo step @behaviour (5.5s)
+2026-12-26T13:54:39.1438081Z   ✓  263 [msedge] › wrapped-text.spec.mjs:109:1 › ED-91: an editor of lines at the Viewport's foot grows up and stays in it, and one with more lines than the Viewport holds shows the caret (ADR-0879) @behaviour (1.5s)
+2026-12-26T13:54:39.1786632Z   ✓  265 [msedge] › workbook.spec.mjs:364:9 › ADR-0331 Sheet Tabs (builtin) › WB-12/ADR-0331: Copy on the tab's menu places the copy after the Sheet and shows it, and Ctrl+PageUp typed at once steps from it @behaviour (900ms)
+2026-12-26T13:54:40.1261912Z   ✓  269 [msedge] › workbook.spec.mjs:382:9 › ADR-0331 Sheet Tabs (builtin) › WB-13/ADR-0331: a tab dragged onto another takes its place, and Ctrl+PageUp typed at once steps from it @behaviour (936ms)
+2026-12-26T13:54:40.4917944Z   ✓  266 [msedge] › virtualisation.spec.mjs:356:1 › Ctrl+A over 10⁶ × 100 is one rectangle, counted as 10⁸, and the next key is answered (BIG-3, SL-6, DOM-2) @behaviour (1.7s)
+2026-12-26T13:54:41.1815101Z   ✓  270 [msedge] › workbook.spec.mjs:402:9 › ADR-0331 Sheet Tabs (builtin) › WB-13/ADR-0331: a press on a tab that leaves the strip at once ends the drag, and a release on a tab from a press elsewhere moves nothing @behaviour (1.0s)
+2026-12-26T13:54:42.1230580Z   ✓  272 [msedge] › workbook.spec.mjs:430:9 › ADR-0331 Sheet Tabs (builtin) › WB-14/ADR-0331: a rename begun from the keys on a tab gives the keyboard back to the tab, so → typed at once selects the next @behaviour (932ms)
+2026-12-26T13:54:42.6848284Z   ✓  268 [msedge] › write-lands.spec.mjs:281:5 › LV-17: 5 Enter ↑ Ctrl+V typed at once pastes over the cell the commit just wrote (ADR-0142, 0 ms) @behaviour (3.5s)
+2026-12-26T13:54:42.9847187Z   ✓  273 [msedge] › workbook.spec.mjs:450:9 › ADR-0331 Sheet Tabs (builtin) › WB-15/ADR-0331: a press on another tab while a name is edited commits it, and ↓ typed at once moves in the grid @behaviour (845ms)
+2026-12-26T13:54:43.0708949Z   ✓  271 [msedge] › virtualisation.spec.mjs:615:1 › the cells in the DOM are the painted rows × (pinned + scrollable columns on screen), exactly (DOM-3, ADR-0004) @behaviour (2.6s)
+2026-12-26T13:54:43.6035132Z   ✓  274 [msedge] › write-lands.spec.mjs:311:5 › LV-11/LV-17: 1 Enter ↑ 2 Enter typed at once commits both, the second over the cell the first wrote, with no notice (ADR-0142 D1, 0 ms) @behaviour (910ms)
+2026-12-26T13:54:44.0810846Z   ✓  275 [msedge] › workbook.spec.mjs:469:9 › ADR-0331 Sheet Tabs (builtin) › WB-16/ADR-0331: + pressed while a name is edited commits it and gives the keyboard to the grid, so Ctrl+PageDown typed at once steps from the Sheet added @behaviour (1.1s)
+2026-12-26T13:54:44.6632754Z   ✓  267 [msedge] › touch.spec.mjs:323:1 › RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and handle inside the same edit; Done goes back to it, Cancel puts its text back @behaviour (5.7s)
+2026-12-26T13:54:45.2645033Z   ✓  277 [msedge] › write-lands.spec.mjs:429:1 › ADR-0011 (note of 2026-10-07) / LV-20: with a Row Key, a live amendment that re-sorts the editor's row out of view takes the editor along without a scroll; the keys typed still reach it, and Enter lands on that row (ADR-0142) @behaviour (1.6s)
+2026-12-26T13:54:45.6500586Z   ✓  278 [msedge] › workbook.spec.mjs:488:9 › ADR-0331 Sheet Tabs (builtin) › WB-17/ADR-0331: Ctrl+Z typed at once after a press on another tab shows the Sheet of the step and selects its cell; Ctrl+Y does again @behaviour (1.5s)
+2026-12-26T13:54:46.5153661Z   ✓  281 [msedge] › workbook.spec.mjs:519:9 › ADR-0331 Sheet Tabs (builtin) › WB-18/ADR-0331: Ctrl+Z typed at once after a press on another tab takes a Sheet added away and shows the Sheet it was added beside @behaviour (847ms)
+2026-12-26T13:54:46.9930903Z   ✓  276 [msedge] › virtualisation.spec.mjs:730:1 › the Pinned Columns are painted at the left edge at every offset, mid-fling included (FN-6, ADR-0004) @behaviour (3.9s)
+2026-12-26T13:54:48.1166587Z   ✓  279 [msedge] › touch.spec.mjs:388:1 › RT-9 / ADR-0058: Select cells reaches another grid of the Pointing Scope, a tap there writing what reads its row by key @behaviour (3.4s)
+2026-12-26T13:54:48.6673361Z   ✓  280 [msedge] › xlsx.spec.mjs:36:9 › ADR-0330 .xlsx in the Input Order (builtin) › XL-1: a key typed while a file opens waits for it, and lands on the Workbook it opened @behaviour (3.4s)
+2026-12-26T13:54:49.1509598Z   ✓  283 [msedge] › xlsx.spec.mjs:61:9 › ADR-0330 .xlsx in the Input Order (builtin) › XL-2: Escape typed as a file is chosen cancels the opening, says so, and leaves the Workbook as it was @behaviour (478ms)
+2026-12-26T13:54:49.8413258Z   ✓  284 [msedge] › xlsx.spec.mjs:86:9 › ADR-0330 .xlsx in the Input Order (builtin) › XL-3: a Workbook saved, then opened again, comes back as it was saved @behaviour (681ms)
+2026-12-26T13:54:50.3496748Z   ✓  282 [msedge] › touch.spec.mjs:424:1 › RT-10 / ADR-0700 section 13: on a phone, the Field List covers the report, and its grips drag a field into Rows and an entry back out @behaviour (2.2s)
+2026-12-26T13:54:50.4977488Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:54:50.4977938Z [DemoApi]       Application is shutting down...
+2026-12-26T13:54:50.5266035Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:54:50.5266667Z [DemoApi]       Application is shutting down...
+2026-12-26T13:54:50.5562550Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:54:50.5563182Z [DemoApi]       Application is shutting down...
+2026-12-26T13:54:50.5855005Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:54:50.5855474Z [DemoApi]       Application is shutting down...
+2026-12-26T13:54:50.6152965Z 
+2026-12-26T13:54:50.6158671Z   24 skipped
+2026-12-26T13:54:50.6159092Z   260 passed (3.4m)
+2026-12-26T13:54:50.6642263Z ##[group]Run actions/upload-artifact@v7
+2026-12-26T13:54:50.6642529Z with:
+2026-12-26T13:54:50.6642732Z   name: layer3-records-react-msedge-3
+2026-12-26T13:54:50.6643005Z   path: verification/
+tests/browser/test-results/
+
+2026-12-26T13:54:50.6643281Z   if-no-files-found: ignore
+2026-12-26T13:54:50.6643497Z   retention-days: 30
+2026-12-26T13:54:50.6643698Z   compression-level: 6
+2026-12-26T13:54:50.6643902Z   overwrite: false
+2026-12-26T13:54:50.6644098Z   include-hidden-files: false
+2026-12-26T13:54:50.6644317Z   archive: true
+2026-12-26T13:54:50.6644498Z env:
+2026-12-26T13:54:50.6644680Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:54:50.6645150Z   DOTNET_NOLOGO: 1
+2026-12-26T13:54:50.6645336Z   LONG_RUN: true
+2026-12-26T13:54:50.6645517Z   COVERAGE: false
+2026-12-26T13:54:50.6645737Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:54:50.6645970Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:54:50.6646197Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:54:50.6646450Z ##[endgroup]
+2026-12-26T13:54:50.7917820Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-26T13:54:50.7920314Z The least common ancestor is /home/runner/work/ex-grid/ex-grid. This will be the root directory of the artifact
+2026-12-26T13:54:50.7921509Z With the provided path, there will be 1 file uploaded
+2026-12-26T13:54:50.7923028Z Artifact name is valid!
+2026-12-26T13:54:50.7923781Z Root directory input is valid!
+2026-12-26T13:54:51.1402101Z Uploading artifact: layer3-records-react-msedge-3.zip
+2026-12-26T13:54:51.1432045Z Beginning upload of artifact content to blob storage
+2026-12-26T13:54:51.4405198Z Uploaded bytes 219
+2026-12-26T13:54:51.5150118Z Finished uploading artifact content to blob storage!
+2026-12-26T13:54:51.5151110Z SHA256 digest of uploaded artifact is db99be518d481a8b7c0e8a5e993ccef8db0be61b0f8b6fe9789b690f8c439f8a
+2026-12-26T13:54:51.5152090Z Finalizing artifact upload
+2026-12-26T13:54:52.0151504Z Artifact layer3-records-react-msedge-3 successfully finalized. Artifact ID 17915961335
+2026-12-26T13:54:52.0152680Z Artifact layer3-records-react-msedge-3 has been successfully uploaded! Final size is 219 bytes. Artifact ID is 17915961335
+2026-12-26T13:54:52.0155169Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/51956203801/artifacts/17915961335
+2026-12-26T13:54:52.0316801Z Post job cleanup.
+2026-12-26T13:54:52.0319804Z ##[start-action display=Run actions/setup-node@v7;id=__867ae5b7-5f68-43de-914b-0d93fdaa77f9.__actions_setup-node]
+2026-12-26T13:54:52.0355068Z Post job cleanup.
+2026-12-26T13:54:52.1310795Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a, not saving cache.
+2026-12-26T13:54:52.1374568Z ##[end-action id=__867ae5b7-5f68-43de-914b-0d93fdaa77f9.__actions_setup-node;outcome=success;conclusion=success;duration_ms=105]
+2026-12-26T13:54:52.1444277Z Post job cleanup.
+2026-12-26T13:54:52.2186006Z [command]/usr/bin/git version
+2026-12-26T13:54:52.2232205Z git version 2.56.1
+2026-12-26T13:54:52.2262151Z Temporarily overriding HOME='/home/runner/work/_temp/aa5a3b72-8006-4556-9d7a-5356493d3221' before making global git config changes
+2026-12-26T13:54:52.2263453Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T13:54:52.2266655Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:54:52.2298873Z Removing SSH command configuration
+2026-12-26T13:54:52.2305749Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T13:54:52.2351151Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T13:54:52.2697663Z Removing HTTP extra header
+2026-12-26T13:54:52.2704318Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T13:54:52.2758365Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T13:54:52.3078494Z Removing includeIf entries pointing to credentials config files
+2026-12-26T13:54:52.3087082Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T13:54:52.3123759Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-26T13:54:52.3124274Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-26T13:54:52.3124861Z includeif.gitdir:/github/workspace/.git.path
+2026-12-26T13:54:52.3125255Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-26T13:54:52.3130974Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-26T13:54:52.3163425Z /home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:54:52.3173710Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-6dc557d1\-e3e2\-4430\-b5cd\-03159e6007b4\.config
+2026-12-26T13:54:52.3215512Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-26T13:54:52.3246521Z /home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:54:52.3254928Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-6dc557d1\-e3e2\-4430\-b5cd\-03159e6007b4\.config
+2026-12-26T13:54:52.3292976Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-26T13:54:52.3322874Z /github/runner_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:54:52.3329477Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-6dc557d1\-e3e2\-4430\-b5cd\-03159e6007b4\.config
+2026-12-26T13:54:52.3367830Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-26T13:54:52.3396884Z /github/runner_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config
+2026-12-26T13:54:52.3402895Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-6dc557d1\-e3e2\-4430\-b5cd\-03159e6007b4\.config
+2026-12-26T13:54:52.3441694Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T13:54:52.3671236Z Removing credentials config '/home/runner/work/_temp/git-credentials-6dc557d1-e3e2-4430-b5cd-03159e6007b4.config'
+2026-12-26T13:54:52.3807201Z Cleaning up orphan processes

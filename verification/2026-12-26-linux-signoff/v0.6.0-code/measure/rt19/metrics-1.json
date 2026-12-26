@@ -1,0 +1,78 @@
+{
+  "chrome": {
+    "RT-19": {
+      "rtt0": {
+        "touch": {
+          "pan": {
+            "framesSentPerSecond": 53,
+            "framesReceivedPerSecond": 54,
+            "frameGapMs": {
+              "median": 17,
+              "p95": 17
+            },
+            "longTasks": 0,
+            "rowsInDom": 20
+          },
+          "selection": {
+            "framesSent": 0,
+            "framesReceived": 0,
+            "focusLagMs": 10
+          }
+        },
+        "mouse": {
+          "pan": {
+            "framesSentPerSecond": 68,
+            "framesReceivedPerSecond": 67,
+            "frameGapMs": {
+              "median": 17,
+              "p95": 17
+            },
+            "longTasks": 0,
+            "rowsInDom": 20
+          },
+          "selection": {
+            "framesSent": 0,
+            "framesReceived": 0,
+            "focusLagMs": 3
+          }
+        }
+      },
+      "rtt150": {
+        "touch": {
+          "pan": {
+            "framesSentPerSecond": 45,
+            "framesReceivedPerSecond": 45,
+            "frameGapMs": {
+              "median": 17,
+              "p95": 17
+            },
+            "longTasks": 0,
+            "rowsInDom": 20
+          },
+          "selection": {
+            "framesSent": 0,
+            "framesReceived": 0,
+            "focusLagMs": 7
+          }
+        },
+        "mouse": {
+          "pan": {
+            "framesSentPerSecond": 65,
+            "framesReceivedPerSecond": 58,
+            "frameGapMs": {
+              "median": 17,
+              "p95": 17
+            },
+            "longTasks": 0,
+            "rowsInDom": 20
+          },
+          "selection": {
+            "framesSent": 0,
+            "framesReceived": 0,
+            "focusLagMs": 3
+          }
+        }
+      }
+    }
+  }
+}

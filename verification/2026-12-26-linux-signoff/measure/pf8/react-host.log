@@ -1,0 +1,4 @@
+waiting for another Nix process to finish fetching input 'git+file:///home/claude/ex-grid?shallow=1'...
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+  ➜  Local:   http://localhost:5496/
+  ➜  Network: use --host to expose
