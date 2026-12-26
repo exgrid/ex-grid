@@ -626,7 +626,39 @@
         }
       },
       "wireframe": { "type": "boolean", "description": "True draws the surface as its lines alone, so that what lies behind is seen through it." },
-      "floorContours": { "type": "boolean", "description": "True draws its contour lines on the floor under it too, so that x and y are read off them." }
+      "floorContours": { "type": "boolean", "description": "True draws its contour lines on the floor under it too, so that x and y are read off them." },
+      "compared": {
+        "type": "object", "additionalProperties": false, "required": ["column"],
+        "description": "Lays another surface over it as bare lines, such as yesterday's over today's: another column of its rows, or a column of another table whose rows stand at the same x and y (a mesh's, the same key). The viewer may turn to the difference between them.",
+        "properties": {
+          "data": { "type": "string", "description": "The other table's Data Handle; it has the surface's own x and y columns. Without it the column is one of the surface's rows." },
+          "column": { "type": "string", "description": "The column of its values; null is a hole." },
+          "title": { "type": "string", "description": "What it is, such as Yesterday; by default the column's name." }
+        }
+      },
+      "difference": { "type": "boolean", "description": "True shows the surface first as its difference from the one it is compared with, for a question of what changed." },
+      "quotes": {
+        "type": "object", "additionalProperties": false, "required": ["data", "x", "y", "z"],
+        "description": "The points the surface was made from, each drawn where it was quoted with a line to the surface, so that how well it fits is seen.",
+        "properties": {
+          "data": { "type": "string", "description": "The Data Handle of their table, a row each." },
+          "x": { "type": "string", "description": "The column of where each stands along x, between the surface's values or at one." },
+          "y": { "type": "string" },
+          "z": { "type": "string", "description": "The column of the value quoted; null is no quote." },
+          "name": { "type": "string", "description": "The column of what each is, such as its instrument." }
+        }
+      },
+      "levels": {
+        "type": "array", "description": "The values the surface is read against, such as a limit, each a heavy line on it where it reaches the value.",
+        "items": {
+          "type": "object", "additionalProperties": false, "required": ["value", "name"],
+          "properties": {
+            "value": { "$ref": "#/$defs/lineValue" },
+            "name": { "type": "string", "description": "What it is, without its value: Limit, Target." },
+            "tone": { "enum": ["negative", "positive"], "description": "negative for a limit not to pass, positive for a target." }
+          }
+        }
+      }
     }
   },
   "triangles": {

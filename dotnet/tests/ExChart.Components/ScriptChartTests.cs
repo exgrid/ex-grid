@@ -510,6 +510,35 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("plain", sampled.GetProperty("x").GetProperty("writing").GetString());
     }
 
+    [Fact] // ADR-0968: what stands beside a surface crosses with it, each point where the browser's axis holds it
+    public void What_stands_beside_a_surface_crosses_with_it()
+    {
+        var vol = Vol() with { ZScale = AxisScale.Proportional };
+        var plain = Parsed(ChartWire.Surface(vol).Json);
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("compared").ValueKind);
+        Assert.Equal((false, 0, 0), (plain.GetProperty("difference").GetBoolean(), plain.GetProperty("quotes").GetArrayLength(), plain.GetProperty("levels").GetArrayLength()));
+
+        var coded = new SurfaceDefinition(vol.X, vol.Y, vol.Z, vol.ZTitle) { ZFormatCode = "0.0" };
+        var read = Parsed(ChartWire.Surface(coded with
+        {
+            Compared = new SurfaceCompared("Yesterday", coded.Table((x, y) => Equals(y, "1M") && Equals(x, 0.50m) ? null : 9m)),
+            Difference = true,
+            Quotes = [new SurfaceQuote(0.50m, "1M", 9.5m, "A"), new SurfaceQuote(1, "1M", 9.25m)],
+            Levels = [new SurfaceLevel(10, "Limit", ReferenceTone.Negative)],
+        }).Json);
+        Assert.Equal("Yesterday", read.GetProperty("compared").GetProperty("title").GetString());
+        Assert.Equal("[[null,9,9],[9,9,9]]", read.GetProperty("compared").GetProperty("values").GetRawText());
+        Assert.True(read.GetProperty("difference").GetBoolean());
+        Assert.Equal("""[{"x":0.5,"y":"1M","z":9.5,"name":"A"},{"x":1,"y":"1M","z":9.25,"name":null}]""", read.GetProperty("quotes").GetRawText());
+        Assert.Equal("""[{"value":10,"name":"Limit","tone":"negative"}]""", read.GetProperty("levels").GetRawText());
+
+        // How far the surface lies from them is reckoned in the browser, which cannot call a .NET Format for it.
+        var formatted = new SurfaceDefinition(vol.X, vol.Y, vol.Z, vol.ZTitle, v => $"{v}%");
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Surface(formatted with { Quotes = [new SurfaceQuote(0.50m, "1M", 9.5m)] }));
+        Assert.Contains("how far the surface lies from its quoted points", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("ZFormatCode", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact] // ADR-0274 / ADR-0370 s1: a slice crosses as the value the browser holds, and comes back as the axis' own
     public async Task A_slice_crosses_as_the_browsers_value_and_comes_back_as_the_axis_own()
     {

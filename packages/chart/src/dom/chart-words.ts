@@ -225,6 +225,11 @@ export const chartWordIds = Object.freeze({
     quoted: 'exchart.surface.quoted',
     /** The note on an interpolated value, `{0}` the method: `interpolated, {0}`. */
     interpolated: 'exchart.surface.interpolated',
+    /** The button that shows a surface as its difference from the one it is compared with, and the tooltip's line that says it (ADR-0968): `Difference`. */
+    difference: 'exchart.surface.difference',
+    /** The tooltip's line on a quoted point, and its table's caption (ADR-0968): `Quoted`, `Quoted points`. */
+    quote: 'exchart.surface.quote',
+    quotes: 'exchart.surface.quotes',
     /** A slice a grid does not hold, `{0}` the axis and `{1}` the value: `No slice at {0} {1}: this surface has no such value.` */
     noSliceOnGrid: 'exchart.surface.no-slice.grid',
     /** A slice no triangle of a mesh crosses: `No slice at {0} {1}: no triangle of the mesh crosses there.` */
@@ -340,6 +345,9 @@ const english: Readonly<Record<string, string>> = {
     'exchart.surface.value': 'Value',
     'exchart.surface.quoted': 'quoted',
     'exchart.surface.interpolated': 'interpolated, {0}',
+    'exchart.surface.difference': 'Difference',
+    'exchart.surface.quote': 'Quoted',
+    'exchart.surface.quotes': 'Quoted points',
     'exchart.surface.no-slice.grid': 'No slice at {0} {1}: this surface has no such value.',
     'exchart.surface.no-slice.mesh': 'No slice at {0} {1}: no triangle of the mesh crosses there.',
 };
@@ -455,6 +463,9 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.surface.value': '値',
     'exchart.surface.quoted': '気配値',
     'exchart.surface.interpolated': '補間 ({0})',
+    'exchart.surface.difference': '差',
+    'exchart.surface.quote': '気配',
+    'exchart.surface.quotes': '気配値の点',
     'exchart.surface.no-slice.grid': '{0} {1} の断面はありません。このサーフェスにその値はありません。',
     'exchart.surface.no-slice.mesh': '{0} {1} の断面はありません。メッシュのどの三角形もそこを通りません。',
 };

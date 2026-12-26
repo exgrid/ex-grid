@@ -208,8 +208,11 @@ public static class ChartSpec
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
-         "xFormat", "yFormat", "zFormat", "colour", "wireframe", "floorContours"];
+         "xFormat", "yFormat", "zFormat", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels"];
     internal static readonly string[] SurfaceColourKeys = ["column", "title", "format", "centre"];
+    internal static readonly string[] SurfaceComparedKeys = ["data", "column", "title"];
+    internal static readonly string[] SurfaceQuoteKeys = ["data", "x", "y", "z", "name"];
+    internal static readonly string[] SurfaceLevelKeys = ["value", "name", "tone"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair", "grouped"];
     internal static readonly string[] BinKeys = ["width", "count"];
@@ -352,7 +355,7 @@ public static class ChartSpec
         // A surface is said as a screen reader hears it (ADR-0275), with why a scale it asked for is not drawn.
         if (reading.Surface is { } surface)
             return new ChartSpecAnswer(true, string.Join(" ",
-                new[] { SurfaceMesh.Summary(surface, reading.Title, null), SurfaceMesh.Figures(surface) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))
+                new[] { SurfaceMesh.Summary(surface, reading.Title, null), SurfaceMesh.Figures(surface) }.Concat(surface.AllNotes.Except(surface.Notes.Except(reading.Remarks)).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))
                     .Concat(surface.Flat ? ContourMap.Notes(surface) : [])), reading);
         var size = metrics ?? new ChartMetrics(800, 400);
         ChartScene scene;
@@ -792,7 +795,7 @@ public static class ChartSpec
             {
                 var said = Notes(root);
                 if (_opened.Count > 0) throw NotOpened(0);
-                return new ChartSpecReading(title, Surface(AskedSurface(surfaceElement, "surface"), said));
+                return new ChartSpecReading(title, Surface(AskedSurface(surfaceElement, "surface"), said)) { Remarks = _remarks };
             }
             var axisElement = Object(root, "axis", "");
             Known(axisElement, "axis", AxisKeys);
@@ -3054,7 +3057,13 @@ public static class ChartSpec
                 Wireframe = Bool(s, "wireframe", path) == true,
                 FloorContours = Bool(s, "floorContours", path) == true,
                 Colour = AskedColour(s, path, handle, table),
+                Compared = AskedCompared(s, path, handle, table),
+                Difference = Bool(s, "difference", path) == true,
+                Quotes = AskedQuotes(s, path),
+                Levels = AskedLevels(s, path),
             };
+            if (asked is { Difference: true, Compared: null })
+                throw Refuse($"{path}.difference", $"{path}.difference shows how far the surface lies from another: name that one in {path}.compared.");
             if (!s.TryGetProperty("triangles", out var trianglesElement))
             {
                 if (s.TryGetProperty("key", out _))
@@ -3097,6 +3106,104 @@ public static class ChartSpec
             return (column, title, format, centre);
         }
 
+        // The surface it is compared with (ADR-0968): another column of its rows, or one of another table, whose rows stand at the same places.
+        private ComparedAsked? AskedCompared(JsonElement s, string path, string own, IChartData ownTable)
+        {
+            if (!s.TryGetProperty("compared", out var given)) return null;
+            var at = $"{path}.compared";
+            if (given.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object naming the column of the surface it is compared with.");
+            Known(given, at, SurfaceComparedKeys);
+            var other = String(given, "data", at);
+            var handle = other ?? own;
+            var table = other is null ? ownTable : tables(other) ?? throw Refuse($"{at}.data", $"{at}.data \"{other}\" is not known: name a Data Handle a capability returned.");
+            var column = Column(given, "column", at, handle, table, required: true)!;
+            var title = String(given, "title", at) ?? column;
+            if (other is not null)
+                foreach (var key in s.TryGetProperty("triangles", out _) ? new[] { "key" } : ["x", "y"])
+                    if (String(s, key, path) is { } name && !table.Columns.Contains(name))
+                        throw Refuse($"{at}.data", $"{at}.data: \"{handle}\" has no column \"{name}\", by which its rows stand where the surface's do; its columns are {string.Join(", ", table.Columns)}.");
+            return new ComparedAsked(at, handle, table, other is null, column, title);
+        }
+
+        // The points a surface was made from, or is held against (ADR-0968): a table of them, a row each.
+        private QuotesAsked? AskedQuotes(JsonElement s, string path)
+        {
+            if (!s.TryGetProperty("quotes", out var given)) return null;
+            var at = $"{path}.quotes";
+            if (given.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object naming the table of the points the surface is held against.");
+            Known(given, at, SurfaceQuoteKeys);
+            var handle = String(given, "data", at) ?? throw Missing(at, "data", "the Data Handle of the table of the quoted points");
+            var table = tables(handle) ?? throw Refuse($"{at}.data", $"{at}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            return new QuotesAsked(at, handle, table, Column(given, "x", at, handle, table, required: true)!, Column(given, "y", at, handle, table, required: true)!,
+                Column(given, "z", at, handle, table, required: true)!, Column(given, "name", at, handle, table, required: false));
+        }
+
+        // The values a surface is read against (ADR-0968), each written or read from a table as a Reference Line's is; one the data does not hold is a remark.
+        private List<SurfaceLevel> AskedLevels(JsonElement s, string path)
+        {
+            var levels = new List<SurfaceLevel>();
+            if (!s.TryGetProperty("levels", out var given)) return levels;
+            var at = $"{path}.levels";
+            if (given.ValueKind != JsonValueKind.Array)
+                throw Refuse(at, $"{at} is a list of the values the surface is read against, each with its name, such as {{\"value\": 500, \"name\": \"Limit\"}}.");
+            foreach (var (l, i) in given.EnumerateArray().Select((l, i) => (l, i)))
+            {
+                var own = $"{at}[{i}]";
+                if (l.ValueKind != JsonValueKind.Object) throw Refuse(own, $"{own} is a JSON object.");
+                Known(l, own, SurfaceLevelKeys);
+                var name = String(l, "name", own) ?? throw Missing(own, "name", "what the value is, such as Limit or Target");
+                ReferenceTone? tone = l.TryGetProperty("tone", out _) ? Choice(l, "tone", own, Tones, "what the line means") : null;
+                if (!l.TryGetProperty("value", out var said)) throw Missing(own, "value", "the number the surface is read against, or the column it is read from");
+                var written = new List<string>();
+                if (LineValue(said, $"{own}.value", name, null, written) is not { } value) continue;
+                foreach (var number in written)
+                    Remark($"{name}: {number} is written in the Chart Spec, not read from the data.");
+                levels.Add(new SurfaceLevel(value, name, tone));
+            }
+            return levels;
+        }
+
+        // The values of the surface another is compared with where its own rows stand, by the count of each point in the surface's table. A row that stands at
+        // no point of the surface's is left out, and said to be.
+        private ChartValue?[] ComparedAt(ComparedAsked compared, Func<int, int?> placeOf, int count)
+        {
+            var (at, handle, table, _, column, title) = compared;
+            var values = new ChartValue?[count];
+            var taken = new Dictionary<int, int>();
+            var elsewhere = 0;
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                if (placeOf(r) is not { } k)
+                {
+                    elsewhere++;
+                    continue;
+                }
+                if (!taken.TryAdd(k, r))
+                    throw Refuse($"{at}.data", $"{at}: rows {taken[k] + 1} and {r + 1} of \"{handle}\" stand at one point of the surface; a point holds one value.");
+                values[k] = ValueOf(table.Value(column, r), $"{at}.column", handle, r);
+            }
+            if (elsewhere > 0)
+                Remark($"{title}: {elsewhere.ToString("N0", CultureInfo.InvariantCulture)} {(elsewhere == 1 ? "row stands" : "rows stand")} at no point of the surface, and {(elsewhere == 1 ? "is" : "are")} left out.");
+            return values;
+        }
+
+        // The quoted points a row says, one without a value being none.
+        private static List<SurfaceQuote> QuotesAt(QuotesAsked quotes, Func<int, (object X, object Y)> placeOf)
+        {
+            var points = new List<SurfaceQuote>();
+            for (var r = 0; r < quotes.Table.RowCount; r++)
+            {
+                if (ValueOf(quotes.Table.Value(quotes.Z, r), $"{quotes.At}.z", quotes.Handle, r) is not { } value) continue;
+                var (x, y) = placeOf(r);
+                points.Add(new SurfaceQuote(x, y, value, quotes.Name is { } name && quotes.Table.Value(name, r) is { } said ? Text(said) : null));
+            }
+            return points;
+        }
+
+        private sealed record ComparedAsked(string At, string Handle, IChartData Table, bool IsOwn, string Column, string Title);
+
+        private sealed record QuotesAsked(string At, string Handle, IChartData Table, string X, string Y, string Z, string? Name);
+
         private static double? Finite(JsonElement o, string key, string path) =>
             !o.TryGetProperty(key, out var given) ? null
             : given.ValueKind == JsonValueKind.Number && given.TryGetDouble(out var v) && double.IsFinite(v) ? v
@@ -3114,6 +3221,15 @@ public static class ChartSpec
             // Another value its faces are coloured by (ADR-0967).
             public (string Column, string Title, string? Format, double? Centre)? Colour { get; init; }
 
+            // What stands beside it (ADR-0968): the surface it is compared with, the points it is held against, and the values it is read against.
+            public ComparedAsked? Compared { get; init; }
+
+            public bool Difference { get; init; }
+
+            public QuotesAsked? Quotes { get; init; }
+
+            public IReadOnlyList<SurfaceLevel> Levels { get; init; } = [];
+
             public string? Method { get; init; }
 
             public string? Interpolated { get; init; }
@@ -3122,13 +3238,16 @@ public static class ChartSpec
         }
 
         // The surface of the rows (ADR-0274): nothing is interpolated, and rows that form no grid are refused, as SurfaceDefinition.FromPoints refuses them.
-        private static SurfaceDefinition Surface(SurfaceAsked asked, IReadOnlyList<string> notes)
+        private SurfaceDefinition Surface(SurfaceAsked asked, IReadOnlyList<string> notes)
         {
             var (path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours) = asked;
             var rows = table.RowCount;
             ChartValue?[] ValuesOf(string column, string at) => [.. Enumerable.Range(0, rows).Select(r => ValueOf(table.Value(column, r), at, handle, r))];
             var zs = ValuesOf(z, $"{path}.z");
             var colours = asked.Colour is { Column: var coloured } ? ValuesOf(coloured, $"{path}.colour.column") : null;
+            var others = asked.Compared is { IsOwn: true } own ? ValuesOf(own.Column, $"{own.At}.column") : null;
+            IReadOnlyList<IReadOnlyList<ChartValue?>>? compared = null;
+            IReadOnlyList<SurfaceQuote> quotes = [];
 
             SurfaceDefinition surface;
             // A column's values in the surface's own shape: a mesh's as one row, a grid's where their rows stand, a point no row stands at without one.
@@ -3158,6 +3277,11 @@ public static class ChartSpec
                 // The axes as the mesh holds them: a code that writes two of their positions alike is refused (ADR-0420).
                 Defined($"{path}.xFormat", () => SurfaceAxis.Of(xTitle, nodes.Select(n => n.X).Distinct().Order()) with { FormatCode = xFormat });
                 Defined($"{path}.yFormat", () => SurfaceAxis.Of(yTitle, nodes.Select(n => n.Y).Distinct().Order()) with { FormatCode = yFormat });
+                if (asked.Compared is { IsOwn: false } c)
+                    compared = [ComparedAt(c, r => index.TryGetValue(Key(c.Table.Value(key, r), $"{c.At}.data", c.Handle, r), out var k) ? k : null, rows)];
+                if (asked.Quotes is { } q)
+                    quotes = QuotesAt(q, r => (MeshPosition(q.Table.Value(q.X, r), $"{q.At}.x", q.Handle, r), MeshPosition(q.Table.Value(q.Y, r), $"{q.At}.y", q.Handle, r)));
+                notes = [.. notes, .. _remarks];
                 surface = Defined(path, () => SurfaceDefinition.FromTriangles(nodes, triangles, xTitle, yTitle, zTitle,
                     xScale: xScale ?? AxisScale.Proportional, yScale: yScale ?? AxisScale.Proportional, notes: notes,
                     xFormatCode: xFormat, yFormatCode: yFormat, zFormatCode: zFormat));
@@ -3196,6 +3320,27 @@ public static class ChartSpec
                 }
                 var xAxis = Defined($"{path}.xFormat", () => GridAxis(xTitle, xs.Values, xScale, xFormat));
                 var yAxis = Defined($"{path}.yFormat", () => GridAxis(yTitle, ys.Values, yScale, yFormat));
+                object[] PlacesOf(IReadOnlyList<object> values, string column, string other, IChartData otherTable, string at, string name)
+                {
+                    static string Kind(object value) => value is double ? "numbers" : value is DateOnly ? "dates" : "labels";
+                    var found = GridValues(otherTable, column, at, at, other, null).Of;
+                    if (found.Length > 0 && values.Count > 0 && Kind(found[0]) != Kind(values[0]))
+                        throw Refuse(at, $"{at}: \"{column}\" of \"{other}\" holds {Kind(found[0])}, but the surface's {name} holds {Kind(values[0])}.");
+                    return found;
+                }
+                if (asked.Compared is { IsOwn: false } c)
+                {
+                    var (xOf, yOf) = (PlacesOf(xs.Values, x, c.Handle, c.Table, $"{c.At}.data", xTitle), PlacesOf(ys.Values, y, c.Handle, c.Table, $"{c.At}.data", yTitle));
+                    var wide = xs.Values.Count;
+                    var values = ComparedAt(c, r => xIndex.TryGetValue(xOf[r], out var i) && yIndex.TryGetValue(yOf[r], out var j) ? j * wide + i : null, wide * ys.Values.Count);
+                    compared = values.Chunk(wide).ToArray();
+                }
+                if (asked.Quotes is { } q)
+                {
+                    var (xOf, yOf) = (PlacesOf(xs.Values, q.X, q.Handle, q.Table, $"{q.At}.x", xTitle), PlacesOf(ys.Values, q.Y, q.Handle, q.Table, $"{q.At}.y", yTitle));
+                    quotes = QuotesAt(q, r => (xOf[r], yOf[r]));
+                }
+                notes = [.. notes, .. _remarks];
                 surface = Defined(path, () => new SurfaceDefinition(xAxis, yAxis, grid, zTitle, null, method,
                     interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes) { ZFormatCode = zFormat });
                 shaped = values =>
@@ -3215,6 +3360,10 @@ public static class ChartSpec
                 Wireframe = asked.Wireframe,
                 FloorContours = asked.FloorContours,
                 Colour = asked.Colour is var (_, title, format, about) ? new SurfaceColour(title, shaped(colours!)) { FormatCode = format, Centre = about } : null,
+                Compared = asked.Compared is { } against ? new SurfaceCompared(against.Title, others is null ? compared! : shaped(others)) : null,
+                Difference = asked.Difference,
+                Quotes = quotes,
+                Levels = asked.Levels,
             });
         }
 

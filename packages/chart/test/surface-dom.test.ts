@@ -170,6 +170,73 @@ describe('createSurface', () => {
         expect(mount({ definition: mesh() }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(0);
     });
 
+    // The demo's surface beside another half a point above it, with a hole of its own at 10P 1W.
+    const besideYesterday = (over: Partial<SurfaceGridOptions> = {}): SurfaceDefinition => {
+        const today = vol();
+        return SurfaceDefinition.grid({
+            ...parts(today), compared: { title: 'Yesterday', values: today.z.map((row, j) => row.map((v, i) => (v === null || (i === 0 && j === 0) ? null : Number(v) + 0.5))) }, ...over,
+        });
+    };
+    const button = (root: HTMLElement, text: string): HTMLButtonElement | undefined => [...root.querySelectorAll('button')].find(b => b.textContent === text);
+    const tooltipOf = (root: HTMLElement): readonly (string | null)[] => [...root.querySelectorAll('.ex-chart-surface-tooltip .ex-chart-tooltip-line')].map(l => l.textContent);
+
+    it('ADR-0968: a surface compared with another lies under its bare lines, says both values and their difference at a point, and lists both tables', () => {
+        const { root } = mount({ definition: besideYesterday() });
+        expect(root.querySelectorAll('.ex-chart-surface-compared').length).toBeGreaterThan(0);
+        expect(q(root, '.ex-chart-notes').textContent).toContain('The bare lines are Yesterday.');
+        const [x, y] = dot(root, 6);
+        pointer(root, 'pointermove', x, y);
+        expect(tooltipOf(root)).toEqual(['Delta25P', 'Tenor1M', 'Volatility11.38%', 'Yesterday11.88%', 'Difference-0.50%']);
+        button(root, 'View as table')?.click();
+        expect([...root.querySelectorAll('table caption')].map(c => c.textContent)).toEqual(['Surface data', 'Yesterday']);
+        button(root, 'View as table')?.click();
+        expect(root.querySelectorAll('table')).toHaveLength(0);
+    });
+
+    it('ADR-0968: the button Difference turns to how far the one lies from the other, and Reset view keeps it; a surface compared with none has no such button', () => {
+        const views: SurfaceView[] = [];
+        const { root, surface } = mount({ definition: besideYesterday(), onViewChanged: view => { views.push(view); } });
+        button(root, 'Difference')?.click();
+        expect(views).toEqual([{ ...defaultSurfaceView, difference: true }]);
+        expect(button(root, 'Difference')?.getAttribute('aria-pressed')).toBe('true');
+        expect([...root.querySelectorAll('.ex-chart-surface-title')].map(t => t.textContent)).toContain('Volatility less Yesterday');
+        expect(root.querySelectorAll('.ex-chart-surface-compared')).toHaveLength(0);
+        expect(q(root, '.ex-chart-notes').textContent).toContain('1 point has a value on one of the two alone, and no difference.');
+        expect(box(root).getAttribute('aria-label')).toContain('from -0.50% to -0.50%');
+        expect(button(root, 'Reset view')?.disabled).toBe(true);
+        button(root, 'Difference')?.click();
+        expect(elementAt(views, 1).difference).toBe(false);
+        surface.update({ definition: vol() });
+        expect(button(root, 'Difference')).toBeUndefined();
+        expect(mount({ definition: besideYesterday({ difference: true }) }).root.querySelectorAll('.ex-chart-surface-compared')).toHaveLength(0);
+    });
+
+    it('ADR-0968: a quoted point stands where it was quoted with a line to the surface, says how far off it lies, and is listed', () => {
+        const definition = SurfaceDefinition.grid({ ...parts(vol()), quotes: [{ x: '10P', y: '1W', z: 13.5, name: 'Low put' }, { x: 'ATM', y: '6M', z: 9 }, { x: '5P', y: '1W', z: 14 }] });
+        const { root } = mount({ definition });
+        const first = q(root, '.ex-chart-surface-quote:not(.ex-chart-surface-quote-below)');
+        expect(root.querySelectorAll('.ex-chart-surface-gap').length).toBeGreaterThan(0);
+        expect(q(root, '.ex-chart-notes').textContent).toContain('1 quoted point lies outside the surface, and is left out.');
+        pointer(root, 'pointermove', Number(first.getAttribute('cx')), Number(first.getAttribute('cy')));
+        expect(tooltipOf(root)).toEqual(['Low put', 'Delta10P', 'Tenor1W', 'Quoted13.50%', 'Volatility12.90%', 'Difference+0.60%']);
+        button(root, 'View as table')?.click();
+        const rows = [...elementAt([...root.querySelectorAll('table')], 1).querySelectorAll('tr')].map(r => [...r.children].map(c => c.textContent));
+        expect(rows).toEqual([
+            ['', 'Delta', 'Tenor', 'Quoted', 'Volatility', 'Difference'], ['Low put', '10P', '1W', '13.50%', '12.90%', '+0.60%'], ['', 'ATM', '6M', '9.00%', '10.40%', '-1.40%'], ['', '5P', '1W', '14.00%', '', ''],
+        ]);
+    });
+
+    it('ADR-0968: a level is a line on the surface and round its walls with its name, in both forms, and one out of the surface\'s reach says so', () => {
+        const levels = [{ value: 11, name: 'Limit', tone: 'negative' as const }, { value: 20, name: 'Stress' }];
+        const { root } = mount({ definition: SurfaceDefinition.grid({ ...parts(vol()), levels }) });
+        expect(root.querySelectorAll('.ex-chart-surface-level-negative').length).toBeGreaterThan(1);
+        expect([...root.querySelectorAll('.ex-chart-surface-title')].map(t => t.textContent)).toEqual(expect.arrayContaining(['Limit', 'Stress']));
+        expect(q(root, '.ex-chart-notes').textContent).toContain('No part of the surface reaches Stress, 20.00%.');
+        const flat = mount({ definition: SurfaceDefinition.grid({ ...parts(vol()), levels, flat: true }) }).root;
+        expect(flat.querySelectorAll('.ex-chart-surface-level-negative')).toHaveLength(1);
+        expect([...flat.querySelectorAll('text')].map(t => t.textContent)).toContain('Limit');
+    });
+
     it('ADR-0967: a colour bar has the room its longest label needs', () => {
         const long = SurfaceDefinition.grid({ x: { title: 'Delta', values: ['25P', '25C'] }, y: { title: 'Tenor', values: ['1M', '1Y'] }, z: [[1.5e6, 2.5e6], [3.5e6, 12.5e6]], zFormatCode: '#,##0' });
         const { root } = mount({ definition: long });

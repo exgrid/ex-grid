@@ -317,6 +317,11 @@ interface WireSurfaceScale {
     } | null;
     readonly wireframe: boolean;
     readonly floorContours: boolean;
+    /** What stands beside it (ADR-0968). */
+    readonly compared: { readonly title: string; readonly values: readonly (readonly WireValue[])[] } | null;
+    readonly difference: boolean;
+    readonly quotes: readonly { readonly x: SurfaceValue; readonly y: SurfaceValue; readonly z: WireNumber; readonly name: string | null }[];
+    readonly levels: readonly { readonly value: WireNumber; readonly name: string; readonly tone: ReferenceTone | null }[];
     /** How its values are written where that is not the Script Core's own writing, or `null` for none. */
     readonly zTexts: WireTexts | null;
     /** The code its values are written by (ADR-0420); it then carries no texts. */
@@ -754,6 +759,10 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
         ...(wire.colour === null ? {} : { colour: surfaceColour(wire.colour, calls) }),
         ...(wire.wireframe ? { wireframe: true } : {}),
         ...(wire.floorContours ? { floorContours: true } : {}),
+        ...(wire.compared === null ? {} : { compared: { title: wire.compared.title, values: wire.compared.values.map(row => row.map(wireValue)) } }),
+        ...(wire.difference ? { difference: true } : {}),
+        ...(wire.quotes.length === 0 ? {} : { quotes: wire.quotes.map(({ x, y, z, name }) => ({ x, y, z: wireNumber(z), ...(name === null ? {} : { name }) })) }),
+        ...(wire.levels.length === 0 ? {} : { levels: wire.levels.map(({ value, name, tone }) => ({ value: wireNumber(value), name, ...(tone === null ? {} : { tone }) })) }),
     };
     switch (wire.form) {
         case 'grid': {

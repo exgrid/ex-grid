@@ -420,6 +420,15 @@ internal static class ChartWire
             }
             w.WriteBoolean("wireframe", definition.Wireframe);
             w.WriteBoolean("floorContours", definition.FloorContours);
+            WriteBeside(w, definition, x, y);
+            // How far the surface lies from what stands beside it is reckoned in the browser, and is no value the surface holds (ADR-0968).
+            if (definition.ZFormat is not null && (definition.Compared is not null || definition.Quotes.Count > 0))
+            {
+                throw new NotSupportedException(
+                    $"The surface's Format for {Name(definition.ZTitle, "its values")} would be asked to write how far the surface lies from "
+                    + $"{(definition.Compared is { } other ? other.Title : "its quoted points")}, and the surface in the browser cannot call that .NET function (ADR-0420). "
+                    + "Give the surface a ZFormatCode or a ZFormatScript in its place.");
+            }
             // A mesh's slice reads between its nodes, values the surface does not hold, through the same writer.
             if (definition.ZFormat is not null && definition.IsMesh)
             {
@@ -430,7 +439,7 @@ internal static class ChartWire
             }
             // A code is written by the Script Core's own reader, so it needs no texts (ADR-0420).
             var zTexts = definition.ZFormatCode is not null || definition.ZFormatScript is not null ? null
-                : DifferingTexts(HeldZ(definition), definition.WriteZ, () => $"the surface's values ({Name(definition.ZTitle, "z")})");
+                : DifferingTexts(HeldZ(definition).Concat(definition.Levels.Select(l => l.Value)), definition.WriteZ, () => $"the surface's values ({Name(definition.ZTitle, "z")})");
             WriteTexts(w, "zTexts", zTexts);
             WriteOptional(w, "zFormatCode", definition.ZFormatCode);
             WriteScript(w, "zFormatScript", definition.ZFormatScript);
@@ -438,6 +447,68 @@ internal static class ChartWire
             w.WriteEndObject();
         });
         return (json, new SurfaceValues(x, y));
+    }
+
+    // What stands beside a surface (ADR-0968): the one it is compared with, the points it is held against and the values it is read against.
+    private static void WriteBeside(Utf8JsonWriter w, SurfaceDefinition definition, object[] x, object[] y)
+    {
+        if (definition.Compared is { } compared)
+        {
+            w.WriteStartObject("compared");
+            w.WriteString("title", compared.Title);
+            w.WriteStartArray("values");
+            foreach (var row in compared.Values)
+            {
+                w.WriteStartArray();
+                foreach (var v in row)
+                    WriteValue(w, v);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        else
+        {
+            w.WriteNull("compared");
+        }
+        w.WriteBoolean("difference", definition.Difference);
+        w.WriteStartArray("quotes");
+        foreach (var quote in definition.Quotes)
+        {
+            w.WriteStartObject();
+            WritePlace("x", definition.X, x, quote.X);
+            WritePlace("y", definition.Y, y, quote.Y);
+            w.WritePropertyName("z");
+            WriteValue(w, quote.Z);
+            WriteOptional(w, "name", quote.Name);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("levels");
+        foreach (var level in definition.Levels)
+        {
+            w.WriteStartObject();
+            w.WritePropertyName("value");
+            WriteValue(w, level.Value);
+            w.WriteString("name", level.Name);
+            if (level.Tone is { } tone)
+                w.WriteString("tone", Camel(tone));
+            else
+                w.WriteNull("tone");
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+
+        // Where a point stands, as the browser holds the axis' own value there, or the number it is.
+        void WritePlace(string name, SurfaceAxis axis, object[] held, object value)
+        {
+            w.WritePropertyName(name);
+            var index = axis.IndexOf(value);
+            if ((index >= 0 ? held[index] : SurfaceValue(axis, value)) is double number)
+                WriteNumber(w, number);
+            else
+                w.WriteStringValue((string)(index >= 0 ? held[index] : SurfaceValue(axis, value)));
+        }
     }
 
     // ---- The chart ----

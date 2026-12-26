@@ -2149,6 +2149,337 @@
           "is": "3D surface of Volatility over Strike from 0 to 1 and Tenor from 0 to 1; 5 by 5 points, from 9 to 11, with 10 holes where the data has no value. Interpolated by the Consumer: linear on triangles (P1)."
         }
       ]
+    },
+    {
+      "name": "ADR-0968: the vertical scale holds the surface compared with, the quoted points and the levels too",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              14,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ]
+          ]
+        },
+        "levels": [
+          {
+            "value": 6,
+            "name": "Floor"
+          }
+        ]
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "zMin",
+          "is": 6
+        },
+        {
+          "at": "zMax",
+          "is": 14
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary says how far a surface lies from the one it is compared with",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        }
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. Its difference from Yesterday runs from -0.50% to +0.40%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary says which quoted point lies farthest off the surface, read on its faces between the points",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "quotes": [
+          {
+            "x": 95,
+            "y": "1M",
+            "z": 1.6,
+            "name": "A"
+          },
+          {
+            "x": 110,
+            "y": "1Y",
+            "z": 5.5,
+            "name": "B"
+          },
+          {
+            "x": "none",
+            "y": "1Y",
+            "z": 9
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of P&L over Strike from 90 to 120 and Tenor from 1M to 1Y; 3 by 2 points, from 1 to 8. 2 quoted points stand beside it, the farthest off, B, at Strike 110 and Tenor 1Y, by -0.5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: a quoted point inside a cell is held against the four triangles about its middle",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            null,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "quotes": [
+          {
+            "x": 100,
+            "y": "1M",
+            "z": 2.5
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of P&L over Strike from 90 to 120 and Tenor from 1M to 1Y; 3 by 2 points, from 1 to 8, with 1 hole where the data has no value. 1 quoted point stands beside it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary counts the points above each level",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. 8 of 12 points lie above Limit, 10.00%."
+        }
+      ]
     }
   ]
 }

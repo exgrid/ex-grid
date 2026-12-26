@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "contours", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
+         "difference", "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -377,6 +377,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             case "slice":
                 return Surface(op.GetProperty("surface")).SliceChart(Slice(args));
+            case "difference":
+            {
+                // The surface less the one it is compared with, and how its values are written (ADR-0968).
+                Allow(args, "difference");
+                return Surface(op.GetProperty("surface")).DifferenceSurface() is not { } less ? null
+                    : new { less.ZTitle, less.Centre, less.Z, Texts = less.Z.Select(row => row.Select(v => v is { } z ? less.WriteZ(z) : null).ToList()).ToList(), Notes = less.AllNotes };
+            }
             case "slicePath":
                 return SurfaceMesh.SlicePath(Surface(op.GetProperty("surface")), Slice(args));
             case "surfaceSummary":
@@ -686,7 +693,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
         Allow(e, "a surface", "x", "y", "z", "zTitle", "zFormat", "zFormatCode", "method", "interpolated", "notes", "points", "xTitle", "yTitle", "nodes", "triangles",
             "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples", "colour",
-            "wireframe", "floorContours", "isSampled");
+            "wireframe", "floorContours", "isSampled", "compared", "difference", "quotes", "levels");
         var forms = new[] { "z", "points", "nodes", "sampled", "interpolant" }.Where(k => e.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"\"{Name}\": a surface is one of a grid, points, nodes, a sampled function and an interpolant, not {forms.Count}.");
@@ -733,6 +740,10 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("wireframe", out var wireframe)) surface = surface with { Wireframe = wireframe.GetBoolean() };
         if (e.TryGetProperty("floorContours", out var floor)) surface = surface with { FloorContours = floor.GetBoolean() };
         if (e.TryGetProperty("isSampled", out var isSampled)) surface = surface with { IsSampled = isSampled.GetBoolean() };
+        if (e.TryGetProperty("compared", out var compared)) surface = surface with { Compared = SurfaceComparedOf(compared) };
+        if (e.TryGetProperty("difference", out var difference)) surface = surface with { Difference = difference.GetBoolean() };
+        if (e.TryGetProperty("quotes", out var quotes)) surface = surface with { Quotes = quotes.EnumerateArray().Select(SurfaceQuoteOf).ToList() };
+        if (e.TryGetProperty("levels", out var held)) surface = surface with { Levels = held.EnumerateArray().Select(SurfaceLevelOf).ToList() };
         return surface;
     }
 
@@ -749,8 +760,28 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         };
     }
 
+    // What stands beside a surface (ADR-0968): the one it is compared with, a table in its shape; the points it is held against; and the values it is read against.
+    private static SurfaceCompared SurfaceComparedOf(JsonElement e)
+    {
+        Allow(e, "a surface compared with", "title", "values");
+        return new SurfaceCompared(e.GetProperty("title").GetString()!,
+            e.GetProperty("values").EnumerateArray().Select(r => (IReadOnlyList<ChartValue?>)r.EnumerateArray().Select(Value).ToList()).ToList());
+    }
+
+    private static SurfaceQuote SurfaceQuoteOf(JsonElement e)
+    {
+        Allow(e, "a quoted point", "x", "y", "z", "name");
+        return new SurfaceQuote(AxisValue(e.GetProperty("x")), AxisValue(e.GetProperty("y")), Value(e.GetProperty("z"))!.Value, Text(e, "name"));
+    }
+
+    private static SurfaceLevel SurfaceLevelOf(JsonElement e)
+    {
+        Allow(e, "a surface's level", "value", "name", "tone");
+        return new SurfaceLevel(Value(e.GetProperty("value"))!.Value, e.GetProperty("name").GetString()!, e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null);
+    }
+
     // What every form of surface may say, and what each form reads besides.
-    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours"];
+    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels"];
 
     private static readonly Dictionary<string, string[]> SurfaceFormKeys = new()
     {

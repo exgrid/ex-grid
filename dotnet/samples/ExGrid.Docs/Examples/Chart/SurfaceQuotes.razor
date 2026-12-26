@@ -1,0 +1,8 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExSurface Definition="Definition" Title="Fitted volatility" FileName="fitted" Width="560" Height="420" SliceWidth="360" />
+
+@code {
+    private static readonly SurfaceDefinition Definition = VolSurface.Fitted();
+}

@@ -155,6 +155,8 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
             json.WriteNumber("panY", view.PanY);
             if (view.Flat is { } flat)
                 json.WriteBoolean("flat", flat);
+            if (view.Difference is { } difference)
+                json.WriteBoolean("difference", difference);
             json.WriteEndObject();
         }
         else
@@ -208,6 +210,7 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
                     payload.GetProperty("panX").GetDouble(), payload.GetProperty("panY").GetDouble())
                 {
                     Flat = payload.TryGetProperty("flat", out var flat) ? flat.GetBoolean() : null,
+                    Difference = payload.TryGetProperty("difference", out var difference) ? difference.GetBoolean() : null,
                 };
                 return () => OnViewChanged.InvokeAsync(view);
             }

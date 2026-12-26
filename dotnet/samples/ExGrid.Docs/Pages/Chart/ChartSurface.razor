@@ -83,6 +83,38 @@
         <DocsExample Builtin="typeof(SurfaceColoured)" Mud="typeof(SurfaceColouredMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="Against another surface">
+        <p>
+            What moved since yesterday is two surfaces and what lies between them. Set <code>Compared = new SurfaceCompared("Yesterday", values)</code>,
+            the other surface's values at the same points, and it is laid over the first as bare lines. The tooltip then says both
+            values and their difference, a slice draws both, and "View as table" lists both.
+        </p>
+        <p>
+            The button "Difference" turns the surface into the one less the other, coloured about zero, with a note that says so, and
+            back. <code>Difference = true</code> shows it so first, and <code>SurfaceView.Difference</code> says which of the two the viewer
+            chose. Two surfaces at different points are refused rather than interpolated onto one another.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceAgainst)" Mud="typeof(SurfaceAgainstMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Quoted points and a limit">
+        <p>
+            A fitted surface looks as smooth where it misses a quote as where it hits one. <code>Quotes</code> takes the points it was made
+            from, each with its own x, y and value and a name: each is drawn where it was quoted, with a line to the surface, filled above it and hollow
+            below. Move over one to read how far off it lies. The summary a screen reader is told names the one farthest off, and a point
+            outside the surface is left out, with a note that counts it. Between its points the surface is read on the faces as they are drawn.
+        </p>
+        <p>
+            <code>Levels</code> takes the values the surface is read against, such as a limit, each a <code>SurfaceLevel</code>
+            with a name and, if it has one, a tone. Each is a heavy line wherever the surface has that value, and on the walls at its
+            height, and is seen in the contour map and on a slice as well. A level the surface does not reach is said to be out of its reach.
+        </p>
+        <p>
+            Below, the page fits a parabola to each tenor's quotes. The quote for 10P at 6M came from a stale page, and stands off.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceQuotes)" Mud="typeof(SurfaceQuotesMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Read from above as a contour map">
         <p>
             A turned surface shows its shape. Where a book begins to lose money, or which strikes stand above 12%, is a
