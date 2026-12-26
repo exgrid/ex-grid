@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <!-- Reads the HTML the pages draw. The only package here the site does not already bring. -->
-    <PackageReference Include="AngleSharp" Version="1.11.1" />
+    <PackageReference Include="AngleSharp" Version="1.11.2" />
   </ItemGroup>
 
   <ItemGroup>

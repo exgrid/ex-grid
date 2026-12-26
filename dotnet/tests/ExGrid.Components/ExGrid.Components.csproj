@@ -26,7 +26,7 @@
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
     <!-- bunit 2.x carries no test-framework dependency of its own, so it composes
          with xunit.v3 on Microsoft.Testing.Platform. -->
-    <PackageReference Include="bunit" Version="2.9.0" />
+    <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
 
   <ItemGroup>

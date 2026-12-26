@@ -21,7 +21,7 @@
          xunit.v3 2.0 runs on; the 18.x extensions move to platform 2. Inert unless
          the coverage switch is passed. -->
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
-    <PackageReference Include="bunit" Version="2.9.0" />
+    <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
 
   <ItemGroup>
