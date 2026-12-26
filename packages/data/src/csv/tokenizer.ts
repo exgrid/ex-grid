@@ -1,15 +1,15 @@
-// Cutting a CSV's bytes into records under RFC 4180, and decoding a field's, as ExGrid.Data's CsvTokenizer and
+// Cutting a CSV's bytes into records under RFC 4180, finding its encoding, and decoding a field's, as ExGrid.Data's CsvTokenizer and
 // CsvText do: shared by the read under a Schema (csv-read.ts) and the suggestion of one (suggest.ts).
 
 import { byteAt, doubleAt, int32At } from '../typed-reads';
-import { SnapshotError } from '../snapshot-error';
-import { encodingName, type CsvEncoding } from './schema';
+import { encodingName, type CsvEncoding, type CsvForm } from './schema';
 
 /** The longest record read. Excel holds at most 32,767 characters in a cell, so a record this long is a quote
  * left open, and the file is not read to its end to find that out. ExGrid.Data's CsvLoad.MaxRecordBytes. */
 export const maxRecordBytes = 64 << 20;
 
-export const quote = 0x22;
+const doubleQuote = 0x22;
+const singleQuote = 0x27;
 export const cr = 0x0d;
 export const lf = 0x0a;
 
@@ -24,14 +24,13 @@ export type Cut = 'record' | 'needMore' | 'end' | 'malformed';
 /** How a record broke RFC 4180. */
 export type Fault = 'unclosed' | 'quoteInside' | 'afterQuote';
 
-/** The length of the byte-order mark the file begins with: UTF-8's, which wins over the declared encoding, or
- * none. UTF-16's is refused, since a CSV is read only in UTF-8 or Shift-JIS. */
-export function preamble(data: Uint8Array, declared: CsvEncoding): number {
-    if (data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) return 3;
-    if ((data[0] === 0xff && data[1] === 0xfe) || (data[0] === 0xfe && data[1] === 0xff)) {
-        throw new SnapshotError(`The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares ${encodingName(declared)}.`);
-    }
-    return 0;
+/** The encoding a file that begins with `data` is read in, and how long its byte-order mark is: the mark's, which is
+ * the file's own declaration and wins over the Schema's, or the declared one. */
+export function preamble(data: Uint8Array, declared: CsvEncoding): { readonly encoding: CsvEncoding; readonly length: number } {
+    if (data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) return { encoding: 'utf-8', length: 3 };
+    if (data[0] === 0xff && data[1] === 0xfe) return { encoding: 'utf-16le', length: 2 };
+    if (data[0] === 0xfe && data[1] === 0xff) return { encoding: 'utf-16be', length: 2 };
+    return { encoding: declared, length: 0 };
 }
 
 /** A file a CSV is read from: bytes held, or a Blob read as far as needed. */
@@ -55,27 +54,29 @@ export function trimSpaces(text: string): string {
 }
 
 /** Whether a field's bytes write `text` as its characters' own codes: ASCII, in UTF-8 and in Shift-JIS alike, but a
- * double quote, which a field writes twice. */
+ * quote, which a field may write twice. */
 export function writtenAsIs(text: string): boolean {
     for (let i = 0; i < text.length; i++) {
         const code = text.charCodeAt(i);
-        if (code >= 0x80 || code === quote) return false;
+        if (code >= 0x80 || code === doubleQuote || code === singleQuote) return false;
     }
     return true;
 }
 
-/** The file's text in its encoding: decoded strictly for a value, shown leniently for a refusal. */
+/** The file's text in its encoding: decoded strictly for a value, shown leniently for a refusal. A file in UTF-16 or
+ * Windows-1252 is held as UTF-8 (transcode.ts), and named as what it was. */
 export class Decoding {
-    readonly encoding: CsvEncoding;
     readonly name: string;
+    /** Whether two different runs of bytes are two different texts, as in UTF-8. */
+    readonly oneWay: boolean;
     readonly #shiftJis: boolean;
     readonly #strict: TextDecoder;
     readonly #lenient: TextDecoder;
 
     constructor(encoding: CsvEncoding) {
-        this.encoding = encoding;
         this.name = encodingName(encoding);
         this.#shiftJis = encoding === 'shift-jis';
+        this.oneWay = !this.#shiftJis;
         const label = this.#shiftJis ? 'shift_jis' : 'utf-8';
         // A byte-order mark inside the file is a character of it, as .NET keeps it.
         this.#strict = new TextDecoder(label, { fatal: true, ignoreBOM: true });
@@ -142,7 +143,7 @@ function isTrailByte(data: Uint8Array, from: number, at: number): boolean {
 }
 
 /**
- * Cuts records into fields under RFC 4180, over bytes, as ExGrid.Data's CsvTokenizer does: a field in double
+ * Cuts records into fields under RFC 4180, over bytes, as ExGrid.Data's CsvTokenizer does: a field in
  * quotes may hold the separator, a line break and a doubled quote; a record ends at CR LF, LF or CR outside
  * quotes. It keeps only where each field lies. A record is cut from at most {@link maxRecordBytes} of the
  * file: one that needs more is not cut (`needMore`), and refused as too long.
@@ -150,6 +151,10 @@ function isTrailByte(data: Uint8Array, from: number, at: number): boolean {
 export class Tokenizer {
     readonly #data: Uint8Array;
     readonly #separator: number;
+    /** The quote's code, which no byte is when nothing is quoted. */
+    readonly #quote: number;
+    readonly #comment: number;
+    readonly #skipEmptyLines: boolean;
     /** Whether a byte equal to the separator may be the second of a character: a pipe in Shift-JIS. */
     readonly #separatorTrails: boolean;
     /** 1 for each byte an unquoted field may end at: the separator, CR, LF, and a quote, which may not stand in it. */
@@ -177,12 +182,17 @@ export class Tokenizer {
     /** Whether the bytes run to the end of the file: a sample's do not, so a record at its end is not cut. */
     readonly #eof: boolean;
 
-    constructor(data: Uint8Array, separator: number, encoding: CsvEncoding, eof = true) {
+    constructor(data: Uint8Array, form: CsvForm, encoding: CsvEncoding, eof = true) {
+        const { separator, quote, comment, skipEmptyLines } = form;
         this.#data = data;
         this.#separator = separator;
+        this.#quote = quote;
+        this.#comment = comment;
+        this.#skipEmptyLines = skipEmptyLines;
         this.#separatorTrails = encoding === 'shift-jis' && separator >= firstAsciiTrailByte;
         this.#eof = eof;
-        for (const byte of [separator, cr, lf, quote]) this.#stops[byte] = 1;
+        for (const byte of [separator, cr, lf]) this.#stops[byte] = 1;
+        if (quote >= 0) this.#stops[quote] = 1;
     }
 
     start(field: number): number {
@@ -212,8 +222,41 @@ export class Tokenizer {
         return this.#flags;
     }
 
+    /** Whether the record last cut is an empty line. */
+    get isEmptyLine(): boolean {
+        return this.fieldCount === 1 && this.length(0) === 0 && this.flags(0) === 0;
+    }
+
     clear(): void {
         this.held = 0;
+    }
+
+    /** The lines `skip` passed over. */
+    skipped = 0;
+
+    /** Where the next record begins from `pos`, a line's beginning: past the comments, and the empty lines the Schema
+     * skips. A comment is a line whatever it holds, a quote included. */
+    skip(pos: number): number {
+        const data = this.#data;
+        this.skipped = 0;
+        if (this.#comment < 0 && !this.#skipEmptyLines) return pos;
+        let p = pos;
+        while (p < data.length) {
+            const byte = data[p];
+            if (byte !== this.#comment && !(this.#skipEmptyLines && (byte === cr || byte === lf))) break;
+            p = this.lineAfter(p);
+            this.skipped++;
+        }
+        return p;
+    }
+
+    /** Where the line after the one `pos` is in begins: past its CR LF, LF or CR, or the end of the bytes. */
+    lineAfter(pos: number): number {
+        const data = this.#data;
+        let p = pos;
+        while (p < data.length && data[p] !== lf && data[p] !== cr) p++;
+        if (data[p] === cr && data[p + 1] === lf) return p + 2;
+        return Math.min(data.length, p + 1);
     }
 
     /** Cuts the record that begins at `pos`, letting go of the fields held before. */
@@ -226,6 +269,7 @@ export class Tokenizer {
     append(pos: number): Cut {
         const data = this.#data;
         const separator = this.#separator;
+        const quote = this.#quote;
         const separatorTrails = this.#separatorTrails;
         // The bytes a record may take: the file's, up to the longest record read.
         const end = Math.min(data.length, pos + maxRecordBytes);

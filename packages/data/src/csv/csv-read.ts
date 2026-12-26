@@ -15,7 +15,8 @@ import { SnapshotError, grouped } from '../snapshot-error';
 import { builderOf, sealSnapshot, type AnyColumnBuilder, type Snapshot } from '../snapshot';
 import { CsvBatch, fieldReader, shown, type FieldReader, type Refusal } from './field-readers';
 import { csvPlan, sameIgnoringCase, type CsvEncoding, type CsvPlan, type CsvSchema, type PlannedColumn } from './schema';
-import { Decoding, Tokenizer, doubled, maxRecordBytes, preamble, sourceOf, type Cut } from './tokenizer';
+import { textOf } from './text-bytes';
+import { Decoding, Tokenizer, doubled, maxRecordBytes, type Cut } from './tokenizer';
 
 /** The records cut, then read, at a time, as ExGrid.Data reads them. */
 const batchSize = 1024;
@@ -24,36 +25,32 @@ const batchSize = 1024;
  * Reads a CSV under `schema` into a Snapshot (ADR-0064), in slices sized by time that yield between them and
  * report progress — the data records read, and the bytes read of the file's — as ExGrid.Data's
  * `CsvSchema.ReadAsync` reads one. The file is read whole first: a `Blob` (a `File` from an input) through
- * its `arrayBuffer()`.
+ * its `arrayBuffer()`; one packed with gzip is unpacked, to at most `maxUnpackedBytes`.
  *
  * A Schema that contradicts itself is refused with a `TypeError` before a byte is read. The file is refused
  * whole with a {@link SnapshotError} naming the row, the column and the line where the record begins: a value
  * its kind cannot read, a record with more or fewer fields than the header, a quote left open or out of
  * place, text not valid in the encoding, a declared column missing from the header, and a Record Key that is
- * Blank or carried twice. A cancelled read rejects with the signal's reason.
+ * Blank or carried twice; and so is a packed file that is damaged or unpacks to more than the options allow. A cancelled read rejects with the signal's reason.
  */
 export async function readCsvSnapshot(schema: CsvSchema, file: Uint8Array | ArrayBuffer | Blob, options: SnapshotReadOptions = {}): Promise<Snapshot> {
     const plan = csvPlan(schema);
     const pacer = new Pacer(options);
     pacer.cancelled();
-    const data = await bytesOf(file);
+    const text = await textOf(file, plan.encoding, options.maxUnpackedBytes, pacer);
     pacer.cancelled();
-    const start = preamble(data, plan.encoding);
-    const read = new CsvRead(plan, data, start === 3 ? 'utf-8' : plan.encoding, start);
-    const total = data.length;
+    const read = new CsvRead(plan, text.bytes, text.encoding, text.start);
+    const total = text.fileLength;
+    // The bytes of the file, which are as far along as the text's when the text is not the file's own bytes.
+    const bytesRead = (): number => (text.bytes.length === total ? read.consumed : Math.round(total * (read.consumed / text.bytes.length)));
     for (;;) {
         const done = read.parse();
-        await pacer.checkpoint({ rows: read.rows, totalRows: undefined, bytes: read.consumed, totalBytes: total });
+        await pacer.checkpoint({ rows: read.rows, totalRows: undefined, bytes: bytesRead(), totalBytes: total });
         if (done) break;
     }
     read.finish();
-    pacer.report({ rows: read.rows, totalRows: read.rows, bytes: read.consumed, totalBytes: total });
+    pacer.report({ rows: read.rows, totalRows: read.rows, bytes: total, totalBytes: total });
     return read.seal();
-}
-
-async function bytesOf(file: Uint8Array | ArrayBuffer | Blob): Promise<Uint8Array> {
-    const source = sourceOf(file);
-    return source.kind === 'bytes' ? source.bytes : new Uint8Array(await source.blob.arrayBuffer());
 }
 
 /** The characters .NET's `char.IsWhiteSpace` takes: JavaScript's `\s` but U+FEFF, and U+0085. */
@@ -88,10 +85,17 @@ class CsvRead {
     readonly #fieldOf: number[];
     readonly #lines: number[] = [];
     readonly #batch: CsvBatch;
+    /** A quote as it is read, and as a quoted field writes it: twice. */
+    readonly #quote: string;
+    readonly #twice: string;
     #columnAt: Map<number, string> | undefined;
     #header: readonly string[] | undefined;
     #expectedFields = -1;
     #headerPending: boolean;
+    #linesToSkip: number;
+    /** The first empty line after the last record read, where a record has more than one field: refused once a record
+     * follows it, and not a record when none does. */
+    #emptyLine: number | undefined;
     /** Where the next record begins. */
     #pos: number;
 
@@ -104,12 +108,15 @@ class CsvRead {
         this.#plan = plan;
         this.#data = data;
         this.#decoding = new Decoding(encoding);
-        this.#tokenizer = new Tokenizer(data, plan.separator, encoding);
-        this.#batch = new CsvBatch(data, this.#decoding);
+        this.#tokenizer = new Tokenizer(data, plan.form, encoding);
+        this.#batch = new CsvBatch(data, this.#decoding, plan.form.quote);
+        this.#quote = plan.form.quote < 0 ? '' : String.fromCharCode(plan.form.quote);
+        this.#twice = this.#quote + this.#quote;
         this.#builders = plan.columns.map(column => builderOf(column.kind, column.name, column.caption));
         this.#readers = plan.columns.map((column, c) => fieldReader(column, elementAt(this.#builders, c), this.#batch, batchSize, c === plan.keyOrdinal));
         this.#fieldOf = plan.columns.map(() => -1);
         this.#headerPending = plan.hasHeader;
+        this.#linesToSkip = plan.skipLines;
         this.#pos = start;
     }
 
@@ -121,7 +128,12 @@ class CsvRead {
     /** Reads a batch of records; true once the file has ended. */
     parse(): boolean {
         const tokenizer = this.#tokenizer;
+        for (; this.#linesToSkip > 0 && this.#pos < this.#data.length; this.#linesToSkip--) {
+            this.#pos = tokenizer.lineAfter(this.#pos);
+            this.line++;
+        }
         if (this.#headerPending) {
+            this.#skip();
             const cut = tokenizer.cut(this.#pos);
             if (cut === 'end') return true;
             if (cut === 'needMore') throw this.#tooLong();
@@ -139,16 +151,24 @@ class CsvRead {
         let records = 0;
         let cut: Cut = 'record';
         while (records < batchSize) {
+            this.#skip();
             cut = tokenizer.append(this.#pos);
             if (cut !== 'record') break;
             const count = tokenizer.fieldCount;
             if (this.#expectedFields < 0) this.#place(count);
-            if (count !== this.#expectedFields) break;
+            if (this.#expectedFields !== 1 && tokenizer.isEmptyLine) {
+                if (this.#emptyLine === undefined) this.#emptyLine = this.line;
+                this.line++;
+                this.#pos = tokenizer.next;
+                continue;
+            }
+            if (this.#emptyLine !== undefined || count !== this.#expectedFields) break;
             this.#lines[records++] = this.line;
             this.line += 1 + tokenizer.breaks;
             this.#pos = tokenizer.next;
         }
         if (records > 0) this.#readBatch(batchStart, records);
+        if (this.#emptyLine !== undefined && cut !== 'end') throw this.#empty(this.#emptyLine);
         switch (cut) {
             case 'record':
                 if (records < batchSize) throw this.#fieldCount(tokenizer.fieldCount);
@@ -162,7 +182,13 @@ class CsvRead {
 
     /** Ends the read once the file has. */
     finish(): void {
-        if (this.#headerPending) throw new SnapshotError('The file is empty.');
+        if (this.#headerPending) throw new SnapshotError(this.line === 1 ? 'The file is empty.' : 'The file holds no header: every line of it is skipped.');
+    }
+
+    /** Passes over the lines before the next record that the Schema skips. */
+    #skip(): void {
+        this.#pos = this.#tokenizer.skip(this.#pos);
+        this.line += this.#tokenizer.skipped;
     }
 
     seal(): Snapshot {
@@ -211,7 +237,7 @@ class CsvRead {
         const tokenizer = this.#tokenizer;
         const start = tokenizer.start(field);
         const text = this.#decoding.strict(this.#data.subarray(start, start + tokenizer.length(field)));
-        return text !== undefined && (tokenizer.flags(field) & doubled) !== 0 ? text.replaceAll('""', '"') : text;
+        return text !== undefined && (tokenizer.flags(field) & doubled) !== 0 ? text.replaceAll(this.#twice, this.#quote) : text;
     }
 
     /** Matches the declared columns to the header row: by position where one is declared, and by the exact
@@ -294,12 +320,18 @@ class CsvRead {
     }
 
     #fieldCount(count: number): SnapshotError {
-        const tokenizer = this.#tokenizer;
-        const source = this.#header === undefined ? 'the first record' : 'the header';
-        if (count === 1 && tokenizer.length(0) === 0 && tokenizer.flags(0) === 0) {
-            return this.#refuse(undefined, `the line is empty, where ${source} has ${fields(this.#expectedFields)}`);
-        }
-        return this.#refuse(undefined, `the record has ${fields(count)} where ${source} has ${grouped(this.#expectedFields)}`);
+        return this.#refuse(undefined, `the record has ${fields(count)} where ${this.#counted()} has ${grouped(this.#expectedFields)}`);
+    }
+
+    /** The refusal of an empty line that a record follows. */
+    #empty(line: number): SnapshotError {
+        this.line = line;
+        return this.#refuse(undefined, `the line is empty, where ${this.#counted()} has ${fields(this.#expectedFields)}`);
+    }
+
+    /** What says how many fields a record has. */
+    #counted(): string {
+        return this.#header === undefined ? 'the first record' : 'the header';
     }
 
     #malformed(): SnapshotError {

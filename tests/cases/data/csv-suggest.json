@@ -3701,20 +3701,6 @@
       }
     },
     {
-      "name": "ADR-0064 (Q33): UTF-16's byte-order mark is refused",
-      "file": [
-        {
-          "hex": "ff fe"
-        },
-        "A\n"
-      ],
-      "expect": {
-        "refused": {
-          "message": "The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares UTF-8."
-        }
-      }
-    },
-    {
       "name": "ADR-0064 (Q33): a Shift-JIS file is suggested in its declared encoding",
       "file": [
         {
@@ -3866,6 +3852,1151 @@
       ],
       "options": {
         "encoding": "latin-1"
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1001: a report's title above the table is skipped, and the file marked",
+      "file": [
+        "Trades of 1 December\nDesk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipLines": 1
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "skippedLines",
+            "note": "The first line holds fewer fields than the table after it, so it is skipped: 'Trades of 1 December'."
+          }
+        ],
+        "sampledRows": 3,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: a title of several lines, one of them empty, is skipped",
+      "file": [
+        "Trades, by desk\r\nMade by x\r\n\r\nDesk,Qty,Price\r\nFX,1,1.5\r\nRates,2,2.5\r\nFX,3,3.5\r\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipLines": 3
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "skippedLines",
+            "note": "The first 3 lines hold fewer fields than the table after them, so they are skipped; the first is 'Trades, by desk'."
+          }
+        ],
+        "sampledRows": 3,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: a title that holds another separator's character does not choose it",
+      "file": [
+        "Desks: FX; Rates; Credit\nDesk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipLines": 1
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "skippedLines",
+            "note": "The first line holds fewer fields than the table after it, so it is skipped: 'Desks: FX; Rates; Credit'."
+          }
+        ],
+        "sampledRows": 3,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: a table two columns wide in the sample's last rows alone is not taken for one below a title",
+      "file": [
+        "A\n1\n2\nx,y\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "x"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "header",
+            "note": "Every column holds text, so whether the first record is a header row cannot be told; it is taken as one."
+          },
+          {
+            "doubt": "fieldCount",
+            "note": "Row 3 has other than the 1 fields the header has; reading the file under this Schema refuses it."
+          }
+        ],
+        "sampledRows": 3,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: a wider record above the narrower ones is not a title",
+      "file": [
+        "A,B,C\n1,2\n3,4\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            },
+            {
+              "name": "C",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4"
+            ]
+          },
+          {
+            "marks": [
+              {
+                "doubt": "empty",
+                "note": "The column is empty in every sampled row; it is suggested as Text."
+              }
+            ],
+            "isUnclear": true,
+            "examples": []
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "separator",
+            "note": "No separator splits every record into the same number of fields; a comma is suggested, since it splits the most records alike."
+          },
+          {
+            "doubt": "fieldCount",
+            "note": "Rows 1 and 2 have other than the 3 fields the header has; reading the file under this Schema refuses them."
+          }
+        ],
+        "sampledRows": 2,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: where a separator splits every record alike no line is skipped for another's sake",
+      "file": [
+        "Name,Note\nA,x;y\nB,z;w\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Name",
+              "kind": "text"
+            },
+            {
+              "name": "Note",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "A",
+              "B"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "x;y",
+              "z;w"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "header",
+            "note": "Every column holds text, so whether the first record is a header row cannot be told; it is taken as one."
+          }
+        ],
+        "sampledRows": 2,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: the lines to skip are the caller's when they are said",
+      "file": [
+        "Title\nDesk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "skipLines": 1
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipLines": 1
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 3,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: the lines to skip are none when the caller says so",
+      "file": [
+        "Title\nDesk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "skipLines": 0
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Title",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "Desk",
+              "FX",
+              "Rates"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "separator",
+            "note": "No separator splits every record into the same number of fields; a comma is suggested, since it splits the most records alike."
+          },
+          {
+            "doubt": "header",
+            "note": "Every column holds text, so whether the first record is a header row cannot be told; it is taken as one."
+          },
+          {
+            "doubt": "fieldCount",
+            "note": "Rows 1, 2, 3 and 1 more have other than the 1 fields the header has; reading the file under this Schema refuses them."
+          }
+        ],
+        "sampledRows": 4,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines among the records are skipped, and named",
+      "file": [
+        "A,B\n1,2\n\n3,4\n\n\n5,6\n\n7,8\n\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipEmptyLines": true
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3",
+              "5",
+              "7"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4",
+              "6",
+              "8"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "emptyLines",
+            "note": "Lines 3, 5, 6 and 1 more are empty, and are skipped."
+          }
+        ],
+        "sampledRows": 4,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: one empty line is named alone",
+      "file": [
+        "A,B\n1,2\n\n3,4\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipEmptyLines": true
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "emptyLines",
+            "note": "Line 3 is empty, and is skipped."
+          }
+        ],
+        "sampledRows": 2,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines at the end are no records and are not marked",
+      "file": [
+        "A,B\n1,2\n3,4\n\n\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines of a file of one column are Blanks",
+      "file": [
+        "A\n1\n\n3\n\n"
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 4,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: comments are passed over where the caller says how they begin",
+      "file": [
+        "# made by x, y\nA,B\n1,2\n# note\n3,4\n"
+      ],
+      "options": {
+        "comment": "#"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "comment": "#"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: lines below a title are counted with the comments among them",
+      "file": [
+        "Title\n# note, of, many\nDesk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "comment": "#"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "skipLines": 2,
+          "comment": "#"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [
+          {
+            "doubt": "skippedLines",
+            "note": "The first 2 lines hold fewer fields than the table after them, so they are skipped; the first is 'Title'."
+          }
+        ],
+        "sampledRows": 3,
+        "isUnclear": true
+      }
+    },
+    {
+      "name": "ADR-1001: a comment character is not tried as a separator",
+      "file": [
+        "A,B\n1,2\n;x\n3,4\n"
+      ],
+      "options": {
+        "comment": ";"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "integer"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "comment": ";"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "2",
+              "4"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: a file quoted with single quotes is read so when the caller says",
+      "file": [
+        "A,B\n'1,5','x'\n'2,5','y'\n"
+      ],
+      "options": {
+        "quote": "single"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "decimal",
+              "decimalPoint": ","
+            },
+            {
+              "name": "B",
+              "kind": "text"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "quote": "single"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1,5",
+              "2,5"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "x",
+              "y"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: a file that quotes nothing is read so when the caller says",
+      "file": [
+        "A\tB\n6\"\t1\n7\"\t2\n"
+      ],
+      "options": {
+        "quote": "none"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "A",
+              "kind": "text"
+            },
+            {
+              "name": "B",
+              "kind": "integer"
+            }
+          ],
+          "separator": "tab",
+          "hasHeader": true,
+          "encoding": "utf-8",
+          "quote": "none"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "6\"",
+              "7\""
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 is told by its mark and stated",
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk\tQty\nÅ\t1\n日本\t2\n"
+        }
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Désk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            }
+          ],
+          "separator": "tab",
+          "hasHeader": true,
+          "encoding": "utf-16le"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "Å",
+              "日本"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 with the higher byte first is told by its mark",
+      "file": [
+        {
+          "hex": "fe ff"
+        },
+        {
+          "utf-16be": "Désk\tQty\nÅ\t1\n日本\t2\n"
+        }
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Désk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            }
+          ],
+          "separator": "tab",
+          "hasHeader": true,
+          "encoding": "utf-16be"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "Å",
+              "日本"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: Windows-1252 is read as the caller says",
+      "file": [
+        {
+          "hex": "44 e9 73 6b 3b 51 74 79 0a c5 3b 31 0a 80 3b 32 0a"
+        }
+      ],
+      "options": {
+        "encoding": "windows-1252"
+      },
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Désk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            }
+          ],
+          "separator": "semicolon",
+          "hasHeader": true,
+          "encoding": "windows-1252"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "Å",
+              "€"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 2,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: a file packed with gzip is unpacked as far as the sample needs",
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3NJLc7WCSyp1AkoykxO5XKL0DHUMdQz5QpKLEkt1jHSMQKygYLGOsZABgAxOhMfLQAAAA=="
+        }
+      ],
+      "expect": {
+        "schema": {
+          "columns": [
+            {
+              "name": "Desk",
+              "kind": "text"
+            },
+            {
+              "name": "Qty",
+              "kind": "integer"
+            },
+            {
+              "name": "Price",
+              "kind": "decimal"
+            }
+          ],
+          "separator": "comma",
+          "hasHeader": true,
+          "encoding": "utf-8"
+        },
+        "columns": [
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          {
+            "marks": [],
+            "isUnclear": false,
+            "examples": [
+              "1.5",
+              "2.5",
+              "3.5"
+            ]
+          }
+        ],
+        "marks": [],
+        "sampledRows": 3,
+        "isUnclear": false
+      }
+    },
+    {
+      "name": "ADR-1001: a comment character that begins a word is refused",
+      "file": [
+        "Desk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "comment": "a"
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1001: a quote neither package reads is refused",
+      "file": [
+        "Desk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "quote": "triple"
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1001: a number of lines to skip below zero is refused",
+      "file": [
+        "Desk,Qty,Price\nFX,1,1.5\nRates,2,2.5\nFX,3,3.5\n"
+      ],
+      "options": {
+        "skipLines": -1
       },
       "expect": {
         "refused": "argument"

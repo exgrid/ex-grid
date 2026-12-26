@@ -19,15 +19,15 @@ public sealed class CsvSuggestion
     }
 
     /// <summary>The Schema suggested: every column of the file, in the file's order, with the file's
-    /// separator, header row and encoding. Change it with <c>with</c> before handing it back.</summary>
+    /// separator, header row and encoding, and the lines to skip when there are any. Change it with <c>with</c> before handing it back.</summary>
     public CsvSchema Schema { get; }
 
     /// <summary>What was suggested for each column, and why, one for each of
     /// <see cref="CsvSchema.Columns"/>, in the same order.</summary>
     public IReadOnlyList<CsvColumnSuggestion> Columns { get; }
 
-    /// <summary>What is not clear about the file as a whole: its separator, its header row, records of
-    /// another length. Empty when nothing is.</summary>
+    /// <summary>What is not clear about the file as a whole: its separator, the lines skipped, its header
+    /// row, records of another length. Empty when nothing is.</summary>
     public IReadOnlyList<CsvMark> Marks { get; }
 
     /// <summary>The data records the suggestion was made from.</summary>
@@ -117,6 +117,13 @@ public enum CsvDoubt
     /// <summary>About the file: some records have more or fewer fields than the first, and reading the
     /// file under the Schema refuses them.</summary>
     FieldCount,
+
+    /// <summary>About the file: its first lines hold fewer fields than the table after them, and are
+    /// skipped.</summary>
+    SkippedLines,
+
+    /// <summary>About the file: empty lines stand among its records, and are skipped.</summary>
+    EmptyLines,
 }
 
 /// <summary>How a Schema is suggested: how much of the file to sample, and what the caller already
@@ -129,6 +136,18 @@ public sealed class CsvSuggestionOptions
     /// <summary>The encoding of a file that does not begin with a byte-order mark; UTF-8 by default.
     /// The sample is decoded strictly, so a file in another encoding is refused rather than misread.</summary>
     public CsvEncoding Encoding { get; init; } = CsvEncoding.Utf8;
+
+    /// <summary>The character a field is quoted with, as <see cref="CsvSchema.Quote"/> says it. A double
+    /// quote by default.</summary>
+    public CsvQuote Quote { get; init; } = CsvQuote.Double;
+
+    /// <summary>The character a comment line begins with, as <see cref="CsvSchema.Comment"/> says it. None by
+    /// default.</summary>
+    public char? Comment { get; init; }
+
+    /// <summary>The lines at the top of the file that are not of the table, when the caller knows; otherwise
+    /// they are told from the sample.</summary>
+    public int? SkipLines { get; init; }
 
     /// <summary>The separator, when the caller knows it; otherwise it is told from the sample.</summary>
     public CsvSeparator? Separator { get; init; }

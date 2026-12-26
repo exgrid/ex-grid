@@ -16,13 +16,7 @@ internal sealed class CsvPlan
         Columns = columns;
         BlankTexts = blankTexts;
         KeyOrdinal = key;
-        Separator = schema.Separator switch
-        {
-            CsvSeparator.Comma => (byte)',',
-            CsvSeparator.Tab => (byte)'\t',
-            CsvSeparator.Semicolon => (byte)';',
-            _ => (byte)'|',
-        };
+        Form = CsvForm.Of(schema.Separator, schema.Quote, schema.Comment, schema.SkipEmptyLines);
     }
 
     public CsvSchema Schema { get; }
@@ -35,7 +29,8 @@ internal sealed class CsvPlan
     /// <summary>The Record Key's place among the columns, or -1.</summary>
     public int KeyOrdinal { get; }
 
-    public byte Separator { get; }
+    /// <summary>How the file's bytes are cut into records.</summary>
+    public CsvForm Form { get; }
 
     /// <summary>Checks <paramref name="schema"/> and copies what it declares, so that a list changed
     /// while the file is read changes nothing.</summary>
@@ -49,6 +44,12 @@ internal sealed class CsvPlan
             throw Wrong($"The separator {(int)schema.Separator} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.");
         if (schema.Encoding is null)
             throw Wrong("The Schema declares no encoding.");
+        if (!Enum.IsDefined(schema.Quote))
+            throw Wrong($"The quote {(int)schema.Quote} is not one a CSV is read with: a double quote, a single one or none.");
+        if (CsvForm.CommentRefusal(schema.Comment, schema.Separator) is { } comment)
+            throw Wrong(comment);
+        if (schema.SkipLines < 0)
+            throw Wrong($"The lines skipped at the top of the file are counted from 0, not {schema.SkipLines}.");
         var schemaBlanks = Texts(schema.BlankText, "The Schema's blank texts") ?? [];
 
         var columns = schema.Columns.ToArray();

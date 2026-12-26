@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SnapshotError, readCsvSnapshot, type CsvColumn, type CsvSchema, type Snapshot } from '../src/index';
+import { SnapshotError, readCsvSnapshot, type CsvColumn, type CsvEncoding, type CsvQuote, type CsvSchema, type Snapshot } from '../src/index';
 import { fileOf, isObject, key, kindOf, list, text, valueOf, type Json, type JsonObject } from './case-json';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/data');
@@ -59,9 +59,14 @@ function separatorOf(value: Json): 'comma' | 'tab' | 'semicolon' | 'pipe' {
     throw new Error(`${JSON.stringify(value)} is not a separator the cases name.`);
 }
 
-function encodingOf(value: Json): 'utf-8' | 'shift-jis' {
-    if (value === 'utf-8' || value === 'shift-jis') return value;
+function encodingOf(value: Json): CsvEncoding {
+    if (value === 'utf-8' || value === 'shift-jis' || value === 'utf-16le' || value === 'utf-16be' || value === 'windows-1252') return value;
     throw new Error(`${JSON.stringify(value)} is not an encoding the cases name.`);
+}
+
+function quoteOf(value: Json): CsvQuote {
+    if (value === 'double' || value === 'single' || value === 'none') return value;
+    throw new Error(`${JSON.stringify(value)} is not a quote the cases name.`);
 }
 
 function schemaOf(value: Json): CsvSchema {
@@ -71,6 +76,10 @@ function schemaOf(value: Json): CsvSchema {
         ...optional(value, 'separator', separatorOf),
         ...optional(value, 'hasHeader', flag),
         ...optional(value, 'encoding', encodingOf),
+        ...optional(value, 'quote', quoteOf),
+        ...optional(value, 'skipLines', wholeNumber),
+        ...optional(value, 'comment', text),
+        ...optional(value, 'skipEmptyLines', flag),
         ...optional(value, 'blankText', texts),
         ...optional(value, 'recordKey', text),
     };

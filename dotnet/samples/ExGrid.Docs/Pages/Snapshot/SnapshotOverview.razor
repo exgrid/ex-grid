@@ -68,7 +68,10 @@
                 Fields are separated by a comma, or by a tab, a semicolon or a pipe when the Schema says so (<code>Separator</code>; <code>separator: 'pipe'</code>
                 in TypeScript). In Shift-JIS the second byte of <code>ポ</code> is a pipe's: it is read as part of its character.
             </li>
-            <li>UTF-8 is read with or without its byte-order mark; Shift-JIS when the Schema says <code>Encoding = CsvEncoding.ShiftJis</code>.</li>
+            <li>
+                UTF-8 is read with or without its byte-order mark; Shift-JIS when the Schema says <code>Encoding = CsvEncoding.ShiftJis</code>.
+                UTF-16, Windows-1252 and files packed with gzip are <a href="data#csv-files-as-other-tools-write-them">below</a>.
+            </li>
             <li>
                 For a file nobody has described, <code>CsvSchema.SuggestAsync</code> proposes a Schema from its first rows and
                 marks every column whose reading is not clear: digits with leading zeros, mixed date formats, a comma that could
@@ -124,6 +127,50 @@ for (const column of suggestion.columns) {
 }
 // Show the marks to the user, let them change the Schema, then read the file under it.
 const snapshot = await readCsvSnapshot(suggestion.schema, file);</code></pre>
+    </DocsSection>
+
+    <DocsSection Title="CSV files as other tools write them">
+        <p>
+            Few files begin with their header and end with their last record. The Schema says what else there is:
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The file has</th><th>C#</th><th>TypeScript</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>A title above the table</td><td><code>SkipLines = 3</code></td><td><code>skipLines: 3</code></td></tr>
+                <tr><td>Lines that are comments</td><td><code>Comment = '#'</code></td><td><code>comment: '#'</code></td></tr>
+                <tr><td>Empty lines between records</td><td><code>SkipEmptyLines = true</code></td><td><code>skipEmptyLines: true</code></td></tr>
+                <tr><td>Fields in single quotes, or quotes that are text</td><td><code>Quote = CsvQuote.Single</code>, <code>CsvQuote.None</code></td><td><code>quote: 'single'</code>, <code>'none'</code></td></tr>
+                <tr><td>Windows-1252, as Excel saves a CSV in Western Europe</td><td><code>Encoding = CsvEncoding.Windows1252</code></td><td><code>encoding: 'windows-1252'</code></td></tr>
+                <tr><td>UTF-16, as Excel saves Unicode Text</td><td>Nothing: its byte-order mark says so</td><td>The same</td></tr>
+                <tr><td>gzip around it, as <code>trades.csv.gz</code></td><td>Nothing: its first bytes say so</td><td>The same</td></tr>
+                <tr><td>Empty lines after its last record</td><td>Nothing: they are no records</td><td>The same</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>A refusal still names the line your editor shows, the lines skipped counted.</li>
+            <li>
+                In a file of one column an empty line is a Blank, at the end too, because nothing there tells a missing value
+                from a line too many. <code>SkipEmptyLines</code> says they are no records.
+            </li>
+            <li>
+                A record with too few fields is still refused, not filled: a field missing from its middle would put every
+                later value in the wrong column.
+            </li>
+            <li>
+                A packed file that is damaged, or cut short on its way, is refused. It unpacks to at most 2 GiB, or what
+                <code>MaxUnpackedBytes</code> says (<code>maxUnpackedBytes</code> in TypeScript).
+            </li>
+            <li>
+                A suggested Schema finds the title above a table and the empty lines in it by itself, and marks both for the user
+                to confirm. What a comment begins with, the quote and Windows-1252 are for you to say in the suggestion's options:
+                nothing in a file tells them.
+            </li>
+        </ul>
+        <p>
+            <a href="data/files">File formats</a> opens two such files, and yours.
+        </p>
     </DocsSection>
 
     <DocsSection Title="From columns, in slices">

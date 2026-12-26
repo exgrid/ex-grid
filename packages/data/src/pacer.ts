@@ -27,6 +27,9 @@ export interface SnapshotReadOptions {
     /** What the read awaits between slices; a macrotask (`setTimeout(…, 0)`) when left out, which gives a
      * browser a turn of its event loop to paint in. */
     readonly yield?: () => Promise<void>;
+    /** The most bytes a file packed with gzip may unpack to: one that holds more is refused, so that a small file
+     * cannot take a page's memory. 2 GiB when left out. */
+    readonly maxUnpackedBytes?: number;
 }
 
 function macrotask(): Promise<void> {

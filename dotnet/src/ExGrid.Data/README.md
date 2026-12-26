@@ -87,7 +87,11 @@ column missing from the header is refused by name, and a column the Schema does 
 skipped. UTF-8 is read with or without its byte-order mark. Shift-JIS, which Excel on Japanese
 Windows saves, is read when the Schema declares `Encoding = CsvEncoding.ShiftJis`; only that member
 refers to the code pages, so a trimmed browser application that never asks for it does not download
-them.
+them. UTF-16 is read by its byte-order mark, and Windows-1252 when declared.
+
+What is around the records is declared too: `SkipLines` for a report's title above the table,
+`Comment` for lines that are none, `SkipEmptyLines`, and `Quote` for a file quoted otherwise or not
+at all. A file packed with gzip is unpacked, up to `SnapshotLoadOptions.MaxUnpackedBytes`.
 
 For a file nobody has described, a Schema can be suggested from its first rows. It marks each
 column whose kind is not clear — digits with leading zeros, mixed date formats, a comma that could

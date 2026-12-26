@@ -147,6 +147,12 @@ export function valueOf(column: SnapshotColumn, row: number): Json {
     }
 }
 
+function utf16(value: string, littleEndian: boolean): Uint8Array {
+    const view = new DataView(new ArrayBuffer(value.length * 2));
+    for (let i = 0; i < value.length; i++) view.setUint16(i * 2, value.charCodeAt(i), littleEndian);
+    return new Uint8Array(view.buffer);
+}
+
 /** The file, as the case writes it: UTF-8 text, `{"hex": …}` bytes, or `{"repeat": text, "times": n}`. */
 export function fileOf(value: Json): Uint8Array {
     const encoder = new TextEncoder();
@@ -156,6 +162,9 @@ export function fileOf(value: Json): Uint8Array {
             const hex = text(piece['hex']).replaceAll(' ', '');
             return Uint8Array.from({ length: hex.length / 2 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16));
         }
+        if (isObject(piece) && piece['base64'] !== undefined) return Uint8Array.from(atob(text(piece['base64'])), character => character.charCodeAt(0));
+        if (isObject(piece) && piece['utf-16le'] !== undefined) return utf16(text(piece['utf-16le']), true);
+        if (isObject(piece) && piece['utf-16be'] !== undefined) return utf16(text(piece['utf-16be']), false);
         const once = encoder.encode(text(key(piece, 'repeat')));
         const times = key(piece, 'times');
         if (typeof times !== 'number' || !Number.isInteger(times) || times < 0) throw new Error(`Expected a number of times, not ${JSON.stringify(times)}.`);

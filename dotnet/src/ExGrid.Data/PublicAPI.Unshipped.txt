@@ -23,7 +23,27 @@ ExGrid.Data.ComputedColumn.RatioOfSums(ExGrid.Data.Snapshot! snapshot, System.Co
 ExGrid.Data.ComputedSnapshot
 ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedBlanks!>!
 ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
+ExGrid.Data.CsvDoubt.EmptyLines = 15 -> ExGrid.Data.CsvDoubt
+ExGrid.Data.CsvDoubt.SkippedLines = 14 -> ExGrid.Data.CsvDoubt
+ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.Double = 0 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.None = 2 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.Single = 1 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvSchema.Comment.get -> char?
+ExGrid.Data.CsvSchema.Comment.init -> void
+ExGrid.Data.CsvSchema.Quote.get -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvSchema.Quote.init -> void
+ExGrid.Data.CsvSchema.SkipEmptyLines.get -> bool
+ExGrid.Data.CsvSchema.SkipEmptyLines.init -> void
+ExGrid.Data.CsvSchema.SkipLines.get -> int
+ExGrid.Data.CsvSchema.SkipLines.init -> void
 ExGrid.Data.CsvSeparator.Pipe = 3 -> ExGrid.Data.CsvSeparator
+ExGrid.Data.CsvSuggestionOptions.Comment.get -> char?
+ExGrid.Data.CsvSuggestionOptions.Comment.init -> void
+ExGrid.Data.CsvSuggestionOptions.Quote.get -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvSuggestionOptions.Quote.init -> void
+ExGrid.Data.CsvSuggestionOptions.SkipLines.get -> int?
+ExGrid.Data.CsvSuggestionOptions.SkipLines.init -> void
 ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
 ExGrid.Data.DataShapeColumn.Computed.init -> void
 ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?
@@ -115,6 +135,11 @@ static ExGrid.Data.ExportHeader.operator !=(ExGrid.Data.ExportHeader? left, ExGr
 static ExGrid.Data.ExportHeader.operator ==(ExGrid.Data.ExportHeader? left, ExGrid.Data.ExportHeader? right) -> bool
 static ExGrid.Data.ExportProgress.operator !=(ExGrid.Data.ExportProgress left, ExGrid.Data.ExportProgress right) -> bool
 static ExGrid.Data.ExportProgress.operator ==(ExGrid.Data.ExportProgress left, ExGrid.Data.ExportProgress right) -> bool
+ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.get -> long
+ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.init -> void
+static ExGrid.Data.CsvEncoding.Utf16BigEndian.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.CsvEncoding.Utf16LittleEndian.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.CsvEncoding.Windows1252.get -> ExGrid.Data.CsvEncoding!
 static ExGrid.Data.RowFormula.Renamed(string! text, System.Func<string!, string!>! nameOf) -> string!
 static ExGrid.Data.RowFormula.TryRead(string! text, System.Func<string!, ExGrid.Data.RowFormulaColumn>! columnOf, out ExGrid.Data.RowFormula? formula, out string? reason) -> bool
 ~override ExGrid.Data.ExportProgress.Equals(object obj) -> bool

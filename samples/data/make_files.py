@@ -32,3 +32,12 @@ frame = pd.DataFrame(trades)
 frame["Traded"] = pd.to_datetime(frame["Traded"])
 frame.to_feather(FILES / "trades.feather")
 pl.DataFrame(trades).write_ipc(FILES / "trades.arrow", compression="zstd")
+
+# pandas packs with gzip because of the name; the time is fixed here so that the file is the same whenever it is made.
+frame.to_csv(FILES / "trades.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})
+
+# What Excel saves as Unicode Text: UTF-16 with its byte-order mark, tabs, CR LF, and a cell that holds a separator quoted.
+# The report's title stands above the table, with an empty row under it, and empty rows end the sheet.
+table = frame.assign(Traded=frame["Traded"].dt.strftime("%Y-%m-%d"), Confirmed=frame["Confirmed"].map({True: "TRUE", False: "FALSE"}))
+text = "Trades of December 2026\nMade by the reporting desk, 26 December\n\n" + table.to_csv(sep="\t", index=False) + "\n\n"
+(FILES / "trades-report.txt").write_bytes(b"\xff\xfe" + text.replace("\n", "\r\n").encode("utf-16-le"))
