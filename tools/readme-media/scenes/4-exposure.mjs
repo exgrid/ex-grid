@@ -28,7 +28,7 @@ export default {
     await page.keyboard.up('Shift');
 
     // The context menu over the Selection, and its Chart.
-    const cell = await page.locator('.ex-grid [role=gridcell]').filter({ hasText: '2,238,064.61' }).first().boundingBox();
+    const cell = await page.locator('.ex-grid [role=gridcell]').filter({ hasText: '3,045,205.85' }).first().boundingBox();
     const at = await moveTo(page, { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 });
     await pause(page, 200);
     await page.mouse.click(at.x, at.y, { button: 'right' });

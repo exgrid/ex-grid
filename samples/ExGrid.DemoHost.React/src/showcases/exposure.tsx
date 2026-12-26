@@ -128,6 +128,7 @@ export function ExposureShowcase(): ReactElement {
                 <p className="xs-note">
                     Select the Date and the figures to plot, then right-click and choose Chart. CVA is the amount of
                     each bucket, drawn per year over its bucket; a Diff that crosses zero gets a panel of its own.
+                    An exposure falls each year on the day a fixed payment comes in.
                 </p>
                 <div className="xs-panel">
                     <ExGrid ref={grid} hideColumnMenu columns={columns} source={source} headerGroups={groups} pinnedColumnCount={1}
