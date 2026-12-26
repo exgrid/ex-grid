@@ -498,7 +498,8 @@
             three nodes a row, it is drawn on the Consumer's own triangles instead (ADR-0311). It takes the
             colours' <code>centre</code> (ADR-0310), <code>"flat": true</code> to be seen as a
             <a href="exchart/surface#read-from-above-as-a-contour-map">contour map</a> first, with <code>"contours"</code> for the values its
-            lines are drawn at (ADR-0948), each axis' scale (ADR-0312), and the <code>method</code> a
+            lines are drawn at (ADR-0948), <code>"colour": {"column": "volume"}</code> to colour it by another column than its height,
+            <code>"wireframe"</code> and <code>"floorContours"</code> (ADR-0967), each axis' scale (ADR-0312), and the <code>method</code> a
             capability interpolated with, which the surface says. <code>ChartSpecReading.Surface</code> holds it, for
             <code>ExSurface</code> to draw; its <code>Definition</code> throws, since there is no chart of series. The
             "A 3D surface" and "A contour map" buttons above load one each. The answer says where the surface is lowest and highest. A

@@ -21,18 +21,23 @@ internal sealed record ContourMap(IReadOnlyList<SurfaceTick> Lines, IReadOnlyLis
     private static readonly double[] RoundSteps = [1, 2, 2.5, 5, 10, 20];
 
     /// <summary>The levels of <paramref name="definition"/>: the Consumer's, or round ones, nine bands at most.</summary>
-    public static ContourMap Of(SurfaceDefinition definition)
+    public static ContourMap Of(SurfaceDefinition definition) => Of(definition.Present(), definition.EffectiveZScale == AxisScale.Logarithmic,
+        definition.Contours, definition.Centre, definition.WriteZTick);
+
+    /// <summary>The bands the faces of <paramref name="definition"/> are coloured by (ADR-0967): its contour lines' own, or, coloured by another value, round ones of that value's.</summary>
+    public static ContourMap OfColours(SurfaceDefinition definition) => definition.Colour is not { } colour ? Of(definition)
+        : Of(definition.Coloured(), false, null, colour.Centre, colour.WriteTick);
+
+    private static ContourMap Of(IEnumerable<ChartValue> values, bool logarithmic, IReadOnlyList<double>? contours, double? centre, Func<double, string> write)
     {
-        var present = definition.Present().Select(v => v.ToDouble()).ToArray();
+        var present = values.Select(v => v.ToDouble()).ToArray();
         var (lo, hi) = (present.Min(), present.Max());
-        var logarithmic = definition.EffectiveZScale == AxisScale.Logarithmic;
         double Scale(double v) => logarithmic ? Math.Log10(v) : v;
-        var centre = definition.Centre;
         // Values all alike have no line between them, and one band.
-        double[] all = definition.Contours is { } asked ? [.. asked.Where(v => !logarithmic || v > 0)] : lo == hi && centre is null ? [] : RoundLevels(lo, hi, centre, logarithmic);
+        double[] all = contours is { } asked ? [.. asked.Where(v => !logarithmic || v > 0)] : lo == hi && centre is null ? [] : RoundLevels(lo, hi, centre, logarithmic);
 
         // About a centre round levels reach as far to either side, whatever side the values lie on; the bar then says so (ADR-0310).
-        var whole = definition.Contours is null && centre is not null;
+        var whole = contours is null && centre is not null;
         double? below = whole ? all[0] : all.Where(v => v <= lo).Select(v => (double?)v).LastOrDefault();
         double? above = whole ? all[^1] : all.Where(v => v >= hi).Select(v => (double?)v).FirstOrDefault();
         double Away(double v) => logarithmic ? v / 2 : v == 0 ? 1 : Math.Abs(v) / 10;
@@ -42,7 +47,7 @@ internal sealed record ContourMap(IReadOnlyList<SurfaceTick> Lines, IReadOnlyLis
         var inside = all.Where(v => v > from && v < to).ToArray();
 
         var bands = Colours([Scale(from), .. inside.Select(Scale), Scale(to)], centre is { } c ? Scale(c) : null);
-        SurfaceTick Tick(double v) => new(Scale(v), definition.WriteZTick(v));
+        SurfaceTick Tick(double v) => new(Scale(v), write(v));
         var lines = inside.Where(v => v > lo && v < hi).ToArray();
         List<double> labelled = [];
         if (below is { } first) labelled.Add(first);

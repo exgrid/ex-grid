@@ -186,6 +186,39 @@ export interface SurfaceTriangle {
     readonly c: number;
 }
 
+/**
+ * Another value a surface's faces are coloured by, their height staying what it is (ADR-0967): the volume traded at each strike and tenor on a surface of
+ * volatility. It stands at the surface's own points, in `values` or as `at` says it, one of the two.
+ */
+export interface SurfaceColourOptions {
+    /** What the colours say, which the colour bar and the tooltip name. */
+    readonly title: string;
+    /** The values in the table's shape, one row per y value; a mesh's are one row, a value per node. `null` where a point has none. */
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+    /** The value at a point, by its x and its y as the axes hold them, or `null` where it has none. */
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+    /** Writes a value. */
+    readonly format?: (value: ChartValue) => string;
+    /** An Excel number format code its values and the colour bar's ticks are written by, in place of `format` (ADR-0420). */
+    readonly formatCode?: string;
+    /** The value the colours diverge from (ADR-0310); absent colours low to high. */
+    readonly centre?: number;
+}
+
+/** What a surface's faces are coloured by where that is not their height (ADR-0967). */
+export interface SurfaceColour {
+    /** What the colours say. */
+    readonly title: string;
+    /** The values in the table's shape; a mesh's are one row, a value per node. */
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+    /** The Consumer's writer of a value, if any. */
+    readonly format: ((value: ChartValue) => string) | undefined;
+    /** The Excel format code the values are written by, if any. */
+    readonly formatCode: string | undefined;
+    /** The value the colours diverge from, if any. */
+    readonly centre: number | undefined;
+}
+
 /** How the values are scaled, coloured and written, which every form of surface may say (ADR-0310, ADR-0312, ADR-0420). */
 export interface SurfaceScaleOptions {
     /**
@@ -202,6 +235,12 @@ export interface SurfaceScaleOptions {
     readonly flat?: boolean;
     /** The values the contour lines are drawn at, rising; round ones, nine bands at most, where the Consumer gives none (ADR-0948). */
     readonly contours?: readonly number[];
+    /** Another value the faces are coloured by, in place of their height (ADR-0967). */
+    readonly colour?: SurfaceColourOptions;
+    /** Whether the surface is drawn as its lines alone, each in the colour of what it passes, so that what lies behind it is seen through it (ADR-0967). */
+    readonly wireframe?: boolean;
+    /** Whether its contour lines are drawn on the floor under it as well (ADR-0967). */
+    readonly floorContours?: boolean;
 }
 
 /** A surface of a grid (ADR-0274): `z` holds one row per y value, each with one value per x value. */
@@ -222,6 +261,11 @@ export interface SurfaceGridOptions extends SurfaceScaleOptions {
     readonly interpolated?: readonly (readonly boolean[])[];
     /** The Consumer's Notes, shown under the surface (ADR-0257). */
     readonly notes?: readonly string[];
+    /**
+     * Whether the axes' values are where a function was sampled, and none that the reader looks for (ADR-0967): they are numbers, placed by value, the axes
+     * are marked at round numbers, and a slice is read along numbers. `SurfaceDefinition.sampled` says so of itself.
+     */
+    readonly sampled?: boolean;
 }
 
 /** A point of a surface handed in as points, at an x value and a y value. */
@@ -354,6 +398,11 @@ interface SurfaceParts {
     readonly centre: number | undefined;
     readonly flat: boolean;
     readonly contours: readonly number[] | undefined;
+    readonly colour: SurfaceColour | undefined;
+    readonly colourCode: FormatCode | undefined;
+    readonly wireframe: boolean;
+    readonly floorContours: boolean;
+    readonly sampled: boolean;
 }
 
 /**
@@ -373,16 +422,16 @@ export class SurfaceDefinition {
 
     /** A surface of the given grid; refused with a `ChartRefusedError` when it cannot be drawn as asked. */
     static grid(options: SurfaceGridOptions): SurfaceDefinition {
-        const { zTitle = '', notes = [] } = options;
+        const { zTitle = '', notes = [], sampled = false } = options;
         const method = options.method === undefined || options.method.trim() === '' ? undefined : options.method;
         const x = new SurfaceAxis(options.x);
         const y = new SurfaceAxis(options.y);
         const z = Object.freeze(options.z.map(row => Object.freeze([...row])));
         const interpolated = options.interpolated === undefined ? undefined : Object.freeze(options.interpolated.map(row => Object.freeze([...row])));
-        validateGrid(x, y, z, method, interpolated);
+        validateGrid(x, y, z, method, interpolated, sampled);
         return new SurfaceDefinition(Object.freeze({
             x, y, z, zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method, interpolated, notes: Object.freeze([...notes]),
-            nodes: undefined, triangles: undefined, ...scaled(options),
+            nodes: undefined, triangles: undefined, ...scaled(options), ...colouredBy(options, y.values.map((v, j) => x.values.map((u, i) => [u, v, elementAt(elementAt(z, j), i)] as const))), sampled,
         }));
     }
 
@@ -464,7 +513,7 @@ export class SurfaceDefinition {
         return new SurfaceDefinition(Object.freeze({
             x, y, z: Object.freeze([]), zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method: undefined, interpolated: undefined,
             notes: Object.freeze([...notes]),
-            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options),
+            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options), ...colouredBy(options, [frozenNodes.map(n => [n.x, n.y, n.z] as const)]), sampled: false,
         }));
     }
 
@@ -499,7 +548,7 @@ export class SurfaceDefinition {
             y: { title: yTitle, values: ys, ...writers(options.yFormat, options.yFormatCode, writeNumber), scale: yScale },
             z, zTitle, method,
             ...(options.zFormat === undefined ? {} : { zFormat: options.zFormat }),
-            ...scaleOptions(options),
+            ...scaleOptions(options), sampled: true,
         });
     }
 
@@ -583,6 +632,26 @@ export class SurfaceDefinition {
         return this.#parts.contours;
     }
 
+    /** What the faces are coloured by where that is not their height (ADR-0967). */
+    get colour(): SurfaceColour | undefined {
+        return this.#parts.colour;
+    }
+
+    /** Whether the surface is drawn as its lines alone (ADR-0967). */
+    get wireframe(): boolean {
+        return this.#parts.wireframe;
+    }
+
+    /** Whether its contour lines are drawn on the floor under it as well (ADR-0967). */
+    get floorContours(): boolean {
+        return this.#parts.floorContours;
+    }
+
+    /** Whether its axes' values are where a function was sampled, placed by value and marked at round numbers (ADR-0967). */
+    get isSampled(): boolean {
+        return this.#parts.sampled;
+    }
+
     /** The vertical scale as drawn: the one asked for, unless a value or the centre cannot lie on it. */
     get effectiveZScale(): AxisScale {
         return this.#zScaleNote() === undefined ? this.#parts.zScale : 'proportional';
@@ -597,6 +666,14 @@ export class SurfaceDefinition {
         const note = this.#zScaleNote();
         if (note !== undefined) {
             lines.push(note);
+        }
+        const { colour } = this.#parts;
+        if (colour !== undefined) {
+            const bare = Array.from({ length: this.nodeCount }, (_, k) => k).filter(k => this.node(k)[2] !== null && this.colourOf(k) === null).length;
+            lines.push(`The colours are ${colour.title}, not the height.`);
+            if (bare > 0) {
+                lines.push(`${String(bare)} ${bare === 1 ? 'point has' : 'points have'} no ${colour.title}: the faces there have no colour.`);
+            }
         }
         return Object.freeze(lines);
     }
@@ -648,6 +725,37 @@ export class SurfaceDefinition {
     writeZTick(value: number): string {
         const code = this.#parts.zCode;
         return code === undefined ? tickText(value) : code.format(value, 'invariant');
+    }
+
+    /**
+     * What the point at `index` is coloured by, counted as `nodeCount` counts, or `null` where it has none: its own value where no other is given.
+     *
+     * @internal
+     */
+    colourOf(index: number): ChartValue | null {
+        const { colour, nodes, x } = this.#parts;
+        if (colour === undefined) {
+            return this.node(index)[2];
+        }
+        const count = nodes === undefined ? x.values.length : nodes.length;
+        return elementAt(elementAt(colour.values, Math.trunc(index / count)), index % count);
+    }
+
+    /** Writes a value the faces are coloured by (ADR-0967), as its own format or code does, or invariantly; the height's own way where they are coloured by it. */
+    writeColour(value: ChartValue): string {
+        const { colour, colourCode: code } = this.#parts;
+        return colour === undefined ? this.writeZ(value) : colour.format !== undefined ? colour.format(value)
+            : code === undefined ? invariantText(value) : code.format(value, 'invariant');
+    }
+
+    /**
+     * A tick of the colour bar, written as `writeZTick` writes one of the height's.
+     *
+     * @internal
+     */
+    writeColourTick(value: number): string {
+        const { colour, colourCode: code } = this.#parts;
+        return colour === undefined ? this.writeZTick(value) : code === undefined ? tickText(value) : code.format(value, 'invariant');
     }
 
     /** Writes a value through the format or the code, or invariantly. */
@@ -707,7 +815,8 @@ export class SurfaceDefinition {
         if (at < 0) {
             return undefined;
         }
-        const byValue = along.scale !== 'categories';
+        // A sampled axis holds where it was sampled, no value of the data's: its slice is read along numbers.
+        const byValue = along.scale !== 'categories' || this.isSampled;
         const count = along.values.length;
         const points = Array.from({ length: count }, (_, k) => ({ x: byValue ? along.number(k) : k, y: onX ? this.at(at, k) : this.at(k, at) }));
         const interpolated = Array.from({ length: count }, (_, k) => (onX ? this.isInterpolated(at, k) : this.isInterpolated(k, at))).some(v => v);
@@ -837,8 +946,8 @@ function bySegment(s: readonly [CutPoint, CutPoint], u: readonly [CutPoint, CutP
 }
 
 // The scale, the centre and the contours a surface is asked for, checked (ADR-0310, ADR-0312, ADR-0948).
-function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre' | 'flat' | 'contours'> {
-    const { zScale = 'proportional', centre, flat = false, contours } = options;
+function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre' | 'flat' | 'contours' | 'wireframe' | 'floorContours'> {
+    const { zScale = 'proportional', centre, flat = false, contours, wireframe = false, floorContours = false } = options;
     if (zScale === 'categories') {
         throw new ChartRefusedError('A surface\'s values are placed proportionally or logarithmically, never as categories.');
     }
@@ -848,7 +957,55 @@ function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'ce
     if (contours !== undefined && (contours.length === 0 || !contours.every((v, i) => Number.isFinite(v) && (i === 0 || v > elementAt(contours, i - 1))))) {
         throw new ChartRefusedError('The values contour lines are drawn at are finite numbers, one at least, each above the one before it.');
     }
-    return { zScale, centre, flat, contours: contours === undefined ? undefined : Object.freeze([...contours]) };
+    return { zScale, centre, flat, contours: contours === undefined ? undefined : Object.freeze([...contours]), wireframe, floorContours };
+}
+
+// A surface's points in its table's shape: where each stands, and its value.
+type Placed = readonly (readonly (readonly [x: SurfaceValue, y: SurfaceValue, z: ChartValue | null])[])[];
+
+// The value the faces are coloured by, in the surface's own shape, checked (ADR-0967).
+function colouredBy(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceParts, 'colour' | 'colourCode'> {
+    const asked = options.colour;
+    if (asked === undefined) {
+        return { colour: undefined, colourCode: undefined };
+    }
+    const { title, centre, format, formatCode } = asked;
+    if (title.trim() === '') {
+        throw new ChartRefusedError('What a surface is coloured by has a title: the colour bar and the tooltip name it.');
+    }
+    if (options.centre !== undefined) {
+        throw new ChartRefusedError(`The surface is coloured by ${title}: the value its colours diverge from stands in the colour, not beside it.`);
+    }
+    if (centre !== undefined && !Number.isFinite(centre)) {
+        throw new ChartRefusedError('The value the colours diverge from is a finite number.');
+    }
+    const values = tableOf(title, asked, places);
+    if (values.every((row, j) => row.every((v, i) => v === null || elementAt(elementAt(places, j), i)[2] === null))) {
+        throw new ChartRefusedError(`${title}, which the surface is coloured by, holds no value where the surface has one.`);
+    }
+    return {
+        colour: Object.freeze({ title, values, format, formatCode, centre }),
+        colourCode: checkZCode(formatCode, title, format !== undefined, 'Format'),
+    };
+}
+
+// Values given beside a surface at its own points, as a table in its shape or by a function of where each point stands.
+function tableOf(title: string, { values, at }: Pick<SurfaceColourOptions, 'values' | 'at'>,
+    places: Placed): readonly (readonly (ChartValue | null)[])[] {
+    if (values !== undefined && at !== undefined) {
+        throw new ChartRefusedError(`${title} is given twice, as a table and as a function; it stands in one of them.`);
+    }
+    if (at !== undefined) {
+        return Object.freeze(places.map(row => Object.freeze(row.map(([x, y]) => at(x, y)))));
+    }
+    if (values === undefined) {
+        throw new ChartRefusedError(`${title} has no values: hand them in as a table in the surface's shape, or as a function of x and y.`);
+    }
+    if (values.length !== places.length || values.some((row, j) => row.length !== elementAt(places, j).length)) {
+        const [first] = places;
+        throw new ChartRefusedError(`The table of ${title} needs the surface's shape, ${String(places.length)} ${places.length === 1 ? 'row' : 'rows'} of ${String(first === undefined ? 0 : first.length)} values; a value that is missing is handed in as null, never left out.`);
+    }
+    return Object.freeze(values.map(row => Object.freeze([...row])));
 }
 
 function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
@@ -858,6 +1015,9 @@ function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
         ...(options.centre === undefined ? {} : { centre: options.centre }),
         ...(options.flat === undefined ? {} : { flat: options.flat }),
         ...(options.contours === undefined ? {} : { contours: options.contours }),
+        ...(options.colour === undefined ? {} : { colour: options.colour }),
+        ...(options.wireframe === undefined ? {} : { wireframe: options.wireframe }),
+        ...(options.floorContours === undefined ? {} : { floorContours: options.floorContours }),
     };
 }
 
@@ -943,7 +1103,7 @@ function zCoded(options: SurfaceScaleOptions & { readonly zFormat?: (value: Char
 }
 
 /** The code a surface's values are written by, read, or refused by name (ADR-0420), as C#'s `ChartCodes.CheckZ`. */
-export function checkZCode(code: string | undefined, zTitle: string, beside = false): FormatCode | undefined {
+export function checkZCode(code: string | undefined, zTitle: string, beside = false, format = 'ZFormat'): FormatCode | undefined {
     if (code === undefined) {
         return undefined;
     }
@@ -953,7 +1113,7 @@ export function checkZCode(code: string | undefined, zTitle: string, beside = fa
         throw new ChartRefusedError(`The format code "${code}" of ${name} ${reading}.`);
     }
     if (beside) {
-        throw new ChartRefusedError(`The format code "${code}" of ${name} stands beside its ZFormat: it would write one value two ways.`);
+        throw new ChartRefusedError(`The format code "${code}" of ${name} stands beside its ${format}: it would write one value two ways.`);
     }
     if (reading.isDate) {
         throw new ChartRefusedError(`The format code "${code}" of ${name} writes dates, and its values are numbers.`);
@@ -962,7 +1122,7 @@ export function checkZCode(code: string | undefined, zTitle: string, beside = fa
 }
 
 function numberAxis(along: SurfaceAxis): ChartAxisOptions {
-    return { values: 'numbers', title: along.title, scale: along.scale, format: position => along.writeTick(position) };
+    return { values: 'numbers', title: along.title, scale: along.scale === 'logarithmic' ? 'logarithmic' : 'proportional', format: position => along.writeTick(position) };
 }
 
 // The distinct values in order: numbers by value, texts by their code units. A list of both cannot be ordered.
@@ -978,7 +1138,7 @@ function ordered(values: readonly SurfaceValue[]): SurfaceValue[] {
 }
 
 function validateGrid(x: SurfaceAxis, y: SurfaceAxis, z: readonly (readonly (ChartValue | null)[])[], method: string | undefined,
-    interpolated: readonly (readonly boolean[])[] | undefined): void {
+    interpolated: readonly (readonly boolean[])[] | undefined, sampled: boolean): void {
     const nx = x.values.length;
     const ny = y.values.length;
     if (nx < 2 || ny < 2) {
@@ -994,8 +1154,8 @@ function validateGrid(x: SurfaceAxis, y: SurfaceAxis, z: readonly (readonly (Cha
     });
     distinct(x, 'x');
     distinct(y, 'y');
-    placed(x, 'x');
-    placed(y, 'y');
+    placed(x, 'x', sampled);
+    placed(y, 'y', sampled);
     if (z.every(row => row.every(v => v === null))) {
         throw new ChartRefusedError('The surface holds no value.');
     }
@@ -1049,15 +1209,15 @@ function validateMesh(x: SurfaceAxis, y: SurfaceAxis, nodes: readonly SurfaceNod
 }
 
 // An axis that places its values by value holds numbers, rising, above zero when logarithmic (ADR-0312).
-function placed(axis: SurfaceAxis, fallback: string): void {
-    if (axis.scale === 'categories') {
+function placed(axis: SurfaceAxis, fallback: string, sampled = false): void {
+    if (axis.scale === 'categories' && !sampled) {
         return;
     }
     const kind = axis.scale === 'logarithmic' ? 'logarithmic' : 'proportional';
     let previous: number | undefined;
     axis.values.forEach((v, i) => {
         if (typeof v !== 'number') {
-            throw new ChartRefusedError(`${nameOr(axis.title, fallback)} ${axis.write(i)} is not a number, which a ${kind} axis cannot place; leave the axis evenly spaced (ADR-0312).`);
+            throw new ChartRefusedError(`${nameOr(axis.title, fallback)} ${axis.write(i)} is not a number, which a ${kind} axis cannot place; ${sampled ? 'a sampled surface\'s axes are numbers (ADR-0967)' : 'leave the axis evenly spaced (ADR-0312)'}.`);
         }
         if (axis.scale === 'logarithmic' && !(v > 0)) {
             throw new ChartRefusedError(`${nameOr(axis.title, fallback)} ${axis.write(i)} is at or below zero, which a logarithmic axis cannot place: every position must be above zero.`);

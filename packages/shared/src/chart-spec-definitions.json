@@ -612,7 +612,21 @@
       "triangles": { "$ref": "#/$defs/triangles" },
       "xFormat": { "type": "string", "description": "An Excel format code the x values are written by, such as 0% or mmm yyyy." },
       "yFormat": { "type": "string", "description": "An Excel format code the y values are written by." },
-      "zFormat": { "type": "string", "description": "An Excel number format code the values are written by, such as 0.0%." }
+      "zFormat": { "type": "string", "description": "An Excel number format code the values are written by, such as 0.0%." },
+      "colour": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["column"],
+        "description": "Colours the faces by another column than the height, such as the volume traded at each strike and tenor on a surface of volatility; the contour lines stay the height's.",
+        "properties": {
+          "column": { "type": "string", "description": "The column of one value a point, in the same table; null leaves the faces round it without a colour." },
+          "title": { "type": "string", "description": "What the colours say; by default the column's name." },
+          "format": { "type": "string", "description": "An Excel number format code its values are written by." },
+          "centre": { "type": "number", "description": "The value these colours diverge from, such as 0 for a change." }
+        }
+      },
+      "wireframe": { "type": "boolean", "description": "True draws the surface as its lines alone, so that what lies behind is seen through it." },
+      "floorContours": { "type": "boolean", "description": "True draws its contour lines on the floor under it too, so that x and y are read off them." }
     }
   },
   "triangles": {

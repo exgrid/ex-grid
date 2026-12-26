@@ -34,7 +34,7 @@ import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type Legen
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
 import { thin, thinnedThrough } from '../src/thinning';
 import { decades, fitLabels, horizontalTicks, logSteps, nice, steps, tenor, type AxisStyle } from '../src/ticks';
-import { SurfaceDefinition, type SurfaceAxisOptions, type SurfaceScaleOptions, type SurfaceSlice, type SurfaceValue } from '../src/surface';
+import { SurfaceDefinition, type SurfaceAxisOptions, type SurfaceColourOptions, type SurfaceScaleOptions, type SurfaceSlice, type SurfaceValue } from '../src/surface';
 import { contourLevels, contourNotes } from '../src/contours';
 import { surfaceMesh, surfaceSlicePath, surfaceSummary } from '../src/surface-mesh';
 import { invariantText } from '../src/values';
@@ -643,7 +643,8 @@ export class ChartCase {
     #surface(given: Json | undefined): SurfaceDefinition {
         const e = allow(this.#named(given), 'a surface', [
             'x', 'y', 'z', 'zTitle', 'zFormat', 'zFormatCode', 'method', 'interpolated', 'notes', 'points', 'xTitle', 'yTitle', 'nodes', 'triangles',
-            'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'sampled', 'zScale', 'centre', 'flat', 'contours', 'interpolant', 'samples',
+            'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'sampled', 'zScale', 'centre', 'flat', 'contours', 'interpolant', 'samples', 'colour',
+            'wireframe', 'floorContours', 'isSampled',
         ]);
         const forms = [...surfaceFormKeys.keys()].filter(k => e[k] !== undefined);
         const [form] = forms;
@@ -664,6 +665,9 @@ export class ChartCase {
             ...optionalPart('centre', optional(e, 'centre', number)),
             ...optionalPart('flat', optional(e, 'flat', v => boolean(v, 'flat'))),
             ...optionalPart('contours', optional(e, 'contours', v => list(v, 'contours').map(number))),
+            ...optionalPart('colour', optional(e, 'colour', surfaceColour)),
+            ...optionalPart('wireframe', optional(e, 'wireframe', v => boolean(v, 'wireframe'))),
+            ...optionalPart('floorContours', optional(e, 'floorContours', v => boolean(v, 'floorContours'))),
         };
         const notes = optionalPart('notes', optional(e, 'notes', v => list(v, 'notes').map(n => string(n, 'a note'))));
         // A grid's axes carry their titles and codes; the other forms name them.
@@ -678,6 +682,7 @@ export class ChartCase {
                     x: surfaceAxis(e['x']), y: surfaceAxis(e['y']),
                     z: list(e['z'], 'z').map(row => list(row, 'a row of z').map(chartValue)),
                     ...common, ...notes,
+                    ...optionalPart('sampled', optional(e, 'isSampled', v => boolean(v, 'isSampled'))),
                     ...optionalPart('method', optional(e, 'method', v => string(v, 'method'))),
                     ...optionalPart('interpolated', optional(e, 'interpolated', v => list(v, 'interpolated').map(row => list(row, 'a row of marks').map(b => boolean(b, 'a mark'))))),
                 });
@@ -1739,10 +1744,22 @@ function view(given: Json | undefined): ChartView {
     };
 }
 
+// What a surface's faces are coloured by (ADR-0967): a table in its shape, a mesh's as one row.
+function surfaceColour(given: Json): SurfaceColourOptions {
+    const e = allow(given, 'a surface\'s colour', ['title', 'values', 'format', 'formatCode', 'centre']);
+    return {
+        title: string(e['title'], 'title'),
+        values: list(e['values'], 'values').map(row => list(row, 'a row of colours').map(chartValue)),
+        ...optionalPart('format', optional(e, 'format', valueFormat)),
+        ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
+        ...optionalPart('centre', optional(e, 'centre', number)),
+    };
+}
+
 // What every form of surface may say, and what each form reads besides.
-const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre', 'flat', 'contours'];
+const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre', 'flat', 'contours', 'colour', 'wireframe', 'floorContours'];
 const surfaceFormKeys: ReadonlyMap<string, readonly string[]> = new Map([
-    ['z', ['x', 'y', 'z', 'method', 'interpolated', 'notes']],
+    ['z', ['x', 'y', 'z', 'method', 'interpolated', 'notes', 'isSampled']],
     ['points', ['points', 'xTitle', 'yTitle', 'xFormatCode', 'yFormatCode']],
     ['nodes', ['nodes', 'triangles', 'xTitle', 'yTitle', 'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'notes']],
     ['sampled', ['sampled', 'xTitle', 'yTitle', 'xFormatCode', 'yFormatCode']],

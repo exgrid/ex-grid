@@ -36,7 +36,7 @@ import { writePath } from './parts';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import type { SelectedPoint } from './selected-points';
 import { hasTwoEnds, sketchKinds, type Sketch, type SketchEnd, type SketchKind } from './sketches';
-import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
+import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceScaleOptions, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, readCode, toNumber, writePosition } from './values';
 
 /**
@@ -296,8 +296,9 @@ const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisB
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
-    'xFormat', 'yFormat', 'zFormat',
+    'xFormat', 'yFormat', 'zFormat', 'colour', 'wireframe', 'floorContours',
 ];
+const surfaceColourKeys = ['column', 'title', 'format', 'centre'];
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator', 'crosshair', 'grouped'];
 const sketchKeys = ['kind', 'from', 'to', 'text', 'tone', 'panel', 'axis'];
@@ -822,7 +823,12 @@ interface SurfaceAsked {
     readonly yScale: AxisScale | undefined;
     readonly xFormat: string | undefined;
     readonly yFormat: string | undefined;
-    readonly scaled: { readonly zScale: AxisScale; readonly centre?: number; readonly flat: boolean; readonly contours?: readonly number[]; readonly zFormatCode?: string };
+    readonly scaled: {
+        readonly zScale: AxisScale; readonly centre?: number; readonly flat: boolean; readonly contours?: readonly number[]; readonly zFormatCode?: string;
+        readonly wireframe: boolean; readonly floorContours: boolean;
+    };
+    /** Another value its faces are coloured by: the column that holds it, and how it is said (ADR-0967). */
+    readonly colour: undefined | { readonly column: string; readonly title: string; readonly formatCode?: string; readonly centre?: number };
     /** Of a grid: how the values it marks interpolated were made, and the column that marks them. */
     readonly method: string | undefined;
     readonly interpolated: string | undefined;
@@ -2133,14 +2139,7 @@ class Reader {
         const zScale = jsonMember(s, 'zScale') === undefined
             ? 'proportional'
             : choice(s, 'zScale', path, zScaleChoices, 'how the values are placed up');
-        let centre: number | undefined;
-        const centreElement = jsonMember(s, 'centre');
-        if (centreElement !== undefined) {
-            if (!(centreElement instanceof JsonNumber) || !Number.isFinite(centreElement.double)) {
-                throw refuse(`${path}.centre`, `${path}.centre is a finite number.`);
-            }
-            centre = centreElement.double;
-        }
+        const centre = optionalFinite(s, 'centre', path);
         const flat = optionalBool(s, 'flat', path) === true;
         const contoursElement = jsonMember(s, 'contours');
         const contours = contoursElement === undefined ? undefined
@@ -2153,9 +2152,15 @@ class Reader {
         const yFormat = optionalString(s, 'yFormat', path);
         const zFormat = optionalString(s, 'zFormat', path);
         defined(`${path}.zFormat`, () => { checkZCode(zFormat, zTitle); });
+        const wireframe = optionalBool(s, 'wireframe', path) === true;
+        const floorContours = optionalBool(s, 'floorContours', path) === true;
+        const colour = this.#surfaceColour(s, path, handle, table);
         const asked = {
-            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat,
-            scaled: { zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) },
+            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, colour,
+            scaled: {
+                zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }),
+                wireframe, floorContours,
+            },
         };
         const trianglesElement = jsonMember(s, 'triangles');
         if (trianglesElement === undefined) {
@@ -2193,16 +2198,42 @@ class Reader {
         return { ...asked, method, interpolated: undefined, mesh: { at, key, handle: triangleHandle, table: triangleTable, corners } };
     }
 
+    // What a surface's faces are coloured by where that is not their height (ADR-0967): a column of the rows it is read from.
+    #surfaceColour(s: JsonObject, path: string, handle: string, table: ChartData): SurfaceAsked['colour'] {
+        const given = jsonMember(s, 'colour');
+        if (given === undefined) {
+            return undefined;
+        }
+        const at = `${path}.colour`;
+        if (!isJsonObject(given)) {
+            throw refuse(at, `${at} is a JSON object naming the column a surface is coloured by.`);
+        }
+        known(given, at, surfaceColourKeys);
+        const column = requiredColumn(given, 'column', at, handle, table);
+        const title = optionalString(given, 'title', at) ?? column;
+        const formatCode = optionalString(given, 'format', at);
+        const centre = optionalFinite(given, 'centre', at);
+        defined(`${at}.format`, () => { checkZCode(formatCode, title); });
+        return { column, title, ...(formatCode === undefined ? {} : { formatCode }), ...(centre === undefined ? {} : { centre }) };
+    }
+
     // The surface of the rows (ADR-0274): a grid they lie on, or the Consumer's triangles over keyed nodes (ADR-0311);
     // its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated: rows that form no grid
     // are refused, as SurfaceDefinition.fromPoints refuses them.
     #surface(asked: SurfaceAsked, notes: readonly string[]): SurfaceDefinition {
-        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, method, interpolated, mesh } = asked;
+        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, colour, method, interpolated, mesh } = asked;
         const rows = table.rowCount;
-        const zs: (ChartValue | null)[] = [];
-        for (let r = 0; r < rows; r++) {
-            zs.push(valueOf(cell(table, z, r, handle), `${path}.z`, handle, r));
-        }
+        const valuesOf = (column: string, at: string): readonly (ChartValue | null)[] => Array.from({ length: rows }, (_, r) => valueOf(cell(table, column, r, handle), at, handle, r));
+        const zs = valuesOf(z, `${path}.z`);
+        const colours = colour === undefined ? undefined : valuesOf(colour.column, `${path}.colour.column`);
+        // What is said beside the values, each column in the surface's own shape.
+        const beside = (shaped: (values: readonly (ChartValue | null)[]) => readonly (readonly (ChartValue | null)[])[]): SurfaceScaleOptions => {
+            if (colour === undefined || colours === undefined) {
+                return {};
+            }
+            const { title, formatCode, centre } = colour;
+            return { colour: { title, values: shaped(colours), ...(formatCode === undefined ? {} : { formatCode }), ...(centre === undefined ? {} : { centre }) } };
+        };
 
         let surface: SurfaceDefinition;
         if (mesh !== undefined) {
@@ -2249,7 +2280,7 @@ class Reader {
                 yScale: yScale === undefined ? 'proportional' : yScale,
                 ...(xFormat === undefined ? {} : { xFormatCode: xFormat }),
                 ...(yFormat === undefined ? {} : { yFormatCode: yFormat }),
-                notes, ...scaled,
+                notes, ...scaled, ...beside(values => [values]),
             }));
         } else {
             const xs = gridValues(table, x, `${path}.x`, `${path}.xScale`, handle, xScale);
@@ -2286,6 +2317,12 @@ class Reader {
                     }
                 }
             }
+            // A column's values where their rows stand on the grid; a point no row stands at has none.
+            const shaped = (values: readonly (ChartValue | null)[]): readonly (readonly (ChartValue | null)[])[] => {
+                const own = ys.values.map(() => xs.values.map((): ChartValue | null => null));
+                values.forEach((v, r) => { elementAt(own, indexIn(yIndex, elementAt(ys.of, r)))[indexIn(xIndex, elementAt(xs.of, r))] = v; });
+                return own;
+            };
             const xWriting = writingOf(xs, xTitle, xFormat, `${path}.xFormat`);
             const yWriting = writingOf(ys, yTitle, yFormat, `${path}.yFormat`);
             surface = defined(path, () => SurfaceDefinition.grid({
@@ -2294,7 +2331,7 @@ class Reader {
                 z: grid, zTitle,
                 ...(method === undefined ? {} : { method }),
                 ...(interpolated === undefined ? {} : { interpolated: marked }),
-                notes, ...scaled,
+                notes, ...scaled, ...beside(shaped),
             }));
         }
         return surface;
@@ -5483,6 +5520,17 @@ function kindOf(e: JsonValue): string {
         return 'number';
     }
     return isJsonArray(e) ? 'array' : 'object';
+}
+
+function optionalFinite(o: JsonObject, key: string, path: string): number | undefined {
+    const given = jsonMember(o, key);
+    if (given === undefined) {
+        return undefined;
+    }
+    if (!(given instanceof JsonNumber) || !Number.isFinite(given.double)) {
+        throw refuse(`${path}.${key}`, `${path}.${key} is a finite number.`);
+    }
+    return given.double;
 }
 
 function optionalBool(o: JsonObject, key: string, path: string): boolean | undefined {

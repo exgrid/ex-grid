@@ -1,42 +1,60 @@
 // A surface drawn flat (ADR-0948): its x values across and its y values up, the bands between round values and the lines that part them, each line with its value
 // written along it, and a mark at every value the data holds. The contours say where the lines lie; this places them in the box, writes them as SVG markup, and says
 // where each point and each of the grid's lines is, as the turned surface's drawing does, so that the pointer reads both alike.
-import { areasAbove, contourLevels, contourRuns, type ContourLevels, type FloorArea, type FloorPoint } from '../contours';
+import { areasAbove, colourLevels, contourLevels, contourRuns, type ContourLevels, type FloorArea, type FloorPoint } from '../contours';
 import { elementAt } from '../must';
 import { greatest } from '../numbers';
+import { toNumber } from '../values';
 import type { SurfaceDefinition } from '../surface';
 import type { SurfaceMesh, SurfaceMeshPoint } from '../surface-mesh';
-import { f1, labelClass, labelOf, line, overlap, surfaceBarWidth, text, titleClass, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont } from './surface-drawing';
+import { barRoom, colourBar, emptyDrawing, f1, labelClass, labelOf, line, nearest, overlap, text, titleClass, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont } from './surface-drawing';
 import { element, escapeText } from './svg-markup';
 
-/** A surface's contours: its levels, where it lies at each band's foot or above, and the runs of each line. */
+/** A surface's contours: its lines and the runs of each, and its colours and where each band lies at its foot or above. */
 export interface Contours {
     readonly levels: ContourLevels;
-    readonly areas: readonly FloorArea[];
     readonly runs: readonly FloorArea[];
+    readonly colours: ContourLevels;
+    readonly areas: readonly FloorArea[];
+    /** Where it lies at all, for the faces that have no value to be coloured by; `null` where it is coloured by its height. */
+    readonly ground: FloorArea | null;
+    /** What the colours say where that is not the height (ADR-0967). */
+    readonly colourTitle: string | null;
 }
 
 /** The contours of `definition`, whose mesh is `mesh`. */
 export function contoursOf(definition: SurfaceDefinition, mesh: SurfaceMesh): Contours {
     const levels = contourLevels(definition);
-    // The lowest band lies wherever there is a value, those below its foot too.
-    return { levels, areas: areasAbove(mesh, levels.bands.map((b, i) => (i === 0 ? -Infinity : b.from))), runs: contourRuns(mesh, levels.lines.map(l => l.value)) };
+    const colours = colourLevels(definition);
+    const { colour } = definition;
+    const coloured = colour === undefined ? mesh : colouredMesh(definition, mesh);
+    return {
+        levels, colours, runs: contourRuns(mesh, levels.lines.map(l => l.value)), ground: colour === undefined ? null : elementAt(areasAbove(mesh, [-Infinity]), 0),
+        colourTitle: colour === undefined ? null : colour.title,
+        // The lowest band lies wherever there is a value, those below its foot too.
+        areas: areasAbove(coloured, colours.bands.map((b, i) => (i === 0 ? -Infinity : b.from))),
+    };
 }
 
-/** A flat surface's drawing, and whether its points stand too close together to be marked. */
-export interface ContourDrawing extends SurfaceDrawing {
-    readonly crowded: boolean;
+// The mesh with what its points are coloured by in place of their heights, and no face where one of its corners has none.
+function colouredMesh(definition: SurfaceDefinition, mesh: SurfaceMesh): SurfaceMesh {
+    const nodes = mesh.nodes.map((n, k) => {
+        const value = n.z === null ? null : definition.colourOf(k);
+        return { ...n, z: value === null ? null : toNumber(value) };
+    });
+    return { ...mesh, nodes, faces: mesh.faces.filter(f => f.corners.every(k => elementAt(nodes, k).z !== null)) };
 }
 
 /** Draws `mesh` flat in a box `width` by `height`, with `slice` drawn on it. */
-export function drawContours(mesh: SurfaceMesh, { levels, areas, runs }: Contours, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
-    width: number, height: number, font: SurfaceFont): ContourDrawing {
+export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, ground: held, colourTitle }: Contours, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
+    width: number, height: number, font: SurfaceFont): SurfaceDrawing {
     const em = font.fontSizePx;
     const written = mesh.yLines.flatMap(t => (t.label === null ? [] : [font.textWidthPx(t.label)]));
     const left = Math.min(greatest([0, ...written]) + 12, width * 0.4);
-    const [right, top, bottom] = [width - surfaceBarWidth, em * 1.9, height - em * 3.1];
+    const barWide = barRoom(colours.ticks, font);
+    const [right, top, bottom] = [width - barWide, em * 1.9, height - em * 3.1];
     if (mesh.nodes.length === 0 || right <= left || bottom <= top) {
-        return { markup: '', points: [], rows: [], columns: [], steps: null, crowded: false };
+        return emptyDrawing;
     }
     const [wide, high] = [right - left, bottom - top];
     const at = ({ x, y }: FloorPoint): Screen => [left + x * wide, bottom - y * high];
@@ -53,8 +71,9 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs }: Contour
     let markup = element('g', [['class', 'ex-chart-surface-walls']], ground);
 
     // Each band over the one below it, so that nothing shows between two.
-    markup += element('g', [['class', 'ex-chart-contour-bands']], areas.map((area, i) => (area.length === 0 ? ''
-        : element('path', [['d', area.map(run => `${pathOf(run.map(at))}Z`).join('')], ['class', `${heat}${String(elementAt(levels.bands, i).band)}`]]))).join(''));
+    const filled = (area: FloorArea, cls: string): string => (area.length === 0 ? '' : element('path', [['d', area.map(run => `${pathOf(run.map(at))}Z`).join('')], ['class', cls]]));
+    markup += element('g', [['class', 'ex-chart-contour-bands']],
+        (held === null ? '' : filled(held, 'ex-chart-surface-bare')) + areas.map((area, i) => filled(area, `${heat}${String(elementAt(colours.bands, i).band)}`)).join(''));
 
     const drawnRuns = runs.map(of => of.map(run => run.map(at)));
     markup += element('g', [['class', 'ex-chart-contour-lines']], drawnRuns.map((of, i) => (of.length === 0 ? ''
@@ -78,7 +97,7 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs }: Contour
         points.push({ k, x: p[0], y: p[1] });
         if (!q.interpolated) {
             quoted++;
-            marks += element('circle', [['cx', f1(p[0])], ['cy', f1(p[1])], ['r', f1(r)], ['class', 'ex-chart-surface-point']]);
+            marks += element('circle', [['cx', f1(p[0])], ['cy', f1(p[1])], ['r', f1(r)], ['class', 'ex-chart-surface-point'], ['data-ex-node', String(k)]]);
         }
     });
     const crowded = quoted > 0 && r < 0.8;
@@ -121,33 +140,19 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs }: Contour
     };
     titled({ x: (left + right) / 2, y: height - em * 0.75, anchor: 'middle', content: mesh.xTitle });
     titled({ x: 2, y: em * 0.75, anchor: 'start', content: mesh.yTitle });
-    titled({ x: width - 2, y: em * 0.75, anchor: 'end', content: mesh.zTitle });
+    titled({ x: width - 2, y: em * 0.75, anchor: 'end', content: colourTitle === null ? mesh.zTitle : colourTitle });
     markup += element('g', [['class', 'ex-chart-surface-labels']], marked + labels.map(l => text(l.x, l.y + 4, l.anchor, l.cls, l.content)).join(''));
 
-    // The colour bar beside the plot: each band as high as the values it holds, and what they lie between.
-    const [from, to] = [elementAt(levels.bands, 0).from, elementAt(levels.bands, levels.bands.length - 1).to];
-    const up = (v: number): number => bottom - (v - from) / (to - from) * high;
-    const beside = right + 8;
-    let bar = levels.bands.map(b => element('rect', [['x', f1(beside)], ['y', f1(up(b.to))], ['width', '12'], ['height', f1(up(b.from) - up(b.to))],
-        ['class', `ex-chart-surface-bar-band ${heat}${String(b.band)}`]])).join('');
-    bar += element('rect', [['x', f1(beside)], ['y', f1(top)], ['width', '12'], ['height', f1(high)], ['class', 'ex-chart-surface-bar-frame']]);
-    const said: number[] = [];
-    // The centre's is written whatever stands beside it.
-    for (const t of levels.ticks.toSorted((a, b) => Number(b.value === levels.centre) - Number(a.value === levels.centre))) {
-        const y = up(t.value);
-        bar += line([beside + 12, y], [beside + 16, y], 'ex-chart-surface-bar-tick');
-        if (said.every(o => Math.abs(o - y) >= em * 0.9)) {
-            said.push(y);
-            bar += text(beside + 19, y + 4, null, labelClass, labelOf(t.label));
-        }
-    }
-    markup += element('g', [['class', 'ex-chart-surface-bar']], bar);
+    markup += colourBar(colours, null, heat, width, barWide, top, bottom, font);
 
     const through = (ks: readonly number[]): readonly Screen[] => ks.flatMap(k => {
         const p = placed.get(k);
         return p === undefined ? [] : [p];
     });
-    return { markup, points, rows: mesh.rows.map(through), columns: mesh.columns.map(through), steps: { x: [wide / 10, 0], y: [0, -high / 10] }, crowded };
+    return {
+        ...emptyDrawing, under: markup, points, pick: (x, y, reach) => nearest(points, x, y, reach), crowded,
+        rows: mesh.rows.map(through), columns: mesh.columns.map(through), steps: { x: [wide / 10, 0], y: [0, -high / 10] },
+    };
 }
 
 // A run as a path, two places drawn on one tenth of a pixel said once.

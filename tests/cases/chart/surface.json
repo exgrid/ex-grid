@@ -1371,11 +1371,645 @@
           "is": "Value at 1"
         },
         {
-          "at": "axis.labels",
+          "at": "axis.scale",
+          "is": "proportional"
+        },
+        {
+          "at": "series.0.points",
+          "map": "x",
           "is": [
-            "0",
-            "1",
-            "2"
+            0,
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface says in a Note what its colours are where they are not its height",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "has": "The colours are Volume, not the height."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a point with a height and nothing to be coloured by is said in a Note, and a hole is none",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            null,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              null,
+              null,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              null,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "has": "2 points have no Volume: the faces there have no colour."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: what a surface is coloured by has a title",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": " ",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "title",
+        "colour bar"
+      ]
+    },
+    {
+      "name": "ADR-0967: a table of colours of another shape is refused",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "3 rows of 4 values"
+      ]
+    },
+    {
+      "name": "ADR-0967: colours with no value where the surface has one are refused",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            null,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              5,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "holds no value"
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface coloured by another value has no centre of its own beside it",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "centre": 10,
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "coloured by Volume",
+        "stands in the colour"
+      ]
+    },
+    {
+      "name": "ADR-0967, ADR-0420: a code that writes dates is refused for what a surface is coloured by",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ],
+          "formatCode": "yyyy-mm-dd"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "yyyy-mm-dd"
+      ]
+    },
+    {
+      "name": "ADR-0967: a grid handed in as sampled refuses an axis whose values are no numbers",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "isSampled": true
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Delta 10P is not a number",
+        "a sampled surface's axes are numbers"
+      ]
+    },
+    {
+      "name": "ADR-0967: a slice of a sampled surface is read along numbers",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            81.5,
+            97.25,
+            118.75
+          ]
+        },
+        "y": {
+          "title": "Years",
+          "values": [
+            0.25,
+            1.75
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "zTitle": "Value",
+        "isSampled": true
+      },
+      "slice": {
+        "axis": "y",
+        "value": 0.25
+      },
+      "expect": [
+        {
+          "at": "axis.scale",
+          "is": "proportional"
+        },
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            81.5,
+            97.25,
+            118.75
           ]
         }
       ]

@@ -16,20 +16,20 @@ public sealed record SurfaceMeshNode(double X, double Y, double? Z, bool Interpo
 
 /// <summary>A face the 3D entry draws: its corners, as indices of the nodes, and its colour band.</summary>
 /// <param name="Corners">Four corners for a grid's cell, three for a mesh's triangle.</param>
-/// <param name="Band">Its colour band, 0 to <see cref="SurfaceMesh.BandCount"/> - 1.</param>
+/// <param name="Band">The colour its middle lies in, 0 to <see cref="SurfaceMesh.BandCount"/> - 1; drawn, it is cut where one band ends and the next begins (ADR-0967).</param>
 public sealed record SurfaceFace(IReadOnlyList<int> Corners, int Band);
 
 /// <summary>
-/// The colour bar beside a surface (ADR-0310): the run of the vertical scale its bands cover, in
-/// <see cref="SurfaceMesh.BandCount"/> equal steps, its ticks, and whether it diverges from a centre.
+/// The colour bar beside a surface (ADR-0310): the run of the vertical scale its bands cover, each ending at a round
+/// value (ADR-0967), its ticks, and whether it diverges from a centre.
 /// </summary>
 /// <param name="From">The value at the foot of the lowest band, on the vertical scale.</param>
 /// <param name="To">The value at the head of the highest band, on the vertical scale.</param>
 /// <param name="Ticks">The labelled values along it, on the vertical scale.</param>
-/// <param name="Diverging">Whether the bands diverge from a centre, which the middle band holds.</param>
+/// <param name="Diverging">Whether the bands diverge from a centre.</param>
 public sealed record SurfaceColourBar(double From, double To, IReadOnlyList<SurfaceTick> Ticks, bool Diverging)
 {
-    /// <summary>How many bands it is drawn in, low to high: <see cref="SurfaceMesh.BandCount"/>, handed to the 3D entry so it holds no copy.</summary>
+    /// <summary>How many colours the bands are taken from: <see cref="SurfaceMesh.BandCount"/>.</summary>
     public int Bands => SurfaceMesh.BandCount;
 }
 
@@ -98,21 +98,14 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
             zTicks = TickLayout.Steps(min, max, step).ToArray();
         }
 
-        // A face is coloured by the mean of its corners on the vertical scale (ADR-0310): through the
-        // values' own range, or by its distance from the centre, alike on both sides of it.
-        var centre = definition.Centre is { } c ? frame.Scale(c) : (double?)null;
-        var reach = centre is { } m ? Math.Max(Math.Abs(hi - m), Math.Abs(lo - m)) : 0;
-        if (centre is not null && reach == 0) reach = frame.Logarithmic || centre == 0 ? 1 : Math.Abs(centre.Value) / 10;
-        int Band(double value)
+        // The colours are the contour map's, so that both forms read alike (ADR-0967): a face is in the band its middle lies in.
+        var colours = ContourMap.OfColours(definition);
+        double? Colour(int k) => definition.Colour is null ? nodes[k].Z : definition.ColourOf(k)?.ToDouble();
+        // One with a corner that has no value to be coloured by is drawn without a colour; its other corners say which it would have.
+        int Band(int[] corners)
         {
-            if (centre is { } mid)
-            {
-                var t = (value - mid) / reach;
-                var depth = Math.Min(BandCount / 2, (int)Math.Floor(Math.Abs(t) * BandCount / 2 + 0.5));
-                return BandCount / 2 + Math.Sign(t) * depth;
-            }
-            var u = hi > lo ? (value - lo) / (hi - lo) : 0.5;
-            return Math.Clamp((int)Math.Floor(u * BandCount), 0, BandCount - 1);
+            var middle = corners.Select(Colour).OfType<double>().DefaultIfEmpty(0).Average();
+            return colours.Bands.Skip(1).LastOrDefault(b => middle >= b.From, colours.Bands[0]).Band;
         }
 
         var faces = new List<SurfaceFace>();
@@ -121,12 +114,10 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
             : Cells(definition.X.Values.Count, definition.Y.Values.Count))
         {
             if (corners.Any(k => nodes[k].Z is null)) continue;
-            faces.Add(new SurfaceFace(corners, Band(corners.Average(k => nodes[k].Z!.Value))));
+            faces.Add(new SurfaceFace(corners, Band(corners)));
         }
 
-        var (barFrom, barTo) = centre is { } centred ? (centred - reach, centred + reach)
-            : hi > lo ? (lo, hi) : (lo - (frame.Logarithmic || lo == 0 ? 1 : Math.Abs(lo) / 10), hi + (frame.Logarithmic || hi == 0 ? 1 : Math.Abs(hi) / 10));
-        var bar = new SurfaceColourBar(barFrom, barTo, frame.BarTicks(barFrom, barTo, centre), centre is not null);
+        var bar = new SurfaceColourBar(colours.Bands[0].From, colours.Bands[^1].To, colours.Ticks, (definition.Colour is { } other ? other.Centre : definition.Centre) is not null);
 
         var nx = definition.IsMesh ? 0 : definition.X.Values.Count;
         var ny = definition.IsMesh ? 0 : definition.Y.Values.Count;
@@ -219,6 +210,7 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
             + (holes == 0 ? "." : $", with {holes} {hole}.")
             + (flat ? $" {ContourMap.Said(definition)}" : "")
             + (definition.Centre is { } c ? $" Coloured by distance from {definition.WriteZTick(c)}, below and above." : "")
+            + ColourSaid(definition)
             + (definition.EffectiveZScale != AxisScale.Logarithmic ? "" : flat ? " The values are read on a logarithmic scale." : " The vertical scale is logarithmic.")
             + (definition.Method is { } m ? $" Interpolated by the Consumer: {m}." : "");
         return string.IsNullOrWhiteSpace(description) ? text : $"{text} {description}";
@@ -244,6 +236,15 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         return $"Lowest {Standing(present.MinBy(v => v.ToDouble()))}; highest {Standing(present.MaxBy(v => v.ToDouble()))}.";
     }
 
+    // What the faces are coloured by where that is not their height (ADR-0967).
+    private static string ColourSaid(SurfaceDefinition definition)
+    {
+        if (definition.Colour is not { } colour) return "";
+        var held = definition.Coloured().ToArray();
+        var from = colour.Centre is { } centre ? $", by its distance from {colour.WriteTick(centre)}" : "";
+        return $" Coloured by {colour.Title}, from {colour.Write(held.MinBy(v => v.ToDouble()))} to {colour.Write(held.MaxBy(v => v.ToDouble()))}{from}.";
+    }
+
     private static string Label(SurfaceAxis axis, string fallback) => string.IsNullOrWhiteSpace(axis.Title) ? fallback : axis.Title;
 
     /// <summary>A number written invariantly, as a 2D axis writes its ticks.</summary>
@@ -265,11 +266,11 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
 
         public double Scale(double value) => Logarithmic ? Math.Log10(value) : value;
 
-        public double AtX(int node, object value) => _definition.X.Scale == AxisScale.Categories && !_definition.IsMesh
+        public double AtX(int node, object value) => _definition.X.Scale == AxisScale.Categories && !_definition.IsMesh && !_definition.IsSampled
             ? Even(node % _definition.X.Values.Count, _definition.X.Values.Count)
             : PlaceX(Convert.ToDouble(value, CultureInfo.InvariantCulture));
 
-        public double AtY(int node, object value) => _definition.Y.Scale == AxisScale.Categories && !_definition.IsMesh
+        public double AtY(int node, object value) => _definition.Y.Scale == AxisScale.Categories && !_definition.IsMesh && !_definition.IsSampled
             ? Even(node / _definition.X.Values.Count, _definition.Y.Values.Count)
             : PlaceY(Convert.ToDouble(value, CultureInfo.InvariantCulture));
 
@@ -289,17 +290,19 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         }
 
         // A grid has a line at each of its values: evenly spaced, labelled where twelve fit; placed by
-        // value, labelled where a label does not crowd the last one. A mesh has no lines of its own, so
-        // its floor's are at round numbers, as a 2D number axis' are (ADR-0312).
+        // value, labelled where a label does not crowd the last one. A mesh has no lines of its own, one
+        // ExChart sampled only where it was sampled, and one placed by value more than can all be labelled,
+        // so their floor's are at round numbers, as a 2D number axis' are (ADR-0312, ADR-0967).
         public IReadOnlyList<SurfaceTick> FloorLines(SurfaceAxis axis)
         {
             var n = axis.Values.Count;
-            if (!_definition.IsMesh && axis.Scale == AxisScale.Categories)
+            var byRound = _definition.IsMesh || _definition.IsSampled || (axis.Scale != AxisScale.Categories && n > MostLabelled);
+            if (!byRound && axis.Scale == AxisScale.Categories)
             {
-                var step = (int)Math.Ceiling(n / 12.0);
+                var step = (int)Math.Ceiling(n / (double)MostLabelled);
                 return Enumerable.Range(0, n).Select(i => new SurfaceTick(Even(i, n), i % step == 0 ? axis.Write(i) : null)).ToArray();
             }
-            if (!_definition.IsMesh)
+            if (!byRound)
             {
                 var lines = new SurfaceTick[n];
                 var last = double.NegativeInfinity;
@@ -319,23 +322,9 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         }
 
         // The least distance, as a fraction of the floor, between two labels on an axis placed by value.
-        private const double LabelRoom = 1.0 / 12;
+        private const double LabelRoom = 1.0 / MostLabelled;
 
-        public IReadOnlyList<SurfaceTick> BarTicks(double from, double to, double? centre)
-        {
-            List<double> ticks = Logarithmic
-                ? [.. TickLayout.LogSteps(Math.Pow(10, from), Math.Pow(10, to)).Select(Math.Log10)]
-                : [.. NiceWithin(from, to)];
-            // The centre is always labelled, clearing the round numbers that would crowd its label; a bar
-            // whose span holds fewer than two round numbers is labelled at its ends, so it always reads back.
-            if (centre is { } c)
-            {
-                ticks.RemoveAll(t => Math.Abs(t - c) < (to - from) / 20);
-                ticks.Add(c);
-            }
-            if (ticks.Count < 2) ticks = [.. ticks.Where(t => Math.Abs(t - from) >= (to - from) / 20 && Math.Abs(t - to) >= (to - from) / 20), from, to];
-            return ticks.Order().Select(t => new SurfaceTick(t, Label(t))).ToArray();
-        }
+        private const int MostLabelled = 12;
 
         public string Label(double scaled) => _definition.WriteZTick(Logarithmic ? Math.Round(Math.Pow(10, scaled), 12) : scaled);
 

@@ -340,8 +340,8 @@ internal static class ChartWire
             else
             {
                 w.WriteString("form", "grid");
-                WriteSurfaceAxis(w, "x", definition.X, x);
-                WriteSurfaceAxis(w, "y", definition.Y, y);
+                WriteSurfaceAxis(w, "x", definition.X, x, definition.IsSampled);
+                WriteSurfaceAxis(w, "y", definition.Y, y, definition.IsSampled);
                 w.WriteStartArray("z");
                 foreach (var row in definition.Z)
                 {
@@ -371,6 +371,7 @@ internal static class ChartWire
                 {
                     w.WriteNull("interpolated");
                 }
+                w.WriteBoolean("sampled", definition.IsSampled);
             }
             w.WriteString("zTitle", definition.ZTitle);
             w.WriteString("zScale", Camel(definition.ZScale));
@@ -390,6 +391,35 @@ internal static class ChartWire
             {
                 w.WriteNull("contours");
             }
+            if (definition.Colour is { } colour)
+            {
+                w.WriteStartObject("colour");
+                w.WriteString("title", colour.Title);
+                w.WriteStartArray("values");
+                foreach (var row in colour.Values)
+                {
+                    w.WriteStartArray();
+                    foreach (var v in row)
+                        WriteValue(w, v);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
+                WriteTexts(w, "texts", colour.FormatCode is not null || colour.FormatScript is not null ? null
+                    : DifferingTexts(colour.Values.SelectMany(r => r).OfType<ChartValue>(), definition.WriteColour, () => $"the values of {colour.Title}"));
+                WriteOptional(w, "formatCode", colour.FormatCode);
+                WriteScript(w, "formatScript", colour.FormatScript);
+                if (colour.Centre is { } about)
+                    w.WriteNumber("centre", about);
+                else
+                    w.WriteNull("centre");
+                w.WriteEndObject();
+            }
+            else
+            {
+                w.WriteNull("colour");
+            }
+            w.WriteBoolean("wireframe", definition.Wireframe);
+            w.WriteBoolean("floorContours", definition.FloorContours);
             // A mesh's slice reads between its nodes, values the surface does not hold, through the same writer.
             if (definition.ZFormat is not null && definition.IsMesh)
             {
@@ -1313,7 +1343,7 @@ internal static class ChartWire
     internal static object SurfaceValue(SurfaceAxis axis, object value) =>
         IsNumber(value) ? Convert.ToDouble(value, CultureInfo.InvariantCulture) : axis.Write(value);
 
-    private static void WriteSurfaceAxis(Utf8JsonWriter w, string name, SurfaceAxis axis, object[] values)
+    private static void WriteSurfaceAxis(Utf8JsonWriter w, string name, SurfaceAxis axis, object[] values, bool sampled)
     {
         w.WriteStartObject(name);
         w.WriteString("title", axis.Title);
@@ -1327,7 +1357,7 @@ internal static class ChartWire
         }
         w.WriteEndArray();
         w.WriteString("scale", Camel(axis.Scale));
-        WriteWriting(w, "writing", Writing(axis, values, placedByValue: axis.Scale != AxisScale.Categories));
+        WriteWriting(w, "writing", Writing(axis, values, placedByValue: axis.Scale != AxisScale.Categories || sampled));
         WriteOptional(w, "formatCode", NumberCode(axis));
         WriteScript(w, "formatScript", axis.FormatScript);
         w.WriteEndObject();

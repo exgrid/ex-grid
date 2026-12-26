@@ -208,7 +208,8 @@ public static class ChartSpec
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
-         "xFormat", "yFormat", "zFormat"];
+         "xFormat", "yFormat", "zFormat", "colour", "wireframe", "floorContours"];
+    internal static readonly string[] SurfaceColourKeys = ["column", "title", "format", "centre"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair", "grouped"];
     internal static readonly string[] BinKeys = ["width", "count"];
@@ -3033,13 +3034,7 @@ public static class ChartSpec
             var zScale = s.TryGetProperty("zScale", out _)
                 ? Choice(s, "zScale", path, new Dictionary<string, AxisScale> { ["proportional"] = AxisScale.Proportional, ["logarithmic"] = AxisScale.Logarithmic }, "how the values are placed up")
                 : AxisScale.Proportional;
-            double? centre = null;
-            if (s.TryGetProperty("centre", out var centreElement))
-            {
-                if (centreElement.ValueKind != JsonValueKind.Number || !centreElement.TryGetDouble(out var mid) || !double.IsFinite(mid))
-                    throw Refuse($"{path}.centre", $"{path}.centre is a finite number.");
-                centre = mid;
-            }
+            var centre = Finite(s, "centre", path);
             var flat = Bool(s, "flat", path) == true;
             double[]? contours = null;
             if (s.TryGetProperty("contours", out var contoursElement))
@@ -3054,7 +3049,12 @@ public static class ChartSpec
             var (xFormat, yFormat, zFormat) = (String(s, "xFormat", path), String(s, "yFormat", path), String(s, "zFormat", path));
             if (ChartCodes.Read(zFormat) is ({ } zCode, var zRead, var zRefusal))
                 Defined($"{path}.zFormat", () => ChartCodes.CheckZ(zTitle, null, zCode, zRead, zRefusal));
-            var asked = new SurfaceAsked(path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours);
+            var asked = new SurfaceAsked(path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours)
+            {
+                Wireframe = Bool(s, "wireframe", path) == true,
+                FloorContours = Bool(s, "floorContours", path) == true,
+                Colour = AskedColour(s, path, handle, table),
+            };
             if (!s.TryGetProperty("triangles", out var trianglesElement))
             {
                 if (s.TryGetProperty("key", out _))
@@ -3081,11 +3081,39 @@ public static class ChartSpec
             return asked with { Mesh = (at, key, triangleHandle, triangleTable, corners) };
         }
 
+        // What a surface's faces are coloured by where that is not their height (ADR-0967): a column of the rows it is read from.
+        private static (string Column, string Title, string? Format, double? Centre)? AskedColour(JsonElement s, string path, string handle, IChartData table)
+        {
+            if (!s.TryGetProperty("colour", out var given)) return null;
+            var at = $"{path}.colour";
+            if (given.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object naming the column a surface is coloured by.");
+            Known(given, at, SurfaceColourKeys);
+            var column = Column(given, "column", at, handle, table, required: true)!;
+            var title = String(given, "title", at) ?? column;
+            var format = String(given, "format", at);
+            var centre = Finite(given, "centre", at);
+            if (ChartCodes.Read(format) is ({ } code, var read, var refusal))
+                Defined($"{at}.format", () => ChartCodes.CheckZ(title, null, code, read, refusal));
+            return (column, title, format, centre);
+        }
+
+        private static double? Finite(JsonElement o, string key, string path) =>
+            !o.TryGetProperty(key, out var given) ? null
+            : given.ValueKind == JsonValueKind.Number && given.TryGetDouble(out var v) && double.IsFinite(v) ? v
+            : throw Refuse($"{path}.{key}", $"{path}.{key} is a finite number.");
+
         // A surface as a spec asks for it: its tables, their columns, and how it is drawn. A grid says how the values it marks interpolated were made; the Consumer's
         // triangles, the column that keys the nodes and the table of the triangles with their corners' columns.
         private sealed record SurfaceAsked(string Path, string Handle, IChartData Table, (string X, string Y, string Z) Columns, (string X, string Y, string Z) Titles,
             (AxisScale? X, AxisScale? Y, AxisScale Z) Scales, (string? X, string? Y, string? Z) Formats, double? Centre, bool Flat, double[]? Contours)
         {
+            public bool Wireframe { get; init; }
+
+            public bool FloorContours { get; init; }
+
+            // Another value its faces are coloured by (ADR-0967).
+            public (string Column, string Title, string? Format, double? Centre)? Colour { get; init; }
+
             public string? Method { get; init; }
 
             public string? Interpolated { get; init; }
@@ -3098,11 +3126,13 @@ public static class ChartSpec
         {
             var (path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours) = asked;
             var rows = table.RowCount;
-            var zs = new ChartValue?[rows];
-            for (var r = 0; r < rows; r++)
-                zs[r] = ValueOf(table.Value(z, r), $"{path}.z", handle, r);
+            ChartValue?[] ValuesOf(string column, string at) => [.. Enumerable.Range(0, rows).Select(r => ValueOf(table.Value(column, r), at, handle, r))];
+            var zs = ValuesOf(z, $"{path}.z");
+            var colours = asked.Colour is { Column: var coloured } ? ValuesOf(coloured, $"{path}.colour.column") : null;
 
             SurfaceDefinition surface;
+            // A column's values in the surface's own shape: a mesh's as one row, a grid's where their rows stand, a point no row stands at without one.
+            Func<ChartValue?[], IReadOnlyList<IReadOnlyList<ChartValue?>>> shaped;
             if (asked.Mesh is var (at, key, triangleHandle, triangleTable, corners))
             {
                 var nodes = new SurfaceNode[rows];
@@ -3131,6 +3161,7 @@ public static class ChartSpec
                 surface = Defined(path, () => SurfaceDefinition.FromTriangles(nodes, triangles, xTitle, yTitle, zTitle,
                     xScale: xScale ?? AxisScale.Proportional, yScale: yScale ?? AxisScale.Proportional, notes: notes,
                     xFormatCode: xFormat, yFormatCode: yFormat, zFormatCode: zFormat));
+                shaped = values => [values];
             }
             else
             {
@@ -3167,8 +3198,24 @@ public static class ChartSpec
                 var yAxis = Defined($"{path}.yFormat", () => GridAxis(yTitle, ys.Values, yScale, yFormat));
                 surface = Defined(path, () => new SurfaceDefinition(xAxis, yAxis, grid, zTitle, null, method,
                     interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes) { ZFormatCode = zFormat });
+                shaped = values =>
+                {
+                    var own = ys.Values.Select(_ => new ChartValue?[xs.Values.Count]).ToArray();
+                    for (var r = 0; r < rows; r++)
+                        own[yIndex[ys.Of[r]]][xIndex[xs.Of[r]]] = values[r];
+                    return own;
+                };
             }
-            return Defined(path, () => surface with { ZScale = zScale, Centre = centre, Flat = flat, Contours = contours });
+            return Defined(path, () => surface with
+            {
+                ZScale = zScale,
+                Centre = centre,
+                Flat = flat,
+                Contours = contours,
+                Wireframe = asked.Wireframe,
+                FloorContours = asked.FloorContours,
+                Colour = asked.Colour is var (_, title, format, about) ? new SurfaceColour(title, shaped(colours!)) { FormatCode = format, Centre = about } : null,
+            });
         }
 
         // A grid axis' values, each row's value among them: numbers and dates in order, labels as the data

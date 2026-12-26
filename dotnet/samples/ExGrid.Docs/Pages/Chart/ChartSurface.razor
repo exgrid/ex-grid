@@ -16,8 +16,14 @@
             the grid point nearest the pointer. Click a tenor or a delta to draw that slice beside the surface,
             a smile or a term structure, as an ordinary chart. A point with no value is drawn as a hole, never as
             a zero: the surface below has no quote at 25C 5Y. "Reset view" returns it to where it started, and
-            the SVG and PNG buttons save the drawing as it stands, turned and zoomed as the user left it. The
-            colour bar at the right says which value each colour is, and is saved with the drawing.
+            the SVG and PNG buttons save the drawing as it stands, turned and zoomed as the user left it.
+        </p>
+        <p>
+            The colours part at round values, nine bands at most, and a line runs over the surface where two of them meet: the
+            line at 10% passes through every place that has 10%. A cell of the grid that crosses such a value is cut there. The
+            colour bar at the right shows each band as high as the values it holds, and is saved with the drawing.
+            <code>Contours</code> gives your own values in place of round ones. A quoted value with a hole beside it on every side, which no
+            face reaches, stands on a thin line down to the floor, so that its height is seen.
         </p>
         <p>
             An AI draws a surface by writing a Chart Spec whose <code>surface</code> names a table's x, y and z
@@ -51,12 +57,30 @@
             value to its highest, a small loss beside a large gain would take the deepest colour, as alarming
             as a large loss. Set <code>Centre</code> on the <code>SurfaceDefinition</code> and the colours diverge
             from it instead: red below, blue above, each as deep as its distance from the centre, the same
-            distance as deep on either side, and the band that holds the centre neutral. The colour bar then
+            distance as deep on either side. The colours part at the centre itself, where a heavier line runs, so that a small loss and a
+            small gain are never one colour. The colour bar then
             runs as far below the centre as above it, and always marks the centre. The colours are the Visual
             Tokens <code>--ex-chart-diverge-0</code> to <code>--ex-chart-diverge-8</code>, low to high, for a
             theme that wants green above.
         </p>
         <DocsExample Builtin="typeof(SurfaceCentre)" Mud="typeof(SurfaceCentreMud)" Files="@(["Examples/Chart/SurfaceShapes.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Coloured by another value">
+        <p>
+            The height says one value, and the colours may say a second: how much was traded at each strike and tenor, on a surface of
+            volatility. Set <code>Colour = new SurfaceColour("Volume", values)</code>, one value at each point in the shape of
+            the surface's own table. The faces and the colour bar are then that value's, the lines on the surface stay the
+            height's, and the tooltip and the table say both. A note under the surface says that the colours are not the height. A
+            point with a height and no such value leaves the faces round it grey. <code>Centre</code> on the colour makes it
+            diverge, for a change.
+        </p>
+        <p>
+            <code>FloorContours = true</code> draws the lines on the floor as well, as the first surface below does, where the delta and the
+            tenor of a line are read off the axes. <code>Wireframe = true</code>, the second, draws the grid's lines alone,
+            each in the colour of what it passes, so that what lies behind is seen through it.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceColoured)" Mud="typeof(SurfaceColouredMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Read from above as a contour map">
@@ -68,8 +92,7 @@
             <code>SurfaceView.Flat</code> says which of the two the viewer chose, beside the turn and the zoom.
         </p>
         <p>
-            The lines stand at round values, nine bands at most, and the colour bar beside the map shows each band as high
-            as the values it holds. With a <code>Centre</code> they are counted from it, alike on both sides, and its own line
+            The lines and the bands are those of the turned surface, so a colour is one value whichever way it is seen. With a <code>Centre</code> they are counted from it, alike on both sides, and its own line
             is heavier: below, the first surface's heavy line is where the P&amp;L is nothing. <code>Contours</code> gives your own values instead,
             as the second surface does. Between the points a line is linear, on a mesh along your own triangles, and is
             never smoothed; the note under the map says so, a dot marks each value the data hold, and a hole stays a hole.
@@ -81,6 +104,16 @@
             them is <code>--ex-chart-contour-edge</code>.
         </p>
         <DocsExample Builtin="typeof(SurfaceContours)" Mud="typeof(SurfaceContoursMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Many points">
+        <p>
+            A surface of more than 400 faces is painted on a canvas between the axes and the labels, which look and are saved as they
+            are on a small one: an SVG file is written as a drawing. The one below is a function sampled at 101 places each way,
+            10,201 points. Its axes are marked at round numbers and not at the places it was sampled, as
+            <code>SurfaceDefinition.Sampled</code> does by itself; a table of your own that was sampled says <code>IsSampled = true</code>.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceLarge)" Mud="typeof(SurfaceLargeMud)" Files="@(["Examples/Chart/SurfaceShapes.cs"])" />
     </DocsSection>
 
     <DocsSection Title="On your own triangles">

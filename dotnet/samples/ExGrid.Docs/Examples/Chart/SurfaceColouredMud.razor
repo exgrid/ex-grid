@@ -1,0 +1,18 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExSurface Definition="Traded" Title="Volatility, coloured by volume" FileName="traded" Width="560" Height="420" SliceWidth="360" />
+</MudExGridPaper>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSurface Definition="Lines" Title="Volatility, as lines" FileName="lines" Width="560" Height="400" SliceWidth="360" />
+</MudExGridPaper>
+
+@code {
+    // The height is the volatility and the colour the volume; the lines at round volatilities stand on the floor too.
+    private static readonly SurfaceDefinition Traded = SurfaceShapes.Traded();
+
+    // The grid's lines alone: what is behind the smile is seen through it.
+    private static readonly SurfaceDefinition Lines = VolSurface.Quoted() with { Wireframe = true };
+}

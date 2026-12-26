@@ -16,7 +16,7 @@ import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubi
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, GaugeShape, NodeShape, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, MapDrawing, MapExtent, MapOutline, MapPlace, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
-    SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
+    SelectedPoint, SeriesSampler, SurfaceColourOptions, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
 
@@ -306,6 +306,17 @@ interface WireSurfaceScale {
     /** Whether it is first seen flat, and the values its contour lines are drawn at, `null` for round ones (ADR-0948). */
     readonly flat: boolean;
     readonly contours: readonly number[] | null;
+    /** What its faces are coloured by where that is not their height, and how it is drawn (ADR-0967). */
+    readonly colour: {
+        readonly title: string;
+        readonly values: readonly (readonly WireValue[])[];
+        readonly texts: WireTexts | null;
+        readonly formatCode: string | null;
+        readonly formatScript: WireScript | null;
+        readonly centre: number | null;
+    } | null;
+    readonly wireframe: boolean;
+    readonly floorContours: boolean;
     /** How its values are written where that is not the Script Core's own writing, or `null` for none. */
     readonly zTexts: WireTexts | null;
     /** The code its values are written by (ADR-0420); it then carries no texts. */
@@ -323,6 +334,8 @@ export interface WireSurfaceGrid extends WireSurfaceScale {
     readonly z: readonly (readonly WireValue[])[];
     readonly method: string | null;
     readonly interpolated: readonly (readonly boolean[])[] | null;
+    /** Whether its axes' values are where a function was sampled (ADR-0967). */
+    readonly sampled: boolean;
 }
 
 /** A surface on the Consumer's own triangles. */
@@ -582,8 +595,8 @@ export function scriptsOf(wire: WireDefinition): WireScript[] {
 /** The Consumer's functions a surface names, each once. */
 export function surfaceScriptsOf(wire: WireSurface): WireScript[] {
     return distinct(wire.form === 'grid'
-        ? [wire.x.formatScript, wire.y.formatScript, wire.zFormatScript]
-        : [wire.xFormatScript, wire.yFormatScript, wire.zFormatScript]);
+        ? [wire.x.formatScript, wire.y.formatScript, wire.zFormatScript, wire.colour?.formatScript]
+        : [wire.xFormatScript, wire.yFormatScript, wire.zFormatScript, wire.colour?.formatScript]);
 }
 
 function distinct(scripts: readonly (WireScript | null | undefined)[]): WireScript[] {
@@ -718,6 +731,14 @@ const heatMap = ({ centre, title }: NonNullable<WireDefinition['heatMap']>): Hea
     ...(title === null ? {} : { title }),
 });
 
+function surfaceColour({ title, values, texts, formatCode, formatScript, centre }: NonNullable<WireSurface['colour']>, calls: ScriptCalls): SurfaceColourOptions {
+    const format = formatScript === null ? writerOf(texts) : scriptWriterBy(calls, formatScript, `the value of ${title}`);
+    return {
+        title, values: values.map(row => row.map(wireValue)),
+        ...(format === undefined ? {} : { format }), ...(formatCode === null ? {} : { formatCode }), ...(centre === null ? {} : { centre }),
+    };
+}
+
 /** The Surface Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's
  * functions it names taken from `calls`. */
 export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): SurfaceDefinition {
@@ -730,6 +751,9 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
         ...(wire.centre === null ? {} : { centre: wire.centre }),
         ...(wire.flat ? { flat: true } : {}),
         ...(wire.contours === null ? {} : { contours: wire.contours }),
+        ...(wire.colour === null ? {} : { colour: surfaceColour(wire.colour, calls) }),
+        ...(wire.wireframe ? { wireframe: true } : {}),
+        ...(wire.floorContours ? { floorContours: true } : {}),
     };
     switch (wire.form) {
         case 'grid': {
@@ -750,6 +774,7 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
                 ...(wire.method === null ? {} : { method: wire.method }),
                 ...(wire.interpolated === null ? {} : { interpolated: wire.interpolated }),
                 notes: wire.notes,
+                ...(wire.sampled ? { sampled: true } : {}),
                 ...scale,
             });
         }

@@ -102,12 +102,24 @@ function roundLevels(lo: number, hi: number, centre: number | undefined, logarit
 
 /** The values a surface's contour lines are drawn at, and its bands (ADR-0948): the Consumer's `contours`, or round ones, nine bands at most. */
 export function contourLevels(definition: SurfaceDefinition): ContourLevels {
-    const present = definition.present().map(toNumber);
+    return levelsOf(definition.present().map(toNumber), definition.effectiveZScale === 'logarithmic', definition.contours, definition.centre, v => definition.writeZTick(v));
+}
+
+/** The bands a surface's faces are coloured by (ADR-0967): its contour lines' own, or, coloured by another value, round ones of that value's. */
+export function colourLevels(definition: SurfaceDefinition): ContourLevels {
+    const { colour } = definition;
+    return colour === undefined ? contourLevels(definition)
+        : levelsOf(heldColours(definition), false, undefined, colour.centre, v => definition.writeColourTick(v));
+}
+
+// The values the points that have a height are coloured by.
+function heldColours(definition: SurfaceDefinition): readonly number[] {
+    return Array.from({ length: definition.nodeCount }, (_, k) => (definition.node(k)[2] === null ? null : definition.colourOf(k))).filter(v => v !== null).map(toNumber);
+}
+
+function levelsOf(present: readonly number[], logarithmic: boolean, asked: readonly number[] | undefined, centre: number | undefined, write: (value: number) => string): ContourLevels {
     const [lo, hi] = [least(present), greatest(present)];
-    const logarithmic = definition.effectiveZScale === 'logarithmic';
     const scale = (v: number): number => (logarithmic ? Math.log10(v) : v);
-    const asked = definition.contours;
-    const centre = definition.centre;
     // Values all alike have no line between them, and one band.
     const all = asked !== undefined ? asked.filter(v => !logarithmic || v > 0) : lo === hi && centre === undefined ? [] : roundLevels(lo, hi, centre, logarithmic);
 
@@ -121,7 +133,7 @@ export function contourLevels(definition: SurfaceDefinition): ContourLevels {
     const [from, to] = last > first ? [first, last] : [first - away(first), last + away(last)];
     const inside = all.filter(v => v > from && v < to);
     const bands = colours([from, ...inside, to].map(scale), centre === undefined ? undefined : scale(centre));
-    const tick = (v: number): SurfaceTick => Object.freeze({ value: scale(v), label: definition.writeZTick(v) });
+    const tick = (v: number): SurfaceTick => Object.freeze({ value: scale(v), label: write(v) });
     const lines = inside.filter(v => v > lo && v < hi);
     const labelled = [...(below === undefined ? [] : [below]), ...inside, ...(above === undefined || above === below ? [] : [above])];
     return Object.freeze({
