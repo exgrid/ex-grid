@@ -6,6 +6,7 @@ import { cellAt, rowsPainted } from '../grid.mjs';
 export default {
   name: 'blotter',
   path: 'showcase/blotter',
+  chromes: ['builtin'],
   async ready(page) {
     await rowsPainted(page);
     await pause(page, 1500);

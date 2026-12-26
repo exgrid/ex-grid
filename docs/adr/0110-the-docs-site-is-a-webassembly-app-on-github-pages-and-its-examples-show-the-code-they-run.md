@@ -74,6 +74,13 @@ each page a description, live examples with their code, and the API.
   (`tools/readme-media/`). The script runs Playwright against a local build of the Docs Site and
   turns the recording into the GIF. When the UI changes, the GIFs are recorded again, not edited.
   Each GIF links to its Showcase on the Docs Site.
+  *(Since 2026-12-26, asked for by the user, who found the README hard to take in before 0.7.0: it shows each product as
+  a picture on its first screens and says how to start right after them, and the script's folder takes those pictures
+  too, from the site's Examples and from a page made for the kinds of chart (`stills.mjs`). ExBoard's GIF is the
+  exception to "from the Showcases": it is the replay of a recorded conversation that `samples/ExBoard.Chat` runs,
+  since that is where an AI draws a Board, and both the page and the README say that it is a replay. The figures that
+  number a product's parts are the Docs Site's alone: their names are for a reader who is already working with the
+  product.)*
 - **Nothing on the site calls a server.**
   - Data is generated in the browser. `ExGrid.Data` loads a million rows there in slices, so the
     scale is the same as on the demo pages.

@@ -1,8 +1,8 @@
 // Records the README's GIFs from the Docs Site's Showcases (ADR-0110).
 //
-//   node record.mjs --base http://localhost:5310/ [--only blotter,sales] [--chrome builtin,mud] [--write]
+//   node record.mjs --base http://localhost:5310/ [--chat http://localhost:5320/] [--only blotter,sales] [--chrome builtin,mud] [--write]
 //
-// The site must already be running (see README.md). Each scene in scenes/ opens its Showcase,
+// The site must already be running, and for the chat's scene its replay (see README.md). Each scene in scenes/ opens its Showcase,
 // waits for it to be ready, and plays its gestures; the recording is cut from the moment the
 // scene starts and turned into a GIF with ffmpeg. --write puts the GIFs into docs/readme/,
 // which the README reads; without it they stay in out/.
@@ -20,7 +20,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all
   return pairs;
 }, []));
 
-const base = String(args.base ?? 'http://localhost:5310/').replace(/\/?$/, '/');
+const address = (given, otherwise) => String(given ?? otherwise).replace(/\/?$/, '/');
+const sites = { docs: address(args.base, 'http://localhost:5310/'), chat: address(args.chat, 'http://localhost:5320/') };
 const only = args.only ? String(args.only).split(',') : null;
 const chromes = String(args.chrome ?? 'builtin,mud').split(',');
 const out = join(here, 'out');
@@ -60,13 +61,16 @@ for (const scene of scenes) {
     page.on('response', r => { if (r.status() >= 400 && !r.request().isNavigationRequest()) problems.push(`${r.status()} ${r.url()}`); });
     page.on('pageerror', e => problems.push(e.message));
 
-    await page.goto(`${base}${scene.path}${chrome === 'mud' ? '?chrome=mud' : ''}`);
+    await page.goto(`${sites[scene.site ?? 'docs']}${scene.path}${chrome === 'mud' ? '?chrome=mud' : ''}`);
     await scene.ready(page);
     await dress(page);
     await page.mouse.move(width * 0.62, height * 0.55);
     await page.waitForTimeout(400);
     const start = (Date.now() - opened) / 1000;
-    await scene.run(page);
+    // What a GIF shows first is what a reader sees where it does not play, and an empty page says nothing: a scene that
+    // begins on one names the moment that stands before it.
+    let cover = null;
+    await scene.run(page, { cover: () => { cover = (Date.now() - opened) / 1000 - 0.3; } });
     const end = (Date.now() - opened) / 1000;
     await context.close();
 
@@ -77,8 +81,13 @@ for (const scene of scenes) {
     const gif = join(out, `${name}.gif`);
     // A scene may ask for a narrower GIF, or fewer frames or colours, to keep a long one small.
     const { width: gifWidth = 960, fps = 10, colours = 96, dither = 'bayer:bayer_scale=5' } = scene.gif ?? {};
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(start), '-i', video, '-t', String(end - start),
-      '-vf', `fps=${fps},scale=${gifWidth}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colours}:stats_mode=diff[p];[b][p]paletteuse=dither=${dither}:diff_mode=rectangle`,
+    const size = `fps=${fps},scale=${gifWidth}:-1:flags=lanczos,setsar=1`;
+    const story = cover === null
+      ? `[0:v]${size}[s]`
+      : `[1:v]trim=end_frame=1,loop=loop=-1:size=1,trim=duration=1.6,setpts=N/FRAME_RATE/TB,${size}[c];[0:v]setpts=PTS-STARTPTS,${size}[v];[c][v]concat=n=2:v=1[s]`;
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(start), '-t', String(end - start), '-i', video,
+      ...(cover === null ? [] : ['-ss', String(cover), '-t', '1', '-i', video]),
+      '-filter_complex', `${story};[s]split[a][b];[a]palettegen=max_colors=${colours}:stats_mode=diff[p];[b][p]paletteuse=dither=${dither}:diff_mode=rectangle`,
       gif]);
     rmSync(videoDir, { recursive: true, force: true });
     console.log(`${name}: ${(end - start).toFixed(1)} s -> ${gif}`);

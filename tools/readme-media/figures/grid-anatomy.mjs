@@ -1,5 +1,5 @@
-// The parts of a grid, each named by its term in the glossary (CONTEXT.md), for the ExGrid Overview
-// and the README. The page lays out positions under Header Groups, three Pinned Columns with the
+// The parts of a grid, each named by its term in the glossary (CONTEXT.md), for the ExGrid Overview.
+// The page lays out positions under Header Groups, three Pinned Columns with the
 // Mark Column among them, and Row Stripes; the figure pans the grid a little, so the Pinned Columns
 // stand over the ones that pass under them, marks two rows and makes a Selection, as a user would.
 import { cellAt, cellBox, rowsPainted } from '../grid.mjs';
@@ -12,7 +12,6 @@ const row = (page, id) => page.locator('.ex-row:not(.ex-placeholder)').filter({
 export default {
   name: 'grid-anatomy',
   path: 'figure/grid-anatomy',
-  overview: 'exgrid',
   alt: 'An ExGrid of positions under Header Groups, panned past its Pinned Columns, with two rows marked and a range selected; each part the list names is ringed and numbered',
   frame: '.anatomy-grid',
   async ready(page) {

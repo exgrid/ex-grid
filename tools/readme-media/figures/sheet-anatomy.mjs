@@ -1,5 +1,5 @@
 // The parts of a sheet, each named by its term in the glossary (CONTEXT.md), for the ExSheet
-// Overview and the README. The page opens an expenses claim beside last quarter's; the figure opens
+// Overview. The page opens an expenses claim beside last quarter's; the figure opens
 // the total's Formula with F2, as a user would, so the Cell Editor, the Formula Bar and the
 // Reference Outline show together.
 import { cellAt, cellBox, rowsPainted } from '../grid.mjs';
@@ -7,7 +7,6 @@ import { cellAt, cellBox, rowsPainted } from '../grid.mjs';
 export default {
   name: 'sheet-anatomy',
   path: 'figure/sheet-anatomy',
-  overview: 'exsheet',
   alt: "An ExSheet expenses claim beside last quarter's, with the total's Formula open in the Cell Editor; each part the list names is ringed and numbered",
   frame: '.anatomy-sheet',
   async ready(page) {

@@ -6,6 +6,7 @@ import { rowsPainted } from '../grid.mjs';
 export default {
   name: 'budget',
   path: 'showcase/budget',
+  chromes: ['builtin'],
   async ready(page) {
     await rowsPainted(page);
     await pause(page, 1200);

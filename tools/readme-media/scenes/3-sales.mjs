@@ -6,6 +6,7 @@ import { rowsPainted } from '../grid.mjs';
 export default {
   name: 'sales',
   path: 'showcase/sales',
+  chromes: ['builtin'],
   async ready(page) {
     await rowsPainted(page);
     await page.locator('.ex-pivot-toggle').first().waitFor();

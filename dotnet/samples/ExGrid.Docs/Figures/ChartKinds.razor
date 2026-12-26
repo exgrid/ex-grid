@@ -1,0 +1,74 @@
+@page "/figure/chart-kinds"
+@layout BareLayout
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExGrid.Docs.Examples.Chart
+@* An alias: the engine has a ChartData of its own. *@
+@using ChartData = ExGrid.Docs.Examples.Chart.ChartData
+
+@* The README's picture of the kinds of chart there are. tools/readme-media/stills.mjs opens this page and
+   takes it as it stands, so the picture is never drawn by hand (ADR-0110). Each chart is one of the site's
+   own Examples, over the same data, drawn small. Its toolbar and its Notes are left out of this page, which
+   shows what a kind looks like and is not a place to read a figure from; the Example shows both. *@
+<ShowcaseFrame Title="The kinds of chart">
+    <style>
+        .kinds-page {
+            box-sizing: border-box;
+            width: @(Columns * (Width + 18) + 30)px;
+            padding: 18px 24px;
+            display: grid;
+            grid-template-columns: repeat(@Columns, @(Width)px);
+            gap: 20px 18px;
+            background: light-dark(#ffffff, #121418);
+        }
+        .kinds-page h2 { font: 600 13px/18px Roboto, sans-serif; margin: 0 0 2px; }
+        .kinds-page .ex-chart-toolbar, .kinds-page .ex-chart-notes { display: none; }
+    </style>
+    <div class="kinds-page">
+        @foreach (var (name, definition, room) in Kinds)
+        {
+            <section @key="name">
+                <h2>@name</h2>
+                <div style="@FormattableString.Invariant($"zoom: {1 / room}")">
+                    <ExChart Definition="definition" Title="@name" Width="@(Width * room)" Height="@(Height * room)" />
+                </div>
+            </section>
+        }
+        <section>
+            <h2>3D surface</h2>
+            <ExSurface Definition="Volatility" Title="3D surface" Width="Width" Height="Height" />
+        </section>
+    </div>
+</ShowcaseFrame>
+
+@code {
+    private const int Columns = 4;
+    private const double Width = 400, Height = 270;
+
+    private static readonly IndexSessions.Session[] Quarter = [.. IndexSessions.All.TakeLast(60)];
+
+    private static readonly SurfaceDefinition Volatility = VolSurface.Quoted();
+
+    // Room is how much larger than its place a chart is drawn before the page scales it down: a chart that writes
+    // a name on every part of it needs more room than one that reads off its axes.
+    private static readonly (string Name, ChartDefinition Definition, double Room)[] Kinds =
+    [
+        ("Candles and volume", new(ChartAxis.Dates("Date") with { Packed = true },
+            [ChartSeries.Candles("index", "Index", [.. Quarter.Select(s => new PriceBar(s.Date.DayNumber, s.Open, s.High, s.Low, s.Close, s.Volume))])]), 1),
+        ("Bars", new(ChartAxis.Categories(ChartData.Desks), ChartData.Explained()), 1),
+        ("Waterfall", new(ChartAxis.Categories(ChartData.ExplainSteps, "Step"), [ChartData.NpvExplain()]), 1),
+        ("Stacked areas", StackedBalances.BySegment, 1),
+        ("Heat map", DeskHeat.Correlations, 1),
+        ("Histogram", PnlSpread.Year(null), 1),
+        ("Violins", DeskShapes.Slippage, 1),
+        ("Treemap", BookTree.Chart(PartShape.Treemap, false), 1.5),
+        ("Sankey", MoneyFlows.YearChart(), 1.8),
+        ("Chord", BranchLending.Chart(), 1.25),
+        ("Network", SwapMarket.Chart(directed: false), 1.7),
+        ("Map", CountryExposures.ByCountry(held: true), 1.5),
+        ("Radar", FundRatings.Shapes(fill: true), 1),
+        ("Gauges", DeskTargets.Dials(GaugeShape.Dials), 1.6),
+        ("Gantt", SystemMove.Plan(planned: false), 1.5),
+    ];
+}
