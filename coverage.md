@@ -37,7 +37,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-mantine` | ExPivot | 70.1% | 61.9% | 164 |
 | `packages/pivot-mui` | ExPivot | 74.8% | 63.4% | 175 |
 | `packages/pivot-blazor` | ExPivot | 72.9% | 57.1% | 683 |
-| `packages/chart` | ExChart | 95.9% | 91.1% | 23405 |
+| `packages/chart` | ExChart | 95.9% | 91.1% | 23409 |
 | `packages/chart-react` | ExChart | 93.5% | 75.7% | 155 |
 | `packages/chart-mantine` | ExChart | 95.3% | 85.9% | 43 |
 | `packages/chart-mui` | ExChart | 94.2% | 83% | 52 |
@@ -56,19 +56,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 09:20:49 |
+| Generated on: | 12/26/2026 - 10:24:34 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2302 |
 | Files: | 840 |
-| **Line coverage:** | 90.5% (128689 of 142064) |
-| Covered lines: | 128689 |
-| Uncovered lines: | 13375 |
-| Coverable lines: | 142064 |
-| Total lines: | 194868 |
-| **Branch coverage:** | 86% (95990 of 111597) |
-| Covered branches: | 95990 |
-| Total branches: | 111597 |
+| **Line coverage:** | 90.5% (128703 of 142077) |
+| Covered lines: | 128703 |
+| Uncovered lines: | 13374 |
+| Coverable lines: | 142077 |
+| Total lines: | 194883 |
+| **Branch coverage:** | 86% (95991 of 111601) |
+| Covered branches: | 95991 |
+| Total branches: | 111601 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|93.7%||
-|ExBoard.BoardDiff|98.1%|92.2%|
+|ExBoard.BoardDiff|98.1%|92.1%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -113,7 +113,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardSheetView|88.8%||
 |ExBoard.BoardSight|95.8%|92.3%|
 |ExBoard.BoardSource|95.8%|80%|
-|ExBoard.BoardSpec|96.1%|92.1%|
+|ExBoard.BoardSpec|96.1%|92%|
 |ExBoard.BoardSpec.DeclaredColumns|75%|100%|
 |ExBoard.BoardSpec.Reset|100%||
 |ExBoard.BoardSpec.ResetCells|100%||
@@ -220,7 +220,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.SheetViewSpec.Scope|100%|50%|
 |ExBoard.SheetViewSpecReading|100%||
 |ExBoard.SheetViewWorkbook|93.7%|88.1%|
-|ExBoard.SketchesChange|100%|98.2%|
+|ExBoard.SketchesChange|100%|97.3%|
 |ExBoard.TrendMeasured|100%||
 |ExBoard.TrendPlace|100%||
 |ExBoard.TrendPlaces|89.6%|78.2%|
@@ -950,10 +950,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumnRefusal|100%||
 |ExGrid.ComputedColumnRemoved|100%||
 |ExGrid.ComputedColumns|90%|72.2%|
-|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
+|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
+|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
 |ExGrid.ConditionDocument|100%||
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
@@ -1856,7 +1856,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
+|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
@@ -2254,7 +2254,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
