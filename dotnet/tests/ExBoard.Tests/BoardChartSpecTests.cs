@@ -61,14 +61,19 @@ public sealed class BoardChartSpecTests
         Assert.StartsWith(message, refused.Message, StringComparison.Ordinal);
     }
 
-    [Fact] // ADR-0320: a spec of a 3D surface is not yet a view of a Board, and is refused by its path rather than drawn as no chart
-    public void A_surface_spec_is_refused_as_a_view()
+    [Fact] // ADR-0965: a spec of a 3D surface is a Board of one view too, checked against its columns before any data is bound
+    public void A_surface_spec_is_a_view_checked_against_its_columns()
     {
         const string surface = """
             {"version": 1, "surface": {"data": "h-trades", "x": "desk", "y": "day", "z": "pnl"}}
             """;
-        var refused = Assert.Throws<BoardRefusedException>(() => BoardSpec.OfChart(surface, Tables(Trades())));
-        Assert.Equal("surface", refused.Path);
-        Assert.Contains("ExSurface", refused.Message, StringComparison.Ordinal);
+        var view = Assert.IsType<BoardChartView>(Assert.Single(BoardSpec.OfChart(surface, Tables(Trades())).Views));
+        Assert.True(view.IsSurface);
+        Assert.Equal(["h-trades"], view.Data);
+        Assert.Empty(view.Series);
+
+        var refused = Assert.Throws<BoardRefusedException>(() => BoardSpec.OfChart(surface.Replace("\"pnl\"", "\"vol\"", StringComparison.Ordinal), Tables(Trades())));
+        Assert.Equal("surface.z", refused.Path);
+        Assert.Equal("surface.z: \"h-trades\" has no column \"vol\"; its columns are day, pnl, desk.", refused.Message);
     }
 }

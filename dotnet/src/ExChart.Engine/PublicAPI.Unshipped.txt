@@ -1598,6 +1598,7 @@ static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine
 static ExChart.Engine.ChartSeries.Planned(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartTask!>! tasks) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSpan.operator !=(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpan.operator ==(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
+static ExChart.Engine.ChartSpec.Check(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables) -> void
 static ExChart.Engine.ChartSpec.Read(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables, System.Collections.Generic.IReadOnlyList<string!>! opened) -> ExChart.Engine.ChartSpecReading!
 static ExChart.Engine.ChartSpec.ReadAsync(string! json, System.Func<string!, ExChart.Engine.IChartSource?>! sources, int pixels, ExChart.Engine.ChartPeriod! period, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<ExChart.Engine.ChartSourceReading!>!
 static ExChart.Engine.ChartTask.operator !=(ExChart.Engine.ChartTask? left, ExChart.Engine.ChartTask? right) -> bool
@@ -1756,6 +1757,7 @@ static ExChart.Engine.SeriesTarget.operator !=(ExChart.Engine.SeriesTarget? left
 static ExChart.Engine.SeriesTarget.operator ==(ExChart.Engine.SeriesTarget? left, ExChart.Engine.SeriesTarget? right) -> bool
 static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
+static ExChart.Engine.SurfaceMesh.Figures(ExChart.Engine.SurfaceDefinition! definition) -> string!
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TaskDrawing.operator !=(ExChart.Engine.TaskDrawing? left, ExChart.Engine.TaskDrawing? right) -> bool

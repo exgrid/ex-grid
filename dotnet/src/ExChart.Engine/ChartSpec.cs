@@ -343,7 +343,7 @@ public static class ChartSpec
         // A surface is said as a screen reader hears it (ADR-0275), with why a scale it asked for is not drawn.
         if (reading.Surface is { } surface)
             return new ChartSpecAnswer(true, string.Join(" ",
-                new[] { SurfaceMesh.Summary(surface, reading.Title, null) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))
+                new[] { SurfaceMesh.Summary(surface, reading.Title, null), SurfaceMesh.Figures(surface) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))
                     .Concat(surface.Flat ? ContourMap.Notes(surface) : [])), reading);
         var size = metrics ?? new ChartMetrics(800, 400);
         ChartScene scene;
@@ -491,17 +491,47 @@ public static class ChartSpec
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
         ArgumentNullException.ThrowIfNull(opened);
-        JsonDocument document;
+        using var document = Parsed(json);
+        return new Reader(tables, opened: [.. opened]).Read(document.RootElement);
+    }
+
+    /// <summary>
+    /// Checks <paramref name="json"/>, a Chart Spec, against the columns of its tables and none of their rows (ADR-0965). What no data would mend is refused as
+    /// <see cref="Read(string, Func{string, IChartData?})"/> refuses it, so a host that knows its columns before its data hears of it at once; what is said of rows, such
+    /// as that they form no grid to stand a surface on, is said when the spec is read.
+    /// </summary>
+    /// <param name="json">The Chart Spec.</param>
+    /// <param name="tables">Each Data Handle's table, of which only the columns are read; null for one it does not know.</param>
+    /// <exception cref="ChartSpecRefusedException">No data would let the spec be drawn; the message says where and why.</exception>
+    public static void Check(string json, Func<string, IChartData?> tables)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(tables);
+        using var document = Parsed(json);
+        new Reader(handle => tables(handle) is { } table ? new ColumnsAlone(table.Columns) : null).Check(document.RootElement);
+    }
+
+    // A table of which only the columns are read.
+    private sealed class ColumnsAlone(IReadOnlyList<string> columns) : IChartData
+    {
+        public IReadOnlyList<string> Columns => columns;
+
+        public int RowCount => 0;
+
+        public object? Value(string column, int row) => throw new ArgumentOutOfRangeException(nameof(row), "A spec is checked against its tables' columns alone.");
+    }
+
+    // A spec's JSON, or why it is none.
+    private static JsonDocument Parsed(string json)
+    {
         try
         {
-            document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            return JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
         }
         catch (JsonException e)
         {
             throw new ChartSpecRefusedException("", $"The Chart Spec is not JSON: {e.Message}");
         }
-        using (document)
-            return new Reader(tables, opened: [.. opened]).Read(document.RootElement);
     }
 
     /// <summary>
@@ -542,16 +572,7 @@ public static class ChartSpec
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentOutOfRangeException.ThrowIfLessThan(pixels, 1);
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
-        }
-        catch (JsonException e)
-        {
-            throw new ChartSpecRefusedException("", $"The Chart Spec is not JSON: {e.Message}");
-        }
-        using (document)
+        using (var document = Parsed(json))
         {
             var (values, asked) = ChartSource.Asked(document.RootElement);
             // Every source is found before any is asked, so a Data Handle no source answers for leaves no question in flight.
@@ -722,7 +743,21 @@ public static class ChartSpec
         // What the reading's remarks say, each once (ADR-0812).
         private readonly List<string> _remarks = [];
 
-        public ChartSpecReading Read(JsonElement root)
+        // Reads a spec as far as the columns of its tables say, and none of their rows (ADR-0965).
+        public void Check(JsonElement root)
+        {
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("surface", out var surface))
+            {
+                Read(root);
+                return;
+            }
+            Begin(root);
+            Notes(root);
+            AskedSurface(surface, "surface");
+        }
+
+        // The title of a spec whose keys and version are known, and which names nothing of a chart of series beside a surface.
+        private static string Begin(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object)
                 throw Refuse("", "The Chart Spec is a JSON object.");
@@ -732,14 +767,21 @@ public static class ChartSpec
             if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v != Version)
                 throw Refuse("version", $"version {version.GetRawText()} is not known: this reader reads version {Version}, and never reads a spec as the nearest version.");
             var title = String(root, "title", "") ?? "";
-            if (root.TryGetProperty("surface", out var surfaceElement))
-            {
+            if (root.TryGetProperty("surface", out _))
                 foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
-                var surface = Surface(surfaceElement, "surface", Notes(root));
+            return title;
+        }
+
+        public ChartSpecReading Read(JsonElement root)
+        {
+            var title = Begin(root);
+            if (root.TryGetProperty("surface", out var surfaceElement))
+            {
+                var said = Notes(root);
                 if (_opened.Count > 0) throw NotOpened(0);
-                return new ChartSpecReading(title, surface);
+                return new ChartSpecReading(title, Surface(AskedSurface(surfaceElement, "surface"), said));
             }
             var axisElement = Object(root, "axis", "");
             Known(axisElement, "axis", AxisKeys);
@@ -2850,7 +2892,7 @@ public static class ChartSpec
         // A 3D surface (ADR-0274): a grid its rows lie on, or the Consumer's triangles over keyed nodes
         // (ADR-0311); its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated:
         // rows that form no grid are refused, as SurfaceDefinition.FromPoints refuses them.
-        private SurfaceDefinition Surface(JsonElement s, string path, IReadOnlyList<string> notes)
+        private SurfaceAsked AskedSurface(JsonElement s, string path)
         {
             if (s.ValueKind != JsonValueKind.Object) throw Refuse(path, $"{path} is a JSON object.");
             Known(s, path, SurfaceKeys);
@@ -2885,20 +2927,57 @@ public static class ChartSpec
             var (xFormat, yFormat, zFormat) = (String(s, "xFormat", path), String(s, "yFormat", path), String(s, "zFormat", path));
             if (ChartCodes.Read(zFormat) is ({ } zCode, var zRead, var zRefusal))
                 Defined($"{path}.zFormat", () => ChartCodes.CheckZ(zTitle, null, zCode, zRead, zRefusal));
+            var asked = new SurfaceAsked(path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours);
+            if (!s.TryGetProperty("triangles", out var trianglesElement))
+            {
+                if (s.TryGetProperty("key", out _))
+                    throw Refuse($"{path}.key", $"{path}.key belongs to a mesh, whose triangles name its nodes; a grid's points stand at their x and y.");
+                var interpolated = Column(s, "interpolated", path, handle, table, required: false);
+                if (interpolated is not null && method is null)
+                    throw Missing(path, "method", "a surface that marks values interpolated names the method they were made with, which the chart says (ADR-0257)");
+                return asked with { Method = method, Interpolated = interpolated };
+            }
+            var at = $"{path}.triangles";
+            foreach (var gridOnly in new[] { "interpolated", "method" })
+                if (s.TryGetProperty(gridOnly, out _))
+                    throw Refuse($"{path}.{gridOnly}", $"{path}.{gridOnly} belongs to a grid; a mesh's nodes are its values, and between them it is read linearly on its triangles, which it says.");
+            var key = Column(s, "key", path, handle, table, required: false)
+                ?? throw Missing(path, "key", "a triangle names its nodes by key, so the nodes say which column holds theirs");
+            if (trianglesElement.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object.");
+            Known(trianglesElement, at, TriangleKeys);
+            var triangleHandle = String(trianglesElement, "data", at) ?? throw Missing(at, "data", "the Data Handle of the triangles' table");
+            var triangleTable = tables(triangleHandle) ?? throw Refuse($"{at}.data", $"{at}.data \"{triangleHandle}\" is not known: name a Data Handle a capability returned.");
+            var corners = new[] { "a", "b", "c" }.Select(c => (Key: c, Column: Column(trianglesElement, c, at, triangleHandle, triangleTable, required: true)!)).ToArray();
+            foreach (var (key0, scale) in new[] { ("xScale", xScale), ("yScale", yScale) })
+                if (scale == AxisScale.Categories)
+                    throw Refuse($"{path}.{key0}", $"{path}.{key0} \"categories\": a mesh's nodes are placed by their position, proportionally or logarithmically.");
+            return asked with { Mesh = (at, key, triangleHandle, triangleTable, corners) };
+        }
+
+        // A surface as a spec asks for it: its tables, their columns, and how it is drawn. A grid says how the values it marks interpolated were made; the Consumer's
+        // triangles, the column that keys the nodes and the table of the triangles with their corners' columns.
+        private sealed record SurfaceAsked(string Path, string Handle, IChartData Table, (string X, string Y, string Z) Columns, (string X, string Y, string Z) Titles,
+            (AxisScale? X, AxisScale? Y, AxisScale Z) Scales, (string? X, string? Y, string? Z) Formats, double? Centre, bool Flat, double[]? Contours)
+        {
+            public string? Method { get; init; }
+
+            public string? Interpolated { get; init; }
+
+            public (string At, string Key, string Handle, IChartData Table, (string Key, string Column)[] Corners)? Mesh { get; init; }
+        }
+
+        // The surface of the rows (ADR-0274): nothing is interpolated, and rows that form no grid are refused, as SurfaceDefinition.FromPoints refuses them.
+        private static SurfaceDefinition Surface(SurfaceAsked asked, IReadOnlyList<string> notes)
+        {
+            var (path, handle, table, (x, y, z), (xTitle, yTitle, zTitle), (xScale, yScale, zScale), (xFormat, yFormat, zFormat), centre, flat, contours) = asked;
             var rows = table.RowCount;
             var zs = new ChartValue?[rows];
             for (var r = 0; r < rows; r++)
                 zs[r] = ValueOf(table.Value(z, r), $"{path}.z", handle, r);
 
             SurfaceDefinition surface;
-            if (s.TryGetProperty("triangles", out var trianglesElement))
+            if (asked.Mesh is var (at, key, triangleHandle, triangleTable, corners))
             {
-                var at = $"{path}.triangles";
-                foreach (var gridOnly in new[] { "interpolated", "method" })
-                    if (s.TryGetProperty(gridOnly, out _))
-                        throw Refuse($"{path}.{gridOnly}", $"{path}.{gridOnly} belongs to a grid; a mesh's nodes are its values, and between them it is read linearly on its triangles, which it says.");
-                var key = Column(s, "key", path, handle, table, required: false)
-                    ?? throw Missing(path, "key", "a triangle names its nodes by key, so the nodes say which column holds theirs");
                 var nodes = new SurfaceNode[rows];
                 var index = new Dictionary<string, int>(StringComparer.Ordinal);
                 for (var r = 0; r < rows; r++)
@@ -2908,11 +2987,6 @@ public static class ChartSpec
                         throw Refuse($"{path}.key", $"{path}.key: rows {index[name] + 1} and {r + 1} of \"{handle}\" are both keyed {name}; a triangle could not say which it names.");
                     nodes[r] = new SurfaceNode(MeshPosition(table.Value(x, r), $"{path}.x", handle, r), MeshPosition(table.Value(y, r), $"{path}.y", handle, r), zs[r]);
                 }
-                if (trianglesElement.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object.");
-                Known(trianglesElement, at, TriangleKeys);
-                var triangleHandle = String(trianglesElement, "data", at) ?? throw Missing(at, "data", "the Data Handle of the triangles' table");
-                var triangleTable = tables(triangleHandle) ?? throw Refuse($"{at}.data", $"{at}.data \"{triangleHandle}\" is not known: name a Data Handle a capability returned.");
-                var corners = new[] { "a", "b", "c" }.Select(c => (Key: c, Column: Column(trianglesElement, c, at, triangleHandle, triangleTable, required: true)!)).ToArray();
                 var triangles = new SurfaceTriangle[triangleTable.RowCount];
                 for (var r = 0; r < triangles.Length; r++)
                 {
@@ -2924,9 +2998,6 @@ public static class ChartSpec
                     }).ToArray();
                     triangles[r] = new SurfaceTriangle(n[0], n[1], n[2]);
                 }
-                foreach (var (key0, scale) in new[] { ("xScale", xScale), ("yScale", yScale) })
-                    if (scale == AxisScale.Categories)
-                        throw Refuse($"{path}.{key0}", $"{path}.{key0} \"categories\": a mesh's nodes are placed by their position, proportionally or logarithmically.");
                 // The axes as the mesh holds them: a code that writes two of their positions alike is refused (ADR-0420).
                 Defined($"{path}.xFormat", () => SurfaceAxis.Of(xTitle, nodes.Select(n => n.X).Distinct().Order()) with { FormatCode = xFormat });
                 Defined($"{path}.yFormat", () => SurfaceAxis.Of(yTitle, nodes.Select(n => n.Y).Distinct().Order()) with { FormatCode = yFormat });
@@ -2936,8 +3007,6 @@ public static class ChartSpec
             }
             else
             {
-                if (s.TryGetProperty("key", out _))
-                    throw Refuse($"{path}.key", $"{path}.key belongs to a mesh, whose triangles name its nodes; a grid's points stand at their x and y.");
                 var xs = GridValues(table, x, $"{path}.x", $"{path}.xScale", handle, xScale);
                 var ys = GridValues(table, y, $"{path}.y", $"{path}.yScale", handle, yScale);
                 var xIndex = xs.Values.Select((v, i) => (v, i)).ToDictionary(t => t.v, t => t.i);
@@ -2945,9 +3014,7 @@ public static class ChartSpec
                 var grid = ys.Values.Select(_ => new ChartValue?[xs.Values.Count]).ToArray();
                 var marked = ys.Values.Select(_ => new bool[xs.Values.Count]).ToArray();
                 var taken = ys.Values.Select(_ => new bool[xs.Values.Count]).ToArray();
-                var interpolated = Column(s, "interpolated", path, handle, table, required: false);
-                if (interpolated is not null && method is null)
-                    throw Missing(path, "method", "a surface that marks values interpolated names the method they were made with, which the chart says (ADR-0257)");
+                var (method, interpolated) = (asked.Method, asked.Interpolated);
                 for (var r = 0; r < rows; r++)
                 {
                     var (i, j) = (xIndex[xs.Of[r]], yIndex[ys.Of[r]]);

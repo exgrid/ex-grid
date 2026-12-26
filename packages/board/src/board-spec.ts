@@ -73,6 +73,8 @@ export interface BoardChartView {
     readonly axis: AxisValues | undefined;
     /** The Chart Period it opens at, its axis' `shows` (ADR-0939); undefined for the whole. */
     readonly shows: ChartPeriod | undefined;
+    /** Whether it is a 3D surface or a contour map (ADR-0965), which has no series: a link may narrow it, and none starts at it. */
+    readonly isSurface: boolean;
 }
 
 /** The chart of one of the Board's pivots (ADR-0895): made from that pivot's report, and following it. */
@@ -388,6 +390,7 @@ function readSync(root: JsonObject, views: readonly BoardView[]): readonly (read
             if (view === undefined) throw new BoardRefusedError(at, `The list names view '${id}', which the Board does not have.`);
             if (view.kind === 'pivotChart') throw new BoardRefusedError(at, `The list names view '${id}', the chart of a pivot, which is read with no other chart.`);
             if (view.kind !== 'chart') throw new BoardRefusedError(at, `The list names view '${id}', a ${kindOf(view)}; charts are read together, and no other view.`);
+            if (view.isSurface) throw new BoardRefusedError(at, `The list names view '${id}', a 3D surface, which is read with no other chart.`);
             if (view.axis === undefined) throw new BoardRefusedError(at, `The list names view '${id}', whose chart is read along no axis.`);
             if (placed.has(id)) throw new BoardRefusedError(at, `View '${id}' stands in another list already; a chart is read with those of one list.`);
             placed.add(id);
@@ -422,6 +425,9 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
         if (from.kind !== 'grid' && from.kind !== 'pivot' && from.kind !== 'chart') {
             throw new BoardRefusedError(`${path}.from`,
                 `The link starts at view '${fromId}', a ${kindOf(from)}; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do.`);
+        }
+        if (from.kind === 'chart' && from.isSurface) {
+            throw new BoardRefusedError(`${path}.from`, `The link starts at view '${fromId}', a 3D surface, whose points are not selected; a link may narrow it, and starts at another view.`);
         }
         // A point of any of a chart's series may be selected, so each one's input says every column compared (ADR-0936).
         const [fromData, ...alsoFrom] = selectedIn(from);
@@ -556,8 +562,7 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         case 'chart': {
             // Its input is its pivot's, which may stand after it: filled in once every view is read.
             if (namesPivot(spec)) return Object.freeze({ kind: 'pivotChart', id, title, chart: readPivotChartSpec(spec, at), data: Object.freeze([]) });
-            const { data, series, axis, shows } = readChartView(spec, at, shape);
-            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series, axis, shows });
+            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), ...readChartView(spec, at, shape) });
         }
         case 'figure': {
             const figure = readFigureSpec(spec, at, shape);

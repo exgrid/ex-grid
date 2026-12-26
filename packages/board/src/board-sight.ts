@@ -208,7 +208,8 @@ function widestTexts(rows: readonly ShapedRow[], column: GridColumn<ShapedRow>):
 
 // The names of a chart's categories that are not written under it, beside it where they run down, around it where they stand around a middle, or on it where they stand on a map, for want of room.
 function chartSight(view: BoundChartView, px: number, height: number): string[] {
-    if (view.thinned || view.refusal !== undefined) return [];
+    // A surface's axes are written as far as they have room for, as its picture is turned (ADR-0965).
+    if (view.thinned || view.refusal !== undefined || view.view.isSurface) return [];
     const { definition } = view.reading;
     // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.
     // The rows of tasks have their names beside them, whatever runs along the axis (ADR-0962).

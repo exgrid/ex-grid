@@ -224,6 +224,26 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         return string.IsNullOrWhiteSpace(description) ? text : $"{text} {description}";
     }
 
+    /// <summary>
+    /// Where a surface's least and its greatest value stand, in words, for an AI that drew it (ADR-0965): the first point that holds each, in the order of the
+    /// data, and how many more do.
+    /// </summary>
+    /// <param name="definition">The surface.</param>
+    public static string Figures(SurfaceDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var present = definition.Present().ToArray();
+        var points = Enumerable.Range(0, definition.NodeCount).Select(definition.Node).ToArray();
+        string Standing(ChartValue value)
+        {
+            var holding = points.Where(p => p.Z is { } z && z.ToDouble() == value.ToDouble()).ToArray();
+            var others = holding.Length - 1;
+            var more = others == 0 ? "" : $" and {others} more {(others == 1 ? "point" : "points")}";
+            return $"{definition.WriteZ(value)} at {Label(definition.X, "x")} {definition.X.Write(holding[0].X)}, {Label(definition.Y, "y")} {definition.Y.Write(holding[0].Y)}{more}";
+        }
+        return $"Lowest {Standing(present.MinBy(v => v.ToDouble()))}; highest {Standing(present.MaxBy(v => v.ToDouble()))}.";
+    }
+
     private static string Label(SurfaceAxis axis, string fallback) => string.IsNullOrWhiteSpace(axis.Title) ? fallback : axis.Title;
 
     /// <summary>A number written invariantly, as a 2D axis writes its ticks.</summary>

@@ -868,6 +868,9 @@ export const chartWordIds: Readonly<{
 export type ChartZoom = 'withCtrl' | 'wheel' | 'none';
 
 // @public
+export function checkChartSpec(text: string, tables: (handle: string) => ChartData | undefined): void;
+
+// @public
 export interface ColourKey {
     readonly bands: number;
     readonly box: Box;
@@ -2822,6 +2825,9 @@ export interface SurfaceFace {
     readonly band: number;
     readonly corners: readonly number[];
 }
+
+// @public
+export function surfaceFigures(definition: SurfaceDefinition): string;
 
 // @public
 export interface SurfaceGridOptions extends SurfaceScaleOptions {

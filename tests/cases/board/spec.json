@@ -410,11 +410,75 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.surface': A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"trades\", \"x\": \"desk\", \"y\": \"day\", \"z\": \"pnl\"}}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "name": "ADR-0965: a surface naming a column its input does not declare is refused before any data",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenorr\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"smile\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.x",
+        "message": "surface.x: \"vols\" has no column \"tenorr\"; its columns are pair, tenor, delta, vol."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface over an input the Board does not declare is refused in its words",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"quotes\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"s\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.data",
+        "message": "The chart reads input 'quotes', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0965: and so is its table of triangles",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"book\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"book\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.triangles.data",
+        "message": "The chart reads input 'triangles', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0965: a corner of its triangles read from a column that is not there is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}]}, \"triangles\": {\"columns\": [{\"name\": \"one\", \"type\": \"text\"}, {\"name\": \"two\", \"type\": \"text\"}]}}, \"views\": [{\"id\": \"book\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"book\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.triangles.c",
+        "message": "surface.triangles.c: \"triangles\" has no column \"three\"; its columns are one, two."
+      }
+    },
+    {
+      "name": "ADR-0965: a spec draws a surface or series, never both, in a Board as elsewhere",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}, \"series\": []}}], \"layout\": [{\"views\": [\"s\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series",
+        "message": "series belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface that is no object is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": 3}}], \"layout\": [{\"views\": [\"s\"]}]}",
       "refused": {
         "path": "views[0].chart.surface",
-        "message": "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board."
+        "message": "surface is a JSON object."
+      }
+    },
+    {
+      "name": "ADR-0965: a link starts at no surface, whose points are not selected",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"title\": \"Currency pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}, {\"column\": \"spot\", \"format\": \"0.0000\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"smile\", \"to\": [\"pairs\"], \"on\": [\"pair\"]}]}",
+      "refused": {
+        "path": "links[0].from",
+        "message": "The link starts at view 'smile', a 3D surface, whose points are not selected; a link may narrow it, and starts at another view."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface is read with no other chart",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"trend\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"v\", \"name\": \"Volatility\", \"kind\": \"amount\", \"data\": \"vols\", \"x\": \"tenor\", \"y\": \"vol\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"trend\", \"smile\"]}], \"sync\": [[\"trend\", \"smile\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'smile', a 3D surface, which is read with no other chart."
+      }
+    },
+    {
+      "name": "ADR-0965: a link compares a column every input of the surface declares",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}, {\"name\": \"pair\", \"type\": \"text\"}]}, \"triangles\": {\"columns\": [{\"name\": \"one\", \"type\": \"text\"}, {\"name\": \"two\", \"type\": \"text\"}, {\"name\": \"three\", \"type\": \"text\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"pairs\", \"to\": [\"smile\"], \"on\": [\"pair\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'pair', which input 'triangles' of view 'smile' does not declare."
       }
     },
     {
@@ -2019,6 +2083,21 @@
         "path": "views[0].pivot.layout.filters[0].valueFilter",
         "message": "Field 'desk' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter."
       }
+    },
+    {
+      "name": "ADR-0965: a link narrows a surface",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"title\": \"Currency pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}, {\"column\": \"spot\", \"format\": \"0.0000\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"pairs\", \"to\": [\"smile\"], \"on\": [\"pair\"]}]}",
+      "links": [
+        {
+          "from": "pairs",
+          "to": [
+            "smile"
+          ],
+          "on": [
+            "pair"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -514,6 +514,14 @@ describe('a chart over a source held on a server (ADR-0344)', () => {
         expect(refused.path).toBe('views[0].chart');
     });
 
+    it('is refused where it is a 3D surface, which stands on every row of its grid (ADR-0965)', async () => {
+        const server = new Server();
+        const refused = await refusalOf(bind(board('{"id": "smile", "chart": {"version": 1, "surface": {"data": "trades", "x": "desk", "y": "day", "z": "pnl"}}}'), server));
+        expect([refused.path, refused.message]).toEqual(['views[0].chart',
+            "Input 'trades' is held on a server, and a 3D surface stands on every row of its grid, which no source thins: bind it to a Snapshot."]);
+        expect(server.charted).toHaveLength(0);
+    });
+
     it('refuses at binding what a thinned point cannot stand for, before any source is asked', async () => {
         const server = new Server();
         const refused = await refusalOf(bind(board(chart.replace('"kind": "level"', '"kind": "observation"')), server));

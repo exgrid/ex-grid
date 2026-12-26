@@ -81,3 +81,5 @@ was built.
   a server input is drawn.
 - A Chart Spec answered by the AI tool (`draw_chart`) still reads Data Handles held in memory; a host
   whose handles are on a server reads with `ReadAsync`.
+
+*Note of 2026-12-26, [ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md):* a Board's 3D surface stands on every row of its grid, so one over an input held on a server is refused by its path, as `ChartSpec.ReadAsync` refuses one.

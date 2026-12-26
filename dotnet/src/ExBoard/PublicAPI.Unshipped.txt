@@ -1,4 +1,5 @@
 #nullable enable
+ExBoard.BoardChartView.IsSurface.get -> bool
 ExBoard.BoardGridView.Trends.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridTrend!>!
 ExBoard.GridTrend
 ExBoard.GridTrend.Column.get -> string!

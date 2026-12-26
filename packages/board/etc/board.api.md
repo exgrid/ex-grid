@@ -57,6 +57,8 @@ import { SheetOptions } from '@ex-grid/sheet';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 import { SnapshotKind } from '@ex-grid/data';
+import { SurfaceHandle } from '@ex-grid/chart';
+import { SurfaceOptions } from '@ex-grid/chart';
 import { TemporalLike } from '@ex-grid/core';
 import { Value } from '@ex-grid/sheet-engine';
 import { Workbook } from '@ex-grid/sheet-engine';
@@ -191,6 +193,7 @@ export interface BoardChartView {
     readonly axis: AxisValues | undefined;
     readonly data: readonly string[];
     readonly id: string;
+    readonly isSurface: boolean;
     readonly kind: 'chart';
     readonly series: readonly BoardChartSeries[];
     readonly shows: ChartPeriod | undefined;
@@ -342,6 +345,7 @@ export interface BoardMounts {
     readonly grid: (element: HTMLElement, options: GridOptions<ShapedRow>) => GridHandle<ShapedRow>;
     readonly pivot: (element: HTMLElement, options: PivotViewOptions) => PivotHandle;
     readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
+    readonly surface?: (element: HTMLElement, options: SurfaceOptions) => SurfaceHandle;
 }
 
 // @public
@@ -598,7 +602,10 @@ export class BoundBoard {
 // @public
 export class BoundChartView {
     // @internal
-    constructor(view: BoardChartView, reading: ChartSpecReading | undefined);
+    constructor(view: BoardChartView, reading: ChartSpecReading | undefined, waits?: {
+        readonly shown: string;
+        readonly reason: string;
+    });
     // @internal
     answers(asked: number): boolean;
     // @internal
@@ -640,6 +647,11 @@ export class BoundChartView {
     // @internal
     get versions(): ReadonlyMap<string, bigint>;
     readonly view: BoardChartView;
+    // @internal
+    readonly waits: {
+        readonly shown: string;
+        readonly reason: string;
+    } | undefined;
     // @internal
     get whole(): ChartSpecReading;
 }

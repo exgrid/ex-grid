@@ -401,6 +401,18 @@ export interface ReadChartSpecOptions {
     readonly opened?: readonly string[];
 }
 
+// A spec's JSON, or why it is none.
+function rootOf(text: string): JsonValue {
+    try {
+        return readJsonText(text);
+    } catch (error) {
+        if (error instanceof JsonTextError) {
+            throw new ChartSpecRefusedError('', `The Chart Spec is not JSON: ${error.message}`);
+        }
+        throw error;
+    }
+}
+
 /**
  * Reads `text`, a Chart Spec, into a Chart Definition or a 3D surface, taking each Data Handle's table from
  * `tables`, which answers `undefined` for a handle it does not know: the counterpart of C#'s
@@ -408,17 +420,26 @@ export interface ReadChartSpecOptions {
  * where and why.
  */
 export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined, options: ReadChartSpecOptions = {}): ChartSpecReading {
-    let root: JsonValue;
-    try {
-        root = readJsonText(text);
-    } catch (error) {
-        if (error instanceof JsonTextError) {
-            throw new ChartSpecRefusedError('', `The Chart Spec is not JSON: ${error.message}`);
-        }
-        throw error;
-    }
     const { opened = [] } = options;
-    return new Reader(tables, undefined, opened).read(root);
+    return new Reader(tables, undefined, opened).read(rootOf(text));
+}
+
+/**
+ * Checks `text`, a Chart Spec, against the columns of its tables and none of their rows (ADR-0965): the counterpart of C#'s `ChartSpec.Check`. What no data would
+ * mend throws as {@link readChartSpec} throws it, so a host that knows its columns before its data hears of it at once; what is said of rows, such as that
+ * they form no grid to stand a surface on, is said when the spec is read.
+ */
+export function checkChartSpec(text: string, tables: (handle: string) => ChartData | undefined): void {
+    new Reader(handle => {
+        const table = tables(handle);
+        return table === undefined ? undefined : {
+            columns: table.columns,
+            rowCount: 0,
+            value: (_, row) => {
+                throw new RangeError(`Row ${String(row)}: a spec is checked against its tables' columns alone.`);
+            },
+        };
+    }).check(rootOf(text));
 }
 
 /** A Chart Spec read through Chart Sources (ADR-0344): its reading, and the version each Data Handle was read at. */
@@ -448,15 +469,7 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
         if (end !== null && period !== undefined) throw new RangeError(`A chart is read through its sources over a period or between two ends, not both. (period: '${period}')`);
     }
     if (period !== undefined && !isPeriod(period)) throw new RangeError(`A period is written ${periodsAreWritten} (ADR-0939). (period: '${String(period)}')`);
-    let root: JsonValue;
-    try {
-        root = readJsonText(text);
-    } catch (error) {
-        if (error instanceof JsonTextError) {
-            throw new ChartSpecRefusedError('', `The Chart Spec is not JSON: ${error.message}`);
-        }
-        throw error;
-    }
+    const root = rootOf(text);
     const { values, series } = askedOf(root);
     // Every source is found before any is asked, so a Data Handle no source answers for leaves no question in flight.
     const found = series.map((asked, i) => {
@@ -765,6 +778,35 @@ interface PlacedSeries {
     readonly value: string | undefined;
 }
 
+// A surface as a spec asks for it: its tables, their columns, and how it is drawn.
+interface SurfaceAsked {
+    readonly path: string;
+    readonly handle: string;
+    readonly table: ChartData;
+    readonly x: string;
+    readonly y: string;
+    readonly z: string;
+    readonly xTitle: string;
+    readonly yTitle: string;
+    readonly zTitle: string;
+    readonly xScale: AxisScale | undefined;
+    readonly yScale: AxisScale | undefined;
+    readonly xFormat: string | undefined;
+    readonly yFormat: string | undefined;
+    readonly scaled: { readonly zScale: AxisScale; readonly centre?: number; readonly flat: boolean; readonly contours?: readonly number[]; readonly zFormatCode?: string };
+    /** Of a grid: how the values it marks interpolated were made, and the column that marks them. */
+    readonly method: string | undefined;
+    readonly interpolated: string | undefined;
+    /** Of the Consumer's triangles: the column that keys the nodes, and the table of the triangles with their corners' columns. */
+    readonly mesh: undefined | {
+        readonly at: string;
+        readonly key: string;
+        readonly handle: string;
+        readonly table: ChartData;
+        readonly corners: readonly { readonly key: 'a' | 'b' | 'c'; readonly column: string }[];
+    };
+}
+
 class Reader {
     readonly #tables: (handle: string) => ChartData | undefined;
     // A reader through Chart Sources is handed each series' answer, in the series' order (readChartSpecThrough).
@@ -792,28 +834,15 @@ class Reader {
         if (!isJsonObject(root)) {
             throw refuse('', 'The Chart Spec is a JSON object.');
         }
-        known(root, '', rootKeys);
-        const version = jsonMember(root, 'version');
-        if (version === undefined) {
-            throw refuse('version', `version is missing: a Chart Spec says which version it is written in; this reader reads version ${String(chartSpecVersion)}.`);
-        }
-        if (!(version instanceof JsonNumber) || version.int32 !== chartSpecVersion) {
-            throw refuse('version', `version ${jsonRawText(version)} is not known: this reader reads version ${String(chartSpecVersion)}, and never reads a spec as the nearest version.`);
-        }
-        const title = optionalString(root, 'title', '');
+        const title = this.#begin(root);
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'yScale', 'panelScales', 'panelHeights']) {
-                if (jsonMember(root, other) !== undefined) {
-                    throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
-                }
-            }
             // The notes are read before the surface, as C# reads its arguments.
             const notes = notesOf(root);
             if (this.#opened.length > 0) {
                 throw notOpened(this.#opened, 0);
             }
-            return new ChartSpecReading({ title: title === undefined ? '' : title, surface: this.#surface(surfaceElement, 'surface', notes) });
+            return new ChartSpecReading({ title, surface: this.#surface(this.#surfaceAsked(surfaceElement, 'surface'), notes) });
         }
         const axisElement = objectMember(root, 'axis', '');
         known(axisElement, 'axis', axisKeys);
@@ -826,22 +855,22 @@ class Reader {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
         if (seriesArray.some(saysProfile)) {
-            return this.#profileChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+            return this.#profileChart(root, axisElement, values, seriesArray, title);
         }
         if (seriesArray.some(saysPart)) {
-            return this.#partChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+            return this.#partChart(root, axisElement, values, seriesArray, title);
         }
         if (jsonMember(root, 'parts') !== undefined) {
             throw refuse('parts', 'parts says how the parts of a whole are drawn, and no series here is of kind "part".');
         }
         if (seriesArray.some(saysFlow)) {
-            return this.#flowChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+            return this.#flowChart(root, axisElement, values, seriesArray, title);
         }
         if (jsonMember(root, 'flows') !== undefined) {
             throw refuse('flows', 'flows says how flows between names are drawn, and no series here is of kind "flow".');
         }
         if (seriesArray.some(saysNode)) {
-            return this.#nodeChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+            return this.#nodeChart(root, axisElement, values, seriesArray, title);
         }
         for (const key of ['nodes', 'directed', 'across']) {
             if (jsonMember(root, key) !== undefined) {
@@ -849,7 +878,7 @@ class Reader {
             }
         }
         if (seriesArray.some(saysTask)) {
-            return this.#taskChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+            return this.#taskChart(root, axisElement, values, seriesArray, title);
         }
         const stages = seriesArray.some(saysStage) ? stagesAsked(root, axisElement, values, seriesArray) : undefined;
         if (stages === undefined && jsonMember(root, 'stages') !== undefined) {
@@ -987,7 +1016,7 @@ class Reader {
         }
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
-            title: title === undefined ? '' : title,
+            title,
             definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...scales, ...totals, ...shaped, ...(stages === undefined ? {} : { stages }) })),
             remarks,
             rowsAt: this.#rowsUnder(placed, bins, values),
@@ -1932,10 +1961,41 @@ class Reader {
         return only;
     }
 
-    // A 3D surface (ADR-0274): a grid its rows lie on, or the Consumer's triangles over keyed nodes (ADR-0311);
-    // its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated: rows that form no grid
-    // are refused, as SurfaceDefinition.fromPoints refuses them.
-    #surface(s: JsonValue, path: string, notes: readonly string[]): SurfaceDefinition {
+    // The title of a spec whose keys and version are known, and which names nothing of a chart of series beside a surface.
+    #begin(root: JsonObject): string {
+        known(root, '', rootKeys);
+        const version = jsonMember(root, 'version');
+        if (version === undefined) {
+            throw refuse('version', `version is missing: a Chart Spec says which version it is written in; this reader reads version ${String(chartSpecVersion)}.`);
+        }
+        if (!(version instanceof JsonNumber) || version.int32 !== chartSpecVersion) {
+            throw refuse('version', `version ${jsonRawText(version)} is not known: this reader reads version ${String(chartSpecVersion)}, and never reads a spec as the nearest version.`);
+        }
+        const title = optionalString(root, 'title', '');
+        if (jsonMember(root, 'surface') !== undefined) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'yScale', 'panelScales', 'panelHeights']) {
+                if (jsonMember(root, other) !== undefined) {
+                    throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
+                }
+            }
+        }
+        return title === undefined ? '' : title;
+    }
+
+    /** Reads a spec as far as the columns of its tables say, and none of their rows (ADR-0965). */
+    check(root: JsonValue): void {
+        const surface = isJsonObject(root) ? jsonMember(root, 'surface') : undefined;
+        if (!isJsonObject(root) || surface === undefined) {
+            this.read(root);
+            return;
+        }
+        this.#begin(root);
+        notesOf(root);
+        this.#surfaceAsked(surface, 'surface');
+    }
+
+    // A 3D surface (ADR-0274) as the spec asks for it, before a row is read: what no data would mend is refused here.
+    #surfaceAsked(s: JsonValue, path: string): SurfaceAsked {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -1975,26 +2035,60 @@ class Reader {
         const yFormat = optionalString(s, 'yFormat', path);
         const zFormat = optionalString(s, 'zFormat', path);
         defined(`${path}.zFormat`, () => { checkZCode(zFormat, zTitle); });
+        const asked = {
+            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat,
+            scaled: { zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) },
+        };
+        const trianglesElement = jsonMember(s, 'triangles');
+        if (trianglesElement === undefined) {
+            if (jsonMember(s, 'key') !== undefined) {
+                throw refuse(`${path}.key`, `${path}.key belongs to a mesh, whose triangles name its nodes; a grid's points stand at their x and y.`);
+            }
+            const interpolated = optionalColumn(s, 'interpolated', path, handle, table);
+            if (interpolated !== undefined && method === undefined) {
+                throw missing(path, 'method', 'a surface that marks values interpolated names the method they were made with, which the chart says (ADR-0257)');
+            }
+            return { ...asked, method, interpolated, mesh: undefined };
+        }
+        const at = `${path}.triangles`;
+        for (const gridOnly of ['interpolated', 'method']) {
+            if (jsonMember(s, gridOnly) !== undefined) {
+                throw refuse(`${path}.${gridOnly}`, `${path}.${gridOnly} belongs to a grid; a mesh's nodes are its values, and between them it is read linearly on its triangles, which it says.`);
+            }
+        }
+        const key = optionalColumn(s, 'key', path, handle, table);
+        if (key === undefined) {
+            throw missing(path, 'key', 'a triangle names its nodes by key, so the nodes say which column holds theirs');
+        }
+        if (!isJsonObject(trianglesElement)) {
+            throw refuse(at, `${at} is a JSON object.`);
+        }
+        known(trianglesElement, at, triangleKeys);
+        const triangleHandle = requiredString(trianglesElement, 'data', at, 'the Data Handle of the triangles\' table');
+        const triangleTable = this.#table(triangleHandle, `${at}.data`);
+        const corners = (['a', 'b', 'c'] as const).map(c => ({ key: c, column: requiredColumn(trianglesElement, c, at, triangleHandle, triangleTable) }));
+        for (const [scaleKey, scale] of [['xScale', xScale], ['yScale', yScale]] as const) {
+            if (scale === 'categories') {
+                throw refuse(`${path}.${scaleKey}`, `${path}.${scaleKey} "categories": a mesh's nodes are placed by their position, proportionally or logarithmically.`);
+            }
+        }
+        return { ...asked, method, interpolated: undefined, mesh: { at, key, handle: triangleHandle, table: triangleTable, corners } };
+    }
+
+    // The surface of the rows (ADR-0274): a grid they lie on, or the Consumer's triangles over keyed nodes (ADR-0311);
+    // its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated: rows that form no grid
+    // are refused, as SurfaceDefinition.fromPoints refuses them.
+    #surface(asked: SurfaceAsked, notes: readonly string[]): SurfaceDefinition {
+        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, method, interpolated, mesh } = asked;
         const rows = table.rowCount;
         const zs: (ChartValue | null)[] = [];
         for (let r = 0; r < rows; r++) {
             zs.push(valueOf(cell(table, z, r, handle), `${path}.z`, handle, r));
         }
-        const scaled = { zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) };
 
         let surface: SurfaceDefinition;
-        const trianglesElement = jsonMember(s, 'triangles');
-        if (trianglesElement !== undefined) {
-            const at = `${path}.triangles`;
-            for (const gridOnly of ['interpolated', 'method']) {
-                if (jsonMember(s, gridOnly) !== undefined) {
-                    throw refuse(`${path}.${gridOnly}`, `${path}.${gridOnly} belongs to a grid; a mesh's nodes are its values, and between them it is read linearly on its triangles, which it says.`);
-                }
-            }
-            const key = optionalColumn(s, 'key', path, handle, table);
-            if (key === undefined) {
-                throw missing(path, 'key', 'a triangle names its nodes by key, so the nodes say which column holds theirs');
-            }
+        if (mesh !== undefined) {
+            const { at, key, handle: triangleHandle, table: triangleTable, corners } = mesh;
             const nodes: SurfaceNode[] = [];
             const index = new Map<string, number>();
             for (let r = 0; r < rows; r++) {
@@ -2010,13 +2104,6 @@ class Reader {
                     z: elementAt(zs, r),
                 });
             }
-            if (!isJsonObject(trianglesElement)) {
-                throw refuse(at, `${at} is a JSON object.`);
-            }
-            known(trianglesElement, at, triangleKeys);
-            const triangleHandle = requiredString(trianglesElement, 'data', at, 'the Data Handle of the triangles\' table');
-            const triangleTable = this.#table(triangleHandle, `${at}.data`);
-            const corners = (['a', 'b', 'c'] as const).map(c => ({ key: c, column: requiredColumn(trianglesElement, c, at, triangleHandle, triangleTable) }));
             const triangles: SurfaceTriangle[] = [];
             for (let r = 0; r < triangleTable.rowCount; r++) {
                 const [a, b, c] = corners.map(corner => {
@@ -2031,11 +2118,6 @@ class Reader {
                     throw new Error('Internal: a triangle has three corners.');
                 }
                 triangles.push({ a, b, c });
-            }
-            for (const [scaleKey, scale] of [['xScale', xScale], ['yScale', yScale]] as const) {
-                if (scale === 'categories') {
-                    throw refuse(`${path}.${scaleKey}`, `${path}.${scaleKey} "categories": a mesh's nodes are placed by their position, proportionally or logarithmically.`);
-                }
             }
             // Every distinct position in order, as the mesh's axes hold them: a code that writes two alike is refused (ADR-0420).
             for (const [formatKey, code, title, positions] of [['xFormat', xFormat, xTitle, nodes.map(n => n.x)], ['yFormat', yFormat, yTitle, nodes.map(n => n.y)]] as const) {
@@ -2052,9 +2134,6 @@ class Reader {
                 notes, ...scaled,
             }));
         } else {
-            if (jsonMember(s, 'key') !== undefined) {
-                throw refuse(`${path}.key`, `${path}.key belongs to a mesh, whose triangles name its nodes; a grid's points stand at their x and y.`);
-            }
             const xs = gridValues(table, x, `${path}.x`, `${path}.xScale`, handle, xScale);
             const ys = gridValues(table, y, `${path}.y`, `${path}.yScale`, handle, yScale);
             const xIndex = new Map(xs.values.map((v, i) => [v, i]));
@@ -2062,10 +2141,6 @@ class Reader {
             const grid = ys.values.map(() => xs.values.map((): ChartValue | null => null));
             const marked = ys.values.map(() => xs.values.map(() => false));
             const taken = ys.values.map(() => xs.values.map(() => false));
-            const interpolated = optionalColumn(s, 'interpolated', path, handle, table);
-            if (interpolated !== undefined && method === undefined) {
-                throw missing(path, 'method', 'a surface that marks values interpolated names the method they were made with, which the chart says (ADR-0257)');
-            }
             for (let r = 0; r < rows; r++) {
                 const xOf = elementAt(xs.of, r);
                 const yOf = elementAt(ys.of, r);
@@ -3863,7 +3938,7 @@ function formOf({ path, own: { form }, series }: PlacedSeries): PriceForm | unde
 // values are, so a panel named for one is refused, and so is a chart none of whose panels could take it; a value at or below zero is the data's, and keeps its panel proportional with
 // a Note that says whose. An indicator's own panel is proportional unless the spec names it.
 function verticalScalesOf(root: JsonObject, placed: readonly PlacedSeries[], own: Readonly<Record<string, AxisScale>>): { readonly yScale?: AxisScale; readonly panelScales: Readonly<Record<string, AxisScale>> } {
-    const standing = (panel: string): PlacedSeries | undefined => placed.find(({ series: s }) => (s.panel ?? '') === panel && (s.kind === 'amount' || s.kind === 'amountPerPeriod' || s.kind === 'change' || s.stack !== undefined));
+    const standing = (panel: string): PlacedSeries | undefined => placed.find(({ series: s }) => (s.panel === undefined ? '' : s.panel) === panel && (s.kind === 'amount' || s.kind === 'amountPerPeriod' || s.kind === 'change' || s.stack !== undefined));
     const yScale = jsonMember(root, 'yScale') === undefined ? undefined : choice(root, 'yScale', '', valueScaleChoices, 'how the vertical axes place their values');
     const scales = jsonMember(root, 'panelScales');
     if (scales !== undefined && !isJsonObject(scales)) {
@@ -3879,7 +3954,7 @@ function verticalScalesOf(root: JsonObject, placed: readonly PlacedSeries[], own
     }));
     const panelScales = { ...own, ...said };
     if (yScale === 'logarithmic') {
-        const drawn = [...new Set(placed.map(p => p.series.panel ?? ''))].filter(panel => panelScales[panel] === undefined).map(standing);
+        const drawn = [...new Set(placed.map(({ series: { panel } }) => (panel === undefined ? '' : panel)))].filter(panel => panelScales[panel] === undefined).map(standing);
         const first = drawn[0];
         if (first !== undefined && !drawn.includes(undefined)) {
             throw refuse('yScale', `yScale "logarithmic" has no zero, and '${first.series.name}' in ${first.path} is drawn from it: leave yScale out, or name a kind that is read by its height alone, such as "level".`);

@@ -4,7 +4,7 @@
 import { decimalFromText } from '@ex-grid/data';
 import { describe, expect, it } from 'vitest';
 import { chartDataOf, type ChartData } from '../src/chart-data';
-import { ChartSpecRefusedError, readChartSpec } from '../src/spec';
+import { ChartSpecRefusedError, checkChartSpec, readChartSpec } from '../src/spec';
 
 const spec = JSON.stringify({
     version: 1, axis: { values: 'numbers' },
@@ -66,5 +66,31 @@ describe('the JSON', () => {
     it('ADR-0320: a member written twice is refused as text that is not JSON, which System.Text.Json reads as its last', () => {
         const twice = '{ "version": 1, "version": 1, "axis": { "values": "numbers" }, "series": [] }';
         expect(() => readChartSpec(twice, () => undefined)).toThrow(new ChartSpecRefusedError('', 'The Chart Spec is not JSON: The member \'version\' is written twice in one object.'));
+    });
+});
+
+const surfaceSpec = (over: object) => JSON.stringify({ version: 1, surface: { data: 'vols', x: 'tenor', y: 'delta', z: 'vol', zTitle: 'Volatility', ...over } });
+const seriesSpec = (over: object) => JSON.stringify({ version: 1, axis: { values: 'labels' }, series: [{ id: 'v', name: 'V', kind: 'amount', data: 'vols', x: 'tenor', y: 'vol', ...over }] });
+
+describe('a spec checked against its columns alone (ADR-0965)', () => {
+    // Columns whose rows would refuse any read: one position twice, and a text where a number is asked for.
+    const columns = chartDataOf([['tenor', ['1M', '1M']], ['delta', ['ATM', 'ATM']], ['vol', ['high', 'low']]]);
+    const table = (handle: string) => (handle === 'vols' ? columns : undefined);
+
+    it('ADR-0965: says nothing of rows, which it does not read', () => {
+        expect(() => { checkChartSpec(surfaceSpec({}), table); }).not.toThrow();
+        expect(() => { checkChartSpec(seriesSpec({}), table); }).not.toThrow();
+        expect(() => readChartSpec(surfaceSpec({}), table)).toThrow(ChartSpecRefusedError);
+    });
+
+    it.each([
+        ['surface.z', surfaceSpec({ z: 'price' }), 'surface.z: "vols" has no column "price"; its columns are tenor, delta, vol.'],
+        ['surface.data', surfaceSpec({ data: 'rates' }), 'surface.data "rates" is not known: '],
+        ['surface.zScale', surfaceSpec({ zScale: 'cubic' }), 'surface.zScale'],
+        ['series[0].y', seriesSpec({ y: 'price' }), 'series[0].y: "vols" has no column "price"; its columns are tenor, delta, vol.'],
+        ['series[0].data', seriesSpec({ data: 'rates' }), 'series[0].data "rates" is not known: '],
+    ])('ADR-0965: what no data would mend is refused at %s', (path, text, words) => {
+        expect(() => { checkChartSpec(text, table); }).toThrow(words);
+        expect(() => { checkChartSpec(text, table); }).toThrow(expect.objectContaining({ path }) as Error);
     });
 });

@@ -22,7 +22,7 @@ import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
 import { chartFigures, chartSummary } from './summary';
 import { contourNotes } from './contours';
-import { surfaceSummary } from './surface-mesh';
+import { surfaceFigures, surfaceSummary } from './surface-mesh';
 import { ChartRefusedError } from './values';
 
 /** What the tool answers the AI: the counterpart of C#'s `ChartSpecAnswer`. */
@@ -65,7 +65,7 @@ export function answerChartSpec(
     const surface = reading.surface;
     if (surface !== undefined) {
         const said = except(surface.allNotes, surface.notes).filter(n => !n.startsWith('Interpolated by'));
-        return { accepted: true, text: [surfaceSummary(surface, reading.title), ...said, ...(surface.flat ? contourNotes(surface) : [])].join(' '), reading };
+        return { accepted: true, text: [surfaceSummary(surface, reading.title), surfaceFigures(surface), ...said, ...(surface.flat ? contourNotes(surface) : [])].join(' '), reading };
     }
     const definition = reading.definition;
     let scene: ChartScene;

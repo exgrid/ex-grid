@@ -2,7 +2,9 @@
 // own mounts, ExGrid's createGrid, ExPivot's createPivot and ExChart's createChart, laid out as the Board's rows.
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
-import { ChartSync, createChart, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint } from '@ex-grid/chart';
+import {
+    ChartSync, createChart, createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint, type SurfaceHandle, type SurfaceOptions, type SurfaceView,
+} from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type CellAppearance, type GridChrome, type GridColumn, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { followPivotChart, type PivotChart, type PivotChartFollowing } from '@ex-grid/pivot-chart';
@@ -129,6 +131,8 @@ export interface BoardMounts {
     readonly pivot: (element: HTMLElement, options: PivotViewOptions) => PivotHandle;
     /** Draws a chart view into `element`. */
     readonly chart: (element: HTMLElement, options: ChartOptions) => ChartHandle;
+    /** Draws a chart view of a 3D surface or a contour map into `element` (ADR-0965); the family's own where it is left out. */
+    readonly surface?: (element: HTMLElement, options: SurfaceOptions) => SurfaceHandle;
     /** Draws a sheet view into `element`. */
     readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
 }
@@ -169,6 +173,12 @@ interface Mounted {
     readonly dress: () => void;
 }
 
+// What stands in a chart view's stage, drawn again with all its view now holds.
+interface Plotted {
+    readonly draw: () => void;
+    readonly destroy: () => void;
+}
+
 // A Sheet a Board drew, which the next Board draws its view of the same id with, so that its undo stack stays (ADR-0804).
 interface KeptSheet {
     readonly id: string;
@@ -203,6 +213,8 @@ export class BoardDrawing {
     // The Sheets drawn, and those of the Board before while the next is bound.
     #sheets: KeptSheet[] = [];
     #kept: KeptSheet[] = [];
+    // How each 3D surface was last turned, and the spec it was turned under: the reader's own, and no change of the Board, so it is no part of the Diff (ADR-0965).
+    readonly #turned = new Map<string, { readonly spec: string; readonly seen: SurfaceView }>();
     #keptLocale: string | undefined;
     // The Chart Sync each chart drawn is read and narrowed with, by its view's id (ADR-0932).
     #syncs: ReadonlyMap<string, ChartSync> = new Map();
@@ -956,6 +968,70 @@ export class BoardDrawing {
         refusal.setAttribute('role', 'alert');
         refusal.style.height = `${row.height}px`;
         const stage = made('div', 'ex-board-chart');
+        const chart = view.view.isSurface ? this.#surfaceIn(stage, view, row, cell, shares) : this.#seriesIn(stage, bound, view, row, cell, shares, () => { redraw(); });
+        const show = () => {
+            // The rows a link lets through are not a chart its spec draws: said in its place, never the chart of other
+            // rows (spine rule 1).
+            if (view.refusal === undefined) host.replaceChildren(stage);
+            else {
+                refusal.textContent = view.refusal;
+                host.replaceChildren(refusal);
+            }
+        };
+        show();
+        // Where the refusal stands in its place, what was read before is not drawn, and a surface that waits has read nothing yet.
+        const shownNow = () => ({ reading: view.refusal === undefined ? view.reading : undefined, refusal: view.refusal, width: this.#options.width, selected: view.selected });
+        let drawn = shownNow();
+        const drawAgain = () => {
+            drawn = shownNow();
+            chart.draw();
+            show();
+        };
+        const redraw = () => {
+            // Told of every narrowing on the Board: only one that reached this chart, what is selected in it, or another width, redraws it.
+            const now = shownNow();
+            if (now.reading === drawn.reading && now.refusal === drawn.refusal && now.width === drawn.width && now.selected === drawn.selected) return;
+            drawAgain();
+        };
+        return {
+            destroy: () => { chart.destroy(); },
+            redraw,
+            // Dressed again, it is drawn with all the Board now holds, so a width changed with the Chrome is not drawn twice.
+            dress: drawAgain,
+        };
+    }
+
+    // A 3D surface or a contour map (ADR-0965).
+    #surfaceIn(stage: HTMLElement, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number): Plotted {
+        const { id, spec } = view.view;
+        const before = this.#turned.get(id);
+        let seen = before?.spec === spec ? before.seen : null;
+        const options = (): SurfaceOptions => ({
+            definition: defined(view.reading.surface, `the surface of view '${id}'`),
+            title: view.reading.title,
+            width: this.#share(row, cell, shares),
+            height: row.height,
+            view: seen,
+            onViewChanged: next => {
+                seen = next;
+                this.#turned.set(id, { spec, seen });
+                draw();
+            },
+        });
+        const { surface: mount = createSurface } = this.#mounts;
+        let surface: SurfaceHandle | undefined;
+        const draw = (): void => {
+            // One that waits for a selection has nothing to draw yet, and says so in its place.
+            if (view.refusal !== undefined) return;
+            if (surface === undefined) surface = mount(stage, options());
+            else surface.update(options());
+        };
+        draw();
+        return { draw, destroy: () => { surface?.destroy(); } };
+    }
+
+    // A chart of series: what its reader hides, narrows, opens and selects in it is told to the Board, and `redraw` draws it again where that reached it.
+    #seriesIn(stage: HTMLElement, bound: BoundBoard, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number, redraw: () => void): Plotted {
         const id = view.view.id;
         const linked = bound.board.links.some(link => link.from === id);
         const sync = this.#syncs.get(id);
@@ -985,35 +1061,7 @@ export class BoardDrawing {
             };
         };
         const chart = this.#mounts.chart(stage, options());
-        const show = () => {
-            // The rows a link lets through are not a chart its spec draws: said in its place, never the chart of other
-            // rows (spine rule 1).
-            if (view.refusal === undefined) host.replaceChildren(stage);
-            else {
-                refusal.textContent = view.refusal;
-                host.replaceChildren(refusal);
-            }
-        };
-        show();
-        const shownNow = () => ({ reading: view.reading, refusal: view.refusal, width: this.#options.width, selected: view.selected });
-        let drawn = shownNow();
-        const drawAgain = () => {
-            drawn = shownNow();
-            chart.update(options());
-            show();
-        };
-        const redraw = () => {
-            // Told of every narrowing on the Board: only one that reached this chart, what is selected in it, or another width, redraws it.
-            const now = shownNow();
-            if (now.reading === drawn.reading && now.refusal === drawn.refusal && now.width === drawn.width && now.selected === drawn.selected) return;
-            drawAgain();
-        };
-        return {
-            destroy: () => { chart.destroy(); },
-            redraw,
-            // Dressed again, it is drawn with all the Board now holds, so a width changed with the Chrome is not drawn twice.
-            dress: drawAgain,
-        };
+        return { draw: () => { chart.update(options()); }, destroy: () => { chart.destroy(); } };
     }
 
     // A Sheet of the Board before that shows this view now, and whether it does: as it is, or with what the Board changes done on

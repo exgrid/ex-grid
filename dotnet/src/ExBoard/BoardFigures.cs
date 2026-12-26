@@ -281,6 +281,8 @@ public static partial class BoardSpec
             return $": {Elsewhere}";
         if (view.Refusal is { } refusal)
             return $": not drawn. {OneLine(refusal)}";
+        if (view.Reading.Surface is { } surface)
+            return $": {OneLine(SurfaceMesh.Figures(surface))}";
         var definition = view.Reading.Definition;
         IReadOnlyList<string> lines;
         try

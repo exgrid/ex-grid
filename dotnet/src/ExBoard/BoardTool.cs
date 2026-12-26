@@ -587,6 +587,10 @@ public static partial class BoardSpec
                     parts.Add($"filtered by {And(layout.Filters.Select(f => PlacedAs(layout, f.Field)))}");
                 parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(Summarized))}");
                 return $"{named} is a pivot of {(pivot.Source is { } snapshot ? Count(snapshot.Snapshot.RowCount, "row") : "a report")} of {pivot.Input}: {string.Join("; ", parts)}.";
+            case BoundChartView { Refusal: not null, Waits: { } waits }:
+                return $"{named} is a chart, a 3D surface drawn once a selection narrows its rows, and until then in its place: {waits.Shown} Every row together is refused: {waits.Reason}";
+            case BoundChartView { Reading: { Surface: { } surface, Title: var surfaceTitle } }:
+                return $"{named} is a chart. {SurfaceMesh.Summary(surface, surfaceTitle, null)}";
             case BoundChartView chart:
                 ChartScene scene;
                 try

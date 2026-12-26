@@ -91,6 +91,8 @@ class BoardViews {
                     update: { value: (next: ChartOptions) => { chart.update(chartDressed(next, dressed)); }, enumerable: true },
                 })) as ChartHandle;
             },
+            // A surface has no slots of its own (ADR-0965).
+            ...(family.surface === undefined ? {} : { surface: family.surface }),
             // A sheet's slots are its grid's, the Board's grid Chrome's (ADR-0800): they hold and hand back through the Sheet.
             sheet: (element: HTMLElement, options: SheetOptions) => {
                 const view: ViewOfSlots = { kind: 'sheet', handle: undefined, early: [] };

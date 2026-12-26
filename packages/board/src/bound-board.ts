@@ -37,7 +37,7 @@ import {
 import { boardValueOf, declaredChartData, gridValueOf, valueOfChart } from './snapshot-values';
 import { defined, elementAt, messageOf } from './must';
 import { taggedFilter } from './tagged-filter';
-import { quoted } from './words';
+import { and, quoted } from './words';
 
 /** What a grid's selection is read by: its rectangles, in the rows the grid shows; a {@link @ex-grid/core#GridSelection} is one. */
 export type SelectedRows = Pick<GridSelection, 'ranges'>;
@@ -255,13 +255,18 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
                 return new BoundPivotView(view, shape, undefined, source.pivot([]));
             }
             case 'chart': {
+                const whole = view.isSurface ? view.data.find(name => held.has(name)) : undefined;
+                if (whole !== undefined) {
+                    throw new BoardRefusedError(`views[${i}].chart`, `Input '${whole}' is held on a server, and a 3D surface stands on every row of its grid, which no source thins: bind it to a Snapshot.`);
+                }
                 const unthinned = view.data.find(name => held.has(name) && held.get(name)?.thin === undefined);
                 if (unthinned !== undefined) {
                     throw new BoardRefusedError(`views[${i}].chart`, `Input '${unthinned}' is held on a server, and its source thins no chart's points (BoardSource.thin).`);
                 }
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 if (view.data.some(name => held.has(name))) return new BoundChartView(view, undefined);
-                return new BoundChartView(view, readChart(view, bound, inputs, `views[${i}].chart`, undefined, []));
+                return view.isSurface ? surfaceOf(board, view, bound, inputs, `views[${i}].chart`)
+                    : new BoundChartView(view, readChart(view, bound, inputs, `views[${i}].chart`, undefined, []));
             }
             case 'pivotChart': return new BoundPivotChartView(view);
             case 'figure': {
@@ -363,6 +368,26 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
     // What the user had gone into is read, and narrows by its links, once the Board that holds them is made (ADR-0937).
     for (const view of views) if (view.kind === 'chart' && view.opened.length > 0) made.drawChart(view);
     return { board: made, thinned, figures: figures.filter(figure => figure.served) };
+}
+
+// A surface over every row (ADR-0965), or, where those stand on no one grid and a link narrows it, as one table holds the surfaces of many currency pairs, one that waits for a
+// selection. That one would draw it is seen from the rows alike to the first: where they cannot be drawn either, the Board is refused.
+function surfaceOf(board: BoardReading, view: BoardChartView, bound: ReadonlyMap<string, Snapshot>, inputs: ReadonlyMap<string, BoardInput>, path: string): BoundChartView {
+    try {
+        return new BoundChartView(view, readChart(view, bound, inputs, path, undefined, []));
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- refused again below unless a selection mends it, and said until one does
+        const links = board.links.filter(link => link.to.includes(view.id));
+        const [first] = view.data;
+        if (!(error instanceof BoardRefusedError) || links.length === 0 || first === undefined || heldData(bound, first).rowCount === 0) throw error;
+        const held = heldData(bound, first);
+        const alike = links.map(({ on }) => new LinkCondition(on, [on.map(name => valueAt(held.column(name), 0))]));
+        readChart(view, bound, inputs, path, name => narrowedPositions(heldData(bound, name), alike), []);
+        const from = [...new Set(links.map(link => link.from))].map(id => board.views.find(one => one.id === id));
+        return new BoundChartView(view, undefined, Object.freeze({
+            shown: `Select in ${and(from.map(one => `"${one === undefined || one.title === '' ? String(one?.id) : one.title}"`))} to draw this surface.`,
+            reason: error.message,
+        }));
+    }
 }
 
 // A chart read through its sources holds the points they kept and no rows, so of a point it knows its place alone (ADR-0936).
@@ -1254,19 +1279,24 @@ export class BoundBoard {
             return;
         }
         const conditions = this.narrowingOf(id);
-        const { whole } = view;
+        const { waits } = view;
+        if (conditions.length === 0 && waits !== undefined) {
+            view.refuse(waits.shown);
+            return;
+        }
         if (conditions.length === 0 && view.opened.length === 0 && !view.isDated) {
-            view.read(whole);
+            view.read(view.whole);
             return;
         }
         const path = `views[${this.board.views.findIndex(v => v.id === id)}].chart`;
         try {
-            // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
-            view.read(readChart(view.view, this.#read, this.#inputs, path,
-                conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.#read, name), conditions), view.opened).withLooksOf(whole));
+            const reading = readChart(view.view, this.#read, this.#inputs, path,
+                conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.#read, name), conditions), view.opened);
+            // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936). A surface has none.
+            view.read(reading.surface === undefined ? reading.withLooksOf(view.whole) : reading);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a chart its spec cannot draw from the rows let through says why in its place (spine rule 1)
             if (!(error instanceof BoardRefusedError)) throw error;
-            view.refuse(`${error.path}: ${error.message}`);
+            view.refuse(waits === undefined ? `${error.path}: ${error.message}` : `${waits.shown} What is selected now cannot be drawn: ${error.message}`);
         }
     }
 
@@ -1849,21 +1879,25 @@ export class BoundChartView {
     readonly #whole: ChartSpecReading | undefined;
     /** @internal Whether the user has filled in a value of an input it reads since the Board was bound (ADR-0806), so that the whole is read again. */
     isDated = false;
+    /** @internal Of a surface no one grid holds every row of, until a selection narrows it (ADR-0965): what is said in its place, and why the whole is not drawn. */
+    readonly waits: { readonly shown: string; readonly reason: string } | undefined;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}: read, or, through its sources, read before the
      * Board is handed back. */
-    constructor(view: BoardChartView, reading: ChartSpecReading | undefined) {
+    constructor(view: BoardChartView, reading: ChartSpecReading | undefined, waits?: { readonly shown: string; readonly reason: string }) {
         this.view = view;
         this.#reading = reading;
         this.#whole = reading;
-        this.thinned = reading === undefined;
+        this.waits = waits;
+        this.refusal = waits?.shown;
+        this.thinned = reading === undefined && waits === undefined;
         this.range = rangeShown(undefined, view.shows);
     }
 
     /** @internal The chart of every row, as they stood when the Board was bound. */
     get whole(): ChartSpecReading {
         const whole = this.#whole;
-        if (whole === undefined) throw new Error(`Internal: chart '${this.view.id}' is read through its sources, which hold the whole.`);
+        if (whole === undefined) throw new Error(`Internal: chart '${this.view.id}' has no whole: it is read through its sources, or waits for a selection.`);
         return whole;
     }
 

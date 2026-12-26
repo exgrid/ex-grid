@@ -89,3 +89,7 @@ another as the surface turns:
 
 A surface answers where its values stand; it is poor at which places have one value. Every surface now has a button that shows it from straight above, as a **Contour Map**, and back: lines at round values over bands of colour, each
 line with its value. The definition may say it is seen so first, and the 3D form is as it was ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).
+
+## In a Board, 2026-12-26
+
+A Board draws a surface as one of its views, without its slices, and one whose rows hold the surfaces of many waits for the selection that names one ([ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md)). A surface's answer to an AI also says where it is lowest and highest.

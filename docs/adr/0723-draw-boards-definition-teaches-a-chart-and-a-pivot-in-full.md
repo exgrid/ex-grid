@@ -68,6 +68,8 @@ trial below is of the definition as it was.)*
   Until then there were three copies: the TypeScript text, the C# text, and `tests/cases/board/tools.json`, which held
   the two to itself. None could move alone, but the definition had grown to some 71,000 characters, and each of the 69
   commits that had changed it was made in all three by hand, a chart's definition in `ChartSpec.cs` as well.
+- *2026-12-26:* with the scales of a chart's vertical axes ([ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md)) and the 3D surface ([ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md)), `draw_board`'s definition is some
+  91,800 characters. The surface's words are in the shared file now, and `draw_chart` reads them from there.
 
 ## How it was checked
 

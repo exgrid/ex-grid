@@ -560,5 +560,45 @@
       "column": { "type": "string", "description": "The column of one value a point, never negative." },
       "title": { "type": "string", "description": "What the values are; by default the column's name." }
     }
+  },
+  "surface": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["data", "x", "y", "z"],
+    "description": "A 3D surface, in place of axis and series: a value at each x and y, on a grid the rows lie on, or on the Consumer's triangles. Nothing is interpolated.",
+    "properties": {
+      "data": { "type": "string", "description": "The Data Handle of the table of its points, or its nodes." },
+      "x": { "type": "string", "description": "The column of each point's x." },
+      "y": { "type": "string", "description": "The column of each point's y." },
+      "z": { "type": "string", "description": "The column of each point's value; null is a hole." },
+      "xTitle": { "type": "string", "description": "What x is; by default its column's name." },
+      "yTitle": { "type": "string", "description": "What y is; by default its column's name." },
+      "zTitle": { "type": "string", "description": "What the values are; by default their column's name." },
+      "xScale": { "enum": ["categories", "proportional", "logarithmic"], "description": "How x values are placed: a grid's evenly by default, a mesh's proportionally." },
+      "yScale": { "enum": ["categories", "proportional", "logarithmic"], "description": "How y values are placed." },
+      "zScale": { "enum": ["proportional", "logarithmic"], "description": "How the values are placed up." },
+      "centre": { "type": "number", "description": "The value the colours diverge from, such as 0 for a P&L; without it they run from the lowest value to the highest." },
+      "flat": { "type": "boolean", "description": "True shows it as a contour map first: a line at each round value over bands of colour, x across and y up, where a value is read more exactly than off a turned surface." },
+      "contours": { "type": "array", "items": { "type": "number" }, "minItems": 1, "description": "The values the contour lines are drawn at, rising, such as a limit; without it round ones." },
+      "method": { "type": "string", "description": "The method the capability interpolated values with, which the chart says; never one the chart applies." },
+      "interpolated": { "type": "string", "description": "A grid's column of true where a value was interpolated by the method; without it every value is." },
+      "key": { "type": "string", "description": "A mesh's column of node keys, which its triangles name." },
+      "triangles": { "$ref": "#/$defs/triangles" },
+      "xFormat": { "type": "string", "description": "An Excel format code the x values are written by, such as 0% or mmm yyyy." },
+      "yFormat": { "type": "string", "description": "An Excel format code the y values are written by." },
+      "zFormat": { "type": "string", "description": "An Excel number format code the values are written by, such as 0.0%." }
+    }
+  },
+  "triangles": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["data", "a", "b", "c"],
+    "description": "A mesh's triangles, from a table of their own, each naming three nodes by key; each is drawn flat through its corners.",
+    "properties": {
+      "data": { "type": "string", "description": "The Data Handle of the triangles' table." },
+      "a": { "type": "string", "description": "Its column of each triangle's first node." },
+      "b": { "type": "string", "description": "Its column of the second." },
+      "c": { "type": "string", "description": "Its column of the third." }
+    }
   }
 }

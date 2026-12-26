@@ -249,7 +249,8 @@ internal static class BoardSight
     // The names of a chart's categories that are not written under it, beside it where they run down, around it where they stand around a middle, or on it where they stand on a map, for want of room.
     private static List<string> ChartSight(BoundChartView view, int px, double height)
     {
-        if (view.Thinned || view.Refusal is not null)
+        // A surface's axes are written as far as they have room for, as its picture is turned (ADR-0965).
+        if (view.Thinned || view.Refusal is not null || view.View is BoardChartView { IsSurface: true })
             return [];
         var definition = view.Reading.Definition;
         // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.

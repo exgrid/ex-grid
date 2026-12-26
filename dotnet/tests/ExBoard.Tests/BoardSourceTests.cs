@@ -357,6 +357,16 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal("views[0].chart", refused.Path);
     }
 
+    [Fact] // ADR-0965: a surface stands on every row of its grid, so one over a server input is refused by path, though its source thins
+    public async Task A_surface_over_a_server_input_is_refused()
+    {
+        var server = new Server();
+        var refused = await Assert.ThrowsAsync<BoardRefusedException>(() => Bind(Board("""{"id": "smile", "chart": {"version": 1, "surface": {"data": "trades", "x": "desk", "y": "day", "z": "pnl"}}}"""), server));
+        Assert.Equal("views[0].chart", refused.Path);
+        Assert.Equal("Input 'trades' is held on a server, and a 3D surface stands on every row of its grid, which no source thins: bind it to a Snapshot.", refused.Message);
+        Assert.Empty(server.Charted);
+    }
+
     [Fact] // ADR-0344: what a thinned point cannot stand for is refused at binding, by the view's path
     public async Task A_chart_spec_a_source_cannot_draw_is_refused_by_path()
     {

@@ -202,10 +202,11 @@ describe('a Chart Spec as a Board of one view (ADR-0320 as rewritten by ADR-0340
         expect(refused.message.startsWith(message)).toBe(true);
     });
 
-    it('refuses a spec of a 3D surface by its path, rather than drawing it as no chart', () => {
+    it('takes a spec of a 3D surface, checked against its columns before any data is bound (ADR-0965)', () => {
         const surface = '{"version": 1, "surface": {"data": "h-trades", "x": "desk", "y": "day", "z": "pnl"}}';
-        const refused = refusedBy(() => boardOfChart(surface, tables(held())));
-        expect(refused.path).toBe('surface');
-        expect(refused.message).toContain('ExSurface');
+        expect(boardOfChart(surface, tables(held())).views).toEqual([expect.objectContaining({ kind: 'chart', isSurface: true, data: ['h-trades'], series: [] })]);
+
+        const refused = refusedBy(() => boardOfChart(surface.replace('"pnl"', '"vol"'), tables(held())));
+        expect([refused.path, refused.message]).toEqual(['surface.z', 'surface.z: "h-trades" has no column "vol"; its columns are day, pnl, desk.']);
     });
 });

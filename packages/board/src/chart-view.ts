@@ -3,11 +3,7 @@
 // declarations alone so that a column an input does not declare is refused with the rest of the Board.
 
 import { BoardRefusedError, isJsonArray, isJsonObject, jsonMember, jsonRawText, type DataShape, type JsonObject, type JsonValue } from '@ex-grid/data';
-import { ChartSpecRefusedError, readChartSpec, type AxisValues, type ChartData, type ChartPeriod } from '@ex-grid/chart';
-
-/** Said where a Board's chart is a Chart Spec of a 3D surface. */
-export const surfaceRefusal =
-    "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.";
+import { checkChartSpec, ChartSpecRefusedError, readChartSpec, type AxisValues, type ChartData, type ChartPeriod } from '@ex-grid/chart';
 
 /** What a series of a chart view reads its points from (ADR-0936). */
 export interface BoardChartSeries {
@@ -23,14 +19,28 @@ export interface ChartViewReads {
     readonly series: readonly BoardChartSeries[];
     readonly axis: AxisValues | undefined;
     readonly shows: ChartPeriod | undefined;
+    readonly isSurface: boolean;
 }
 
 /** Reads a chart view's spec standing at `path`. */
 export function readChartView(spec: JsonValue, path: string, shape: (name: string) => DataShape | undefined): ChartViewReads {
     if (!isJsonObject(spec)) throw new BoardRefusedError(path, 'A chart is a Chart Spec, an object.');
-    // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
-    if (jsonMember(spec, 'surface') !== undefined) throw new BoardRefusedError(`${path}.surface`, surfaceRefusal);
     const data: string[] = [];
+    const tables = (name: string): ChartData | undefined => {
+        const declared = shape(name);
+        return declared === undefined ? undefined : declarationOf(declared);
+    };
+    const surface = jsonMember(spec, 'surface');
+    if (surface !== undefined) {
+        // A surface stands on the rows' own grid, which a declaration has none of: its columns are checked, and its rows once they are bound (ADR-0965).
+        if (isJsonObject(surface)) {
+            checkData(surface, `${path}.surface`, shape, data);
+            const triangles = jsonMember(surface, 'triangles');
+            if (isJsonObject(triangles)) checkData(triangles, `${path}.surface.triangles`, shape, data);
+        }
+        inBoard(path, () => { checkChartSpec(jsonRawText(spec), tables); });
+        return Object.freeze({ data: Object.freeze(data), series: Object.freeze([]), axis: undefined, shows: undefined, isSurface: true });
+    }
     const series = jsonMember(spec, 'series');
     if (isJsonArray(series)) {
         series.forEach((one, i) => {
@@ -67,16 +77,7 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             if (isJsonObject(table)) checkData(table, `${path}.map.${key}`, shape, data);
         }
     }
-    let shows: ChartPeriod | undefined;
-    try {
-        ({ shows } = readChartSpec(jsonRawText(spec), name => {
-            const declared = shape(name);
-            return declared === undefined ? undefined : declarationOf(declared);
-        }));
-    } catch (error) {
-        if (!(error instanceof ChartSpecRefusedError)) throw error;
-        throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
-    }
+    const { shows } = inBoard(path, () => readChartSpec(jsonRawText(spec), tables));
     // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
     const read = (isJsonArray(series) ? series : []).flatMap((one): BoardChartSeries[] => {
         const from = isJsonObject(one) ? jsonMember(one, 'data') : undefined;
@@ -90,8 +91,18 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
     const values = isJsonObject(axis) && isAlong ? jsonMember(axis, 'values') : undefined;
     return Object.freeze({
         data: Object.freeze(data), series: Object.freeze(read), axis: values === 'dates' || values === 'numbers' || values === 'labels' ? values : undefined,
-        shows,
+        shows, isSurface: false,
     });
+}
+
+// What the Chart Spec's reader refuses, refused by the Board where the spec stands in it.
+function inBoard<T>(path: string, read: () => T): T {
+    try {
+        return read();
+    } catch (error) {
+        if (!(error instanceof ChartSpecRefusedError)) throw error;
+        throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
+    }
 }
 
 /** An input's declared columns as a table of no rows. */

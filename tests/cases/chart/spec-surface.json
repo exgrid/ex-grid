@@ -259,6 +259,10 @@
         {
           "at": "answer.text",
           "has": "with 1 hole"
+        },
+        {
+          "at": "answer.text",
+          "has": "Lowest 7.9 at Tenor 1W, delta 50; highest 9 at Tenor 1Y, delta 25."
         }
       ]
     },

@@ -296,6 +296,30 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="A 3D surface in a Board">
+        <p>
+            A chart view whose Chart Spec holds <code>surface</code> draws a <a href="exchart/surface">3D surface</a> in its place in the
+            Board: a value at each of two things at once, such as a volatility by tenor and delta. <code>"flat": true</code> shows it from
+            above as a <a href="exchart/surface#read-from-above-as-a-contour-map">contour map</a> first, as the P&amp;L below is.
+        </p>
+        <p>
+            <strong>One input may hold the surfaces of many</strong>, a row a currency pair, tenor and delta. No surface is all of them at
+            once, so a <a href="exboard#links-narrow-by-values">link</a> narrows it to one, and until something is selected the Board says in
+            its place where to select. The answer tells an AI the same, and why the rows together are refused, so that a link that names a
+            column too few is seen there. Where one pair's rows would form no grid either, the call is refused.
+        </p>
+        <DocsExample Title="The volatilities of the pair you select" Builtin="typeof(SurfaceBoardBuiltin)" Mud="typeof(SurfaceBoardMud)"
+                     Files="@(["Examples/Board/SurfaceBoard.cs"])">
+            Click <em>EURUSD</em>, turn its surface, and click <em>USDJPY</em>: the other pair is seen from the same side. Take
+            <code>"links"</code> out of the call and leave the field to read the refusal.
+        </DocsExample>
+        <p>
+            The answer ends with where each surface drawn is lowest and highest. A surface in a Board draws no slices beside it, no link
+            starts at it, and how it was turned is kept while the Board draws the same one, but is no change of the user's in the Board
+            Diff. Its input is bound to a Snapshot, never held on a server, since it stands on every row of its grid.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Slicers for the whole Board">
         <p>
             A link that says <code>"by": "filters"</code> narrows by what its pivot is filtered to, not by the cells
