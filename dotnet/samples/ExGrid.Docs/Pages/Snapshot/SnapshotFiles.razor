@@ -1,0 +1,72 @@
+@page "/data/files"
+@using ExGrid.Docs.Examples.Snapshot
+@using ExGrid.Docs.Pages.Pivot
+
+
+<DocsPage Product="ExGrid.Data" Title="File formats"
+          Lead="Every kind of file the family reads and writes, which part does it, and one page that opens each.">
+
+    <DocsSection Title="What is read and written">
+        <p>
+            A file of data is read into a <a href="data">Snapshot</a>, which ExPivot reports on, ExBoard draws and a grid
+            shows. A workbook is opened by ExSheet as a workbook, with its formulas and formats.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>Format</th><th>Read</th><th>Written</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Apache Arrow, Feather<br /><code>.arrow</code>, <code>.arrows</code>, <code>.feather</code></td>
+                    <td>Into a Snapshot, uncompressed or packed with LZ4 or ZSTD: <a href="data/arrow"><code>ExGrid.Data.Arrow</code>, <code>@@ex-grid/data</code></a></td>
+                    <td>A Snapshot, as a stream: the same</td>
+                </tr>
+                <tr>
+                    <td>CSV and other separated text<br /><code>.csv</code>, <code>.tsv</code></td>
+                    <td>Into a Snapshot, under a declared Schema: <a href="data#from-a-csv--under-a-schema"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a></td>
+                    <td>An ExPivot report, an ExChart chart's values</td>
+                </tr>
+                <tr>
+                    <td>JSON</td>
+                    <td>An array of objects, one a row, for a Board's input: <a href="exboard">ExBoard</a></td>
+                    <td>A View State, a Pivot Layout, a Sheet Document</td>
+                </tr>
+                <tr>
+                    <td>Excel workbook<br /><code>.xlsx</code></td>
+                    <td><a href="exsheet/xlsx">By ExSheet</a>, as a workbook</td>
+                    <td>An ExSheet workbook, an ExPivot report</td>
+                </tr>
+                <tr>
+                    <td>A database's result</td>
+                    <td>Into a Snapshot, from a <code>DbDataReader</code> on a .NET server: <a href="data"><code>ExGrid.Data</code></a></td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            Every read is of the whole file or of none of it. A value that cannot be held exactly, a file cut short or one
+            damaged on the way is refused, saying what and where, because a total over part of a file looks like any other
+            total.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Opening a file">
+        <p>
+            The two files here hold the same trades. Each says for itself how it is packed, so nothing has to be declared.
+            A file you choose is read by the page and goes nowhere.
+        </p>
+        <DocsExample Builtin="typeof(OpenDataFile)" Mud="typeof(OpenDataFileMud)"
+                     Files="@(["Examples/Snapshot/DataFiles.cs", "Examples/Snapshot/SnapshotGrid.cs"])">
+            Hold the pointer over a button to see the line of Python that wrote the file.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Files you did not write">
+        <p>
+            A packed file can be small and hold much: ZSTD writes a long run of one byte in a few. Before it gives a packed
+            buffer any memory, <code>@@ex-grid/data</code> adds up what its blocks can hold, and refuses a buffer that claims
+            more. A buffer that truly holds more than you want to take is still unpacked, up to 2 GB, so check the size of a
+            file you did not write before you hand it over, and read it where running out of memory harms nobody else.
+        </p>
+    </DocsSection>
+</DocsPage>

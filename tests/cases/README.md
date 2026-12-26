@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -656,6 +656,16 @@ An `arrowShape` case names a stream and gives its `shape`, each column's `name` 
 written), and the schema's `metadata` whole — and `written`, the path of what `@ex-grid/data` wrote.
 Each runner writes the Snapshot, holds the schema to `expect`, reads it back as the Snapshot it was, and
 reads `written` the same way.
+
+## `unpack`
+
+What LZ4 and ZSTD packed, unpacked ([ADR-1000](../../docs/adr/1000-a-file-packed-with-lz4-or-zstd-is-unpacked-by-the-package-itself.md)),
+under `compression/`: xUnit runs them against ExGrid.Data.Arrow (`dotnet/tests/ExGrid.Data.Arrow.Tests/Cases/UnpackCaseTests.cs`)
+and Vitest against `@ex-grid/data` (`packages/data/test/unpack-cases.test.ts`); both stay. `packed/` holds the
+bytes, which the codecs' own libraries packed (`make_files.py`).
+
+A case names its `codec` (`zstd` or `lz4Frame`), its `packed` bytes and the `size` the file around them says they unpack to, and gives
+the `sha256` of what they are, or `refused`, the reason.
 
 ## `changeBatch`
 

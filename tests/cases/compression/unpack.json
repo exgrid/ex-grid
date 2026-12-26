@@ -1,0 +1,251 @@
+{
+  "about": "What LZ4 and ZSTD packed, unpacked (ADR-1000): the bytes by their length and SHA-256, or the reason they are refused.",
+  "kind": "unpack",
+  "cases": [
+    {
+      "name": "ADR-1000: a ZSTD frame of nothing unpacks to nothing",
+      "codec": "zstd",
+      "packed": "packed/empty.zst",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "ADR-1000: ZSTD keeps bytes that do not shrink as they are, and they are read as they are",
+      "codec": "zstd",
+      "packed": "packed/noise.zst",
+      "size": 3000,
+      "sha256": "310ad9ab4a0349b3ea3c3d3fefcfaba857b1788cb2de7ace39d31723811b79ff"
+    },
+    {
+      "name": "ADR-1000: a long run of one byte unpacks from ZSTD over several blocks",
+      "codec": "zstd",
+      "packed": "packed/zeros.zst",
+      "size": 400000,
+      "sha256": "946cc2661d32ad837bd22fb051ee47ed6012e33a6db1617870fec60691ed7f09"
+    },
+    {
+      "name": "ADR-1000: lines of text packed by ZSTD at level -5 unpack",
+      "codec": "zstd",
+      "packed": "packed/rows--5.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: lines of text packed by ZSTD at level 1 unpack",
+      "codec": "zstd",
+      "packed": "packed/rows-1.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: lines of text packed by ZSTD at level 3 unpack",
+      "codec": "zstd",
+      "packed": "packed/rows-3.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: lines of text packed by ZSTD at level 19 unpack",
+      "codec": "zstd",
+      "packed": "packed/rows-19.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: whole numbers packed by ZSTD unpack, a match beginning in the block before",
+      "codec": "zstd",
+      "packed": "packed/numbers.zst",
+      "size": 160000,
+      "sha256": "df2547c8e63bb6beaa734bd91fdb461f23a9539f8972e5cc9757f76cc9f5901d"
+    },
+    {
+      "name": "ADR-1000: bytes with no repeats and uneven odds unpack from ZSTD, by their literals' codes alone",
+      "codec": "zstd",
+      "packed": "packed/skewed.zst",
+      "size": 6000,
+      "sha256": "fa107364f197ed11540fb997bf1f35d5f0ebfe4c1257e21ea0cb92ed6dbc1472"
+    },
+    {
+      "name": "ADR-1000: a few bytes unpack from ZSTD",
+      "codec": "zstd",
+      "packed": "packed/short.zst",
+      "size": 19,
+      "sha256": "6e7b9f8c0ae3355ab67d429894522b748915290e10e1e0ce465f1e22ca22dbd1"
+    },
+    {
+      "name": "ADR-1000: a ZSTD frame that carries a checksum is held to it, and matches",
+      "codec": "zstd",
+      "packed": "packed/summed.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: a ZSTD frame that does not say its length unpacks",
+      "codec": "zstd",
+      "packed": "packed/unsized.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: ZSTD frames one after another unpack as one, and a skippable frame between them is passed over",
+      "codec": "zstd",
+      "packed": "packed/several.zst",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: ZSTD that does not match its checksum is refused",
+      "codec": "zstd",
+      "packed": "packed/broken-sum.zst",
+      "size": 17648,
+      "refused": "what it holds does not match its checksum"
+    },
+    {
+      "name": "ADR-1000: ZSTD cut short is refused",
+      "codec": "zstd",
+      "packed": "packed/cut.zst",
+      "size": 17648,
+      "refused": "it ends early"
+    },
+    {
+      "name": "ADR-1000: bytes that are not ZSTD are refused as that",
+      "codec": "zstd",
+      "packed": "packed/not.zst",
+      "size": 100,
+      "refused": "it does not begin as a ZSTD frame does"
+    },
+    {
+      "name": "ADR-1000: ZSTD that holds fewer bytes than the file says is refused",
+      "codec": "zstd",
+      "packed": "packed/longer.zst",
+      "size": 5,
+      "refused": "it does not hold the 5 bytes it is said to"
+    },
+    {
+      "name": "ADR-1000: ZSTD that holds more bytes than the file says is refused",
+      "codec": "zstd",
+      "packed": "packed/shorter.zst",
+      "size": 2999,
+      "refused": "it holds more than it is said to"
+    },
+    {
+      "name": "ADR-1000: a length ZSTD's blocks cannot hold is refused before it is given any memory",
+      "codec": "zstd",
+      "packed": "packed/bomb.zst",
+      "size": 2000000000,
+      "refused": "it does not hold the 2000000000 bytes it is said to"
+    },
+    {
+      "name": "ADR-1000: ZSTD that needs a dictionary is refused, saying so",
+      "codec": "zstd",
+      "packed": "packed/dictionary.zst",
+      "size": 4000,
+      "refused": "its ZSTD frame needs a dictionary it does not carry"
+    },
+    {
+      "name": "ADR-1000: an LZ4 frame of nothing unpacks to nothing",
+      "codec": "lz4Frame",
+      "packed": "packed/empty.lz4",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "ADR-1000: an LZ4 block left as it is is read as it is",
+      "codec": "lz4Frame",
+      "packed": "packed/noise.lz4",
+      "size": 3000,
+      "sha256": "310ad9ab4a0349b3ea3c3d3fefcfaba857b1788cb2de7ace39d31723811b79ff"
+    },
+    {
+      "name": "ADR-1000: a long run of one byte unpacks from LZ4 over several blocks",
+      "codec": "lz4Frame",
+      "packed": "packed/zeros.lz4",
+      "size": 400000,
+      "sha256": "946cc2661d32ad837bd22fb051ee47ed6012e33a6db1617870fec60691ed7f09"
+    },
+    {
+      "name": "ADR-1000: lines of text packed by LZ4 unpack",
+      "codec": "lz4Frame",
+      "packed": "packed/rows.lz4",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: an LZ4 block that repeats bytes of the block before unpacks",
+      "codec": "lz4Frame",
+      "packed": "packed/linked.lz4",
+      "size": 160000,
+      "sha256": "df2547c8e63bb6beaa734bd91fdb461f23a9539f8972e5cc9757f76cc9f5901d"
+    },
+    {
+      "name": "ADR-1000: LZ4 blocks that stand apart unpack",
+      "codec": "lz4Frame",
+      "packed": "packed/apart.lz4",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: an LZ4 frame that carries checksums and its length is held to them, and matches",
+      "codec": "lz4Frame",
+      "packed": "packed/summed.lz4",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: LZ4 frames one after another unpack as one, and a skippable frame between them is passed over",
+      "codec": "lz4Frame",
+      "packed": "packed/several.lz4",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1000: LZ4 that does not match its checksum is refused",
+      "codec": "lz4Frame",
+      "packed": "packed/broken-sum.lz4",
+      "size": 17648,
+      "refused": "what it holds does not match its checksum"
+    },
+    {
+      "name": "ADR-1000: an LZ4 block that does not match its checksum is refused",
+      "codec": "lz4Frame",
+      "packed": "packed/broken-block.lz4",
+      "size": 17648,
+      "refused": "a block of it does not match its checksum"
+    },
+    {
+      "name": "ADR-1000: LZ4 cut short is refused",
+      "codec": "lz4Frame",
+      "packed": "packed/cut.lz4",
+      "size": 17648,
+      "refused": "it ends early"
+    },
+    {
+      "name": "ADR-1000: bytes that are not LZ4 are refused as that",
+      "codec": "lz4Frame",
+      "packed": "packed/not.lz4",
+      "size": 100,
+      "refused": "it does not begin as an LZ4 frame does"
+    },
+    {
+      "name": "ADR-1000: LZ4 that holds fewer bytes than the file says is refused",
+      "codec": "lz4Frame",
+      "packed": "packed/longer.lz4",
+      "size": 5,
+      "refused": "it does not hold the 5 bytes it is said to"
+    },
+    {
+      "name": "ADR-1000: LZ4 that holds more bytes than the file says is refused",
+      "codec": "lz4Frame",
+      "packed": "packed/shorter.lz4",
+      "size": 2999,
+      "refused": "it holds more than it is said to"
+    },
+    {
+      "name": "ADR-1000: a length LZ4's bytes cannot hold is refused before it is given any memory",
+      "codec": "lz4Frame",
+      "packed": "packed/bomb.lz4",
+      "size": 2000000000,
+      "refused": "it does not hold the 2000000000 bytes it is said to"
+    }
+  ]
+}

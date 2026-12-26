@@ -57,7 +57,9 @@ their tests, all kept by us for ever and readable by nothing outside the family.
 - **The stream is written uncompressed.** HTTP's own compression (gzip, Brotli) does the rest, and
   the browser undoes it natively. Arrow's buffer compression gave the same 16 MB, and took the
   browser 1 s to undo in .NET.
-- **A compressed stream from another producer is read only when the Consumer hands the reader a
+- *(Until 2026-12-26; since then both packages unpack LZ4 frame and ZSTD themselves, because pandas and pyarrow pack a Feather file
+  by default: [ADR-1000](./1000-a-file-packed-with-lz4-or-zstd-is-unpacked-by-the-package-itself.md).)*
+  **A compressed stream from another producer is read only when the Consumer hands the reader a
   codec**, which is `Apache.Arrow.Compression`'s. Only an application that needs the codecs
   downloads them. Without a codec, the stream is refused, and the refusal names the codec it needs.
 - **The Snapshot keeps its own layout, and a read converts into it.**

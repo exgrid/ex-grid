@@ -144,6 +144,7 @@ public static class DocsNav
         new("Data", DocsNavSection.Docs,
         [
             new("Snapshot", "data"),
+            new("File formats", "data/files"),
             new("Apache Arrow", "data/arrow"),
         ]),
         new("Showcases", DocsNavSection.Showcases,
