@@ -6,8 +6,9 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ChartDefinition, type AxisScale, type ChartRange } from '@ex-grid/chart';
+import { ChartDefinition, SurfaceDefinition, type AxisScale, type ChartRange, type SurfaceView } from '@ex-grid/chart';
 import { ExChart, type ExChartChrome } from '../src/ex-chart';
+import { ExSurface } from '../src/ex-surface';
 
 /** What a Wrapper's contract run needs around the chart: a provider its components read, as a Consumer's page has. */
 export interface ChartContractHost {
@@ -163,6 +164,27 @@ export function chartSlotContract(name: string, chrome: ExChartChrome, host: Cha
             expect(button(toolbarOf(root), 'View as table').getAttribute('aria-expanded')).toBe('true');
             await press(button(toolbarOf(root), 'View as table'));
             expect(root.querySelector('.ex-chart-table')).toBeNull();
+        });
+
+        it('ADR-0969: a 3D surface\'s toolbar is drawn so too, its sides one named group in their place, and the toolbar of its slices\' chart', async () => {
+            const views: SurfaceView[] = [];
+            const definition = SurfaceDefinition.grid({ x: { title: 'Strike', values: [1, 2] }, y: { title: 'Tenor', values: ['1M', '1Y'] }, z: [[1, 2], [3, 4]], zTitle: 'Vol' });
+            const { container } = render(createElement(ExSurface, {
+                definition, title: 'Volatility', chrome, slices: [{ axis: 'y', value: '1M' }], onViewChanged: (view: SurfaceView) => { views.push(view); },
+            }), host);
+            await settled();
+            expect(container.querySelector('.ex-chart-toolbar')).toBeNull();
+            const [toolbar, slices, ...others] = [...container.querySelectorAll<HTMLElement>('[role=toolbar]')];
+            if (toolbar === undefined || slices === undefined) throw new Error('The Chrome drew no toolbar.');
+            expect([toolbar.getAttribute('aria-label'), slices.getAttribute('aria-label'), others.length]).toEqual(['Volatility', 'Vol at 1M', 0]);
+            const labels = ['Contour map', 'Front', 'Side', 'Above', 'Reset view', 'Compare slices', 'View as table', 'SVG', 'PNG'];
+            const all = [...toolbar.querySelectorAll('button')];
+            expect(all).toEqual(labels.map(label => button(toolbar, label)));
+            const group = toolbar.querySelector('[role=group][aria-label="View"]');
+            expect(group === null ? null : [...group.querySelectorAll('button')]).toEqual(all.slice(1, 4));
+            expect([enabled(button(toolbar, 'Reset view')), button(toolbar, 'Contour map').getAttribute('aria-pressed'), button(toolbar, 'Front').hasAttribute('aria-pressed')]).toEqual([false, 'false', false]);
+            await press(button(toolbar, 'Front'));
+            expect(views).toEqual([{ yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 }]);
         });
 
         it('ADR-0935: a chart whose points can be selected draws Select points, which says that its mode is on, and Clear selection', async () => {

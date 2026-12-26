@@ -1,4 +1,7 @@
-import { test, expect } from './fixtures.mjs';
+import fs from 'node:fs';
+import { alterPage, test, expect, ownContext, twoFrames } from './fixtures.mjs';
+import { BASE_URL } from './hosting.mjs';
+import { exactColour, painted, paints } from './pixels.mjs';
 
 // ExChart's 3D surface on /surface (tickets 30-34): five deltas by eight tenors, with a hole at
 // 25C 5Y. The page keeps the view and the slice, and writes the last event raised under the surface
@@ -15,10 +18,10 @@ test.beforeEach(async ({ page }) => {
     await page.mouse.move(0, 0);
 });
 
-/** The page point of a grid point's dot, as the 3D entry drew it. */
-async function dot(page, index) {
-    const circle = box(page).locator('circle.ex-chart-surface-point').nth(index);
-    const frame = await box(page).boundingBox();
+/** The page point of a grid point's dot, as the 3D entry drew it, in the surface of `at`. */
+async function dot(page, index, at = box(page)) {
+    const circle = at.locator(`circle.ex-chart-surface-point[data-ex-node="${index}"]`);
+    const frame = await at.boundingBox();
     const cx = Number(await circle.getAttribute('cx'));
     const cy = Number(await circle.getAttribute('cy'));
     return [frame.x + cx, frame.y + cy];
@@ -27,7 +30,7 @@ async function dot(page, index) {
 test('CH-7, ADR-0274: a missing value is a hole: its point is not drawn, nor the four faces round it @behaviour', async ({ page }) => {
     await expect(box(page).locator('circle.ex-chart-surface-point')).toHaveCount(5 * 8 - 1);
     await expect(box(page).locator('polygon.ex-chart-surface-face')).toHaveCount(4 * 7 - 4);
-    await expect(box(page)).toHaveAttribute('aria-label', /with 1 hole where the data has no value\.$/);
+    await expect(box(page)).toHaveAttribute('aria-label', /with 1 hole where the data has no value\. Lowest 10\.34% at /);
 });
 
 test('ADR-0274: the tooltip names the grid point nearest the pointer, each value through its format @behaviour', async ({ page }) => {
@@ -210,20 +213,13 @@ test('ADR-0257: a surface the page interpolated names its method, draws no dot b
 
 const boxIn = (page, id) => page.locator(`#${id} .ex-chart-surface-box`);
 
-test('ADR-0310: a surface carries its colour bar, nine bands with their values beside them @behaviour', async ({ page }) => {
-    await expect(box(page).locator('rect.ex-chart-surface-bar-band')).toHaveCount(9);
-    await expect(box(page).locator('.ex-chart-surface-bar text')).not.toHaveCount(0);
-    await expect(box(page).locator('polygon.ex-chart-surface-face.ex-chart-heat-0')).not.toHaveCount(0);
-});
-
 test('ADR-0310: colours that diverge from zero paint below it red and above it blue, and the bar marks zero @behaviour', async ({ page }) => {
     const pnl = boxIn(page, 'pnl');
-    await expect(pnl.locator('polygon.ex-chart-surface-face')).toHaveCount(6 * 4);
-    await expect(pnl.locator('polygon.ex-chart-surface-face[class*="ex-chart-heat-"]')).toHaveCount(0);
+    await expect(pnl.locator('path.ex-chart-surface-area[class*="ex-chart-diverge-"]')).not.toHaveCount(0);
+    await expect(pnl.locator('[class*="ex-chart-heat-"]')).toHaveCount(0);
     await expect(pnl.locator('.ex-chart-surface-bar text').filter({ hasText: /^0$/ })).toHaveCount(1);
     const fill = (k) => pnl.locator(`rect.ex-chart-surface-bar-band.ex-chart-diverge-${k}`).evaluate((e) => getComputedStyle(e).fill);
     await expect.poll(() => fill(0)).toBe('rgb(178, 24, 43)');
-    await expect.poll(() => fill(4)).toBe('rgb(247, 247, 247)');
     await expect.poll(() => fill(8)).toBe('rgb(33, 102, 172)');
 });
 
@@ -240,9 +236,7 @@ test('ADR-0311: a node is read in the tooltip, and a click on it slices through 
     const mesh = boxIn(page, 'mesh');
     await expect(section).not.toHaveAttribute('aria-busy', 'true');
     await mesh.scrollIntoViewIfNeeded();
-    const circle = mesh.locator('circle.ex-chart-surface-point').nth(12);
-    const frame = await mesh.boundingBox();
-    const [x, y] = [frame.x + Number(await circle.getAttribute('cx')), frame.y + Number(await circle.getAttribute('cy'))];
+    const [x, y] = await dot(page, 12, mesh);
     await page.mouse.move(x, y);
     await expect(section.locator('.ex-chart-surface-tooltip .ex-chart-tooltip-value')).toHaveCount(3);
     await page.mouse.click(x, y);
@@ -272,4 +266,148 @@ test('CH-97, ADR-0948: seen flat, a surface leaves the wheel to the page, and a 
     await page.mouse.click(x + 12, y);
     await expect(events(page)).toHaveText('Slice: Y 1W');
     await expect(box(page).locator('.ex-chart-surface-slice polyline')).not.toHaveCount(0);
+});
+
+/** Where the floor of the surface in `at` lies on the page, seen from above: its left, its right, its top and its bottom. */
+async function floorOf(at) {
+    const frame = await at.boundingBox();
+    const corners = (await at.locator('polygon.ex-chart-surface-wall').first().getAttribute('points')).trim().split(/\s+/).map((p) => p.split(',').map(Number));
+    const [xs, ys] = [corners.map((p) => frame.x + p[0]), corners.map((p) => frame.y + p[1])];
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+test('CH-157, ADR-0967: a surface of many faces is painted on a canvas in the colours of its bar, at the values its bar says, and again when a Visual Token changes @behaviour', async ({ page }) => {
+    const many = boxIn(page, 'many');
+    await expect(many.locator('canvas')).toHaveCount(1);
+    await expect(many.locator('polygon.ex-chart-surface-face')).toHaveCount(0);
+    await many.scrollIntoViewIfNeeded();
+    await page.locator('#many .ex-chart-surface').getByRole('button', { name: 'Above' }).click();
+    await page.mouse.move(0, 0);
+    await twoFrames(page);
+    // u = x² - y², each from -1 to 1: at (0.9, 0.1) it is 0.8, at (0.1, 0.9) -0.8.
+    const floor = await floorOf(many);
+    const at = (x, y) => [floor.left + ((x + 1) / 2) * (floor.right - floor.left), floor.bottom - ((y + 1) / 2) * (floor.bottom - floor.top)];
+    // A place between the lines of the grid, whose colour is its band's alone.
+    const colourAt = async (x, y) => {
+        const [px, py] = at(x, y);
+        return (await painted(page, { x: px - 1, y: py - 1, width: 3, height: 3 })).at(px, py);
+    };
+    const band = async (k) => exactColour(page, await many.locator(`rect.ex-chart-surface-bar-band.ex-chart-heat-${k}`).evaluate((e) => getComputedStyle(e).fill));
+    const [highest, lowest] = [await band(8), await band(0)];
+    expect(paints(await colourAt(0.9, 0.1), highest), 'where u is 0.8').toBe(true);
+    expect(paints(await colourAt(0.1, 0.9), lowest), 'where u is -0.8').toBe(true);
+
+    // Each change is seen, whenever in a frame it comes: a colour read as it begins to change is the one it becomes.
+    for (const colour of [[1, 2, 3], [200, 0, 200], [0, 160, 0]]) {
+        await alterPage(page, (to) => {
+            const { style } = document.documentElement;
+            const was = style.getPropertyValue('--ex-chart-heat-8');
+            style.setProperty('--ex-chart-heat-8', `rgb(${to.join(', ')})`);
+            return () => { if (was === '') style.removeProperty('--ex-chart-heat-8'); else style.setProperty('--ex-chart-heat-8', was); };
+        }, colour);
+        await expect.poll(async () => paints(await colourAt(0.9, 0.1), colour)).toBe(true);
+    }
+
+    // Its file is a drawing, a shape for each face, and no picture of the canvas.
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#many .ex-chart-download-svg').click()]);
+    const svg = fs.readFileSync(await download.path(), 'utf8');
+    expect(svg).not.toMatch(/<image|<canvas/);
+    expect(svg.match(/<(polygon|path) /g).length).toBeGreaterThan(23 * 23);
+});
+
+test('CH-163, ADR-0969: a click with Ctrl held lays another slice over the first, and each has the colour of its line on the surface @behaviour', async ({ page }) => {
+    const pnl = boxIn(page, 'pnl');
+    const section = page.locator('#pnl .ex-chart-surface');
+    await pnl.scrollIntoViewIfNeeded();
+    // The first point, sliced along x; then the next line's, laid over it.
+    await pnl.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(section.locator('.ex-chart-surface-slice-chart .ex-chart g.ex-chart-series')).toHaveCount(1);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Control+Enter');
+    const series = section.locator('.ex-chart-surface-slice-chart .ex-chart g.ex-chart-series');
+    await expect(series).toHaveCount(2);
+    const strokes = (lines) => lines.evaluateAll((all) => all.map((line) => getComputedStyle(line).stroke));
+    const inChart = await strokes(series.locator('path.ex-chart-path'));
+    const onSurface = await strokes(pnl.locator('.ex-chart-surface-slice polyline:not(.ex-chart-surface-slice-edge)'));
+    expect(new Set(onSurface).size).toBe(2);
+    expect(inChart).toEqual(onSurface);
+});
+
+test('CH-164, ADR-0969: Enter reads the surface\'s points with the keys, none of which moves the page @behaviour', async ({ page }) => {
+    await box(page).scrollIntoViewIfNeeded();
+    await box(page).focus();
+    await expect(box(page)).toBeFocused();
+    const top = await page.evaluate(() => scrollY);
+    const tooltip = surface(page).locator('.ex-chart-surface-tooltip .ex-chart-tooltip-value');
+    await page.keyboard.press('Enter');
+    await expect(tooltip).toHaveText(['10P', '1W', /%$/]);
+    await page.keyboard.press('ArrowRight');
+    await expect(tooltip).toHaveText(['25P', '1W', /%$/]);
+    await page.keyboard.press('End');
+    await expect(tooltip).toHaveText(['10C', '1W', /%$/]);
+    await page.keyboard.press('PageDown');
+    await expect(tooltip).toHaveText(['ATM', '1Y', /%$/]);
+    await page.keyboard.press('PageUp');
+    await expect(tooltip).toHaveText(['10P', '10Y', /%$/]);
+    expect(await page.evaluate(() => scrollY)).toBe(top);
+    await expect(events(page)).toHaveText('');
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
+});
+
+test('CH-161, ADR-0969: one finger up a surface scrolls the page and turns nothing, one along it turns it, two zoom it and not the page, and a tap reads the point under it @behaviour', async ({ browser }) => {
+    const context = await ownContext(browser, { baseURL: BASE_URL, viewport: { width: 800, height: 600 }, hasTouch: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto('/surface');
+    await expect(surface(page)).not.toHaveAttribute('aria-busy', 'true');
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const draw = async (from, to) => {
+        for (let f = 1; f <= from.length; f++) await touch('touchStart', from.slice(0, f));
+        for (let i = 1; i <= 8; i++) await touch('touchMove', from.map(([x, y], f) => [x + ((to[f][0] - x) * i) / 8, y + ((to[f][1] - y) * i) / 8]));
+        await touch('touchEnd', []);
+    };
+    const place = async (fx, fy) => {
+        const frame = await box(page).boundingBox();
+        return [frame.x + fx * frame.width, frame.y + fy * frame.height];
+    };
+
+    // Up: the page's.
+    await box(page).scrollIntoViewIfNeeded();
+    const top = await page.evaluate(() => scrollY);
+    const [x, y] = await place(0.4, 0.8);
+    await draw([[x, y]], [[x, y - 200]]);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(top + 100);
+    // The finger was let go in motion, so the page runs on: what is read next is read once it stands.
+    const stands = () => page.evaluate(() => new Promise((resolve) => {
+        const frames = (last, same) => requestAnimationFrame(() => (same === 5 ? resolve() : frames(scrollY, scrollY === last ? same + 1 : 0)));
+        frames(scrollY, 0);
+    }));
+    await stands();
+    await expect(events(page)).toHaveText('');
+
+    // Along it: a turn, and the page stands.
+    await box(page).evaluate((e) => { e.scrollIntoView({ block: 'center' }); });
+    await stands();
+    const stood = await page.evaluate(() => scrollY);
+    await draw([await place(0.3, 0.5)], [await place(0.6, 0.5)]);
+    await expect(events(page)).toHaveText(/^View: yaw (?!-35,)\S+, pitch 28(\.\d+)?, zoom 1, pan 0 0$/);
+    expect(await page.evaluate(() => scrollY)).toBe(stood);
+
+    // Two fingers, three times as far apart.
+    await draw([await place(0.4, 0.5), await place(0.5, 0.5)], [await place(0.3, 0.5), await place(0.6, 0.5)]);
+    await expect(events(page)).toHaveText(/, zoom [23](\.\d+)?, pan /);
+    expect(await page.evaluate(() => window.visualViewport.scale)).toBe(1);
+
+    await surface(page).locator('.ex-chart-surface-reset').tap();
+    await expect(events(page)).toHaveText('View: yaw -35, pitch 28, zoom 1, pan 0 0');
+    await page.touchscreen.tap(...await dot(page, 0));
+    await expect(surface(page).locator('.ex-chart-surface-tooltip .ex-chart-tooltip-value')).toHaveText(['10P', '1W', /%$/]);
+    expect(errors).toEqual([]);
+    await context.close();
 });

@@ -51,3 +51,7 @@ tooltip a second path beside the pointer entry (ADR-0255), and two paths drift.
 - **Legend and tooltip as MudBlazor components**: a second rendering path, rejected above.
 - **All ten slots from MudBlazor's palette**: the semantic colours land on series.
 - **No slot from MudBlazor's palette**: the chart ignores the theme a Consumer chose.
+
+## A surface's toolbar, 2026-12-26
+
+A 3D surface took no Chrome: its buttons were plain ones under every Wrapper. It takes the chart's now, `MudChartChrome.Default` among them, for its own commands and for its slices' chart ([ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md)). The buttons Front, Side and Above stand together as one group.

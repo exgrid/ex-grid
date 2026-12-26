@@ -1,12 +1,13 @@
 @using ExChart.Components
 @using ExChart.Engine
+@using ExChart.MudBlazor
 
 <MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
-    <ExSurface Definition="Pnl" Title="Scenario P&amp;L" FileName="pnl" Width="560" Height="400" SliceWidth="360" />
+    <ExSurface Definition="Pnl" Title="Scenario P&amp;L" FileName="pnl" Width="560" Height="400" SliceWidth="360" Chrome="MudChartChrome.Default" />
 </MudExGridPaper>
 
 <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
-    <ExSurface Definition="Vol" Title="EURUSD volatility" FileName="vol" Width="560" Height="360" SliceWidth="360" />
+    <ExSurface Definition="Vol" Title="EURUSD volatility" FileName="vol" Width="560" Height="360" SliceWidth="360" Chrome="MudChartChrome.Default" />
 </MudExGridPaper>
 
 @code {

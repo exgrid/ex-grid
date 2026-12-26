@@ -113,7 +113,8 @@ export interface ExSurfaceApi {
 }
 
 // @public
-export type ExSurfaceProps = SurfaceOptions & {
+export type ExSurfaceProps = Omit<SurfaceOptions, 'chrome'> & {
+    readonly chrome?: ExChartChrome;
     readonly ref?: Ref<ExSurfaceApi>;
 };
 

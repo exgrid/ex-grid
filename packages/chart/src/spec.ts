@@ -36,7 +36,10 @@ import { writePath } from './parts';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import type { SelectedPoint } from './selected-points';
 import { hasTwoEnds, sketchKinds, type Sketch, type SketchEnd, type SketchKind } from './sketches';
-import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceLevel, type SurfaceNode, type SurfaceQuote, type SurfaceScaleOptions, type SurfaceTriangle } from './surface';
+import {
+    SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceLevel, type SurfaceNode, type SurfaceQuote, type SurfaceScaleOptions, type SurfaceSide, type SurfaceSlice, type SurfaceSliceAxis,
+    type SurfaceTriangle, type SurfaceValue,
+} from './surface';
 import { ChartRefusedError, readCode, toNumber, writePosition } from './values';
 
 /**
@@ -298,12 +301,13 @@ const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisB
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
-    'xFormat', 'yFormat', 'zFormat', 'colour', 'wireframe', 'floorContours', 'compared', 'difference', 'quotes', 'levels',
+    'xFormat', 'yFormat', 'zFormat', 'colour', 'wireframe', 'floorContours', 'compared', 'difference', 'quotes', 'levels', 'slices', 'seenFrom',
 ];
 const surfaceColourKeys = ['column', 'title', 'format', 'centre'];
 const surfaceComparedKeys = ['data', 'column', 'title'];
 const surfaceQuoteKeys = ['data', 'x', 'y', 'z', 'name'];
 const surfaceLevelKeys = ['value', 'name', 'tone'];
+const surfaceSliceKeys = ['axis', 'values'];
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator', 'crosshair', 'grouped'];
 const sketchKeys = ['kind', 'from', 'to', 'text', 'tone', 'panel', 'axis'];
@@ -404,6 +408,8 @@ const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], [
 const valueScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
 const surfaceScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['categories', 'categories'], ['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
+const sliceAxisChoices: ReadonlyMap<string, SurfaceSliceAxis> = new Map([['x', 'x'], ['y', 'y']]);
+const seenFromChoices: ReadonlyMap<string, SurfaceSide> = new Map([['front', 'front'], ['side', 'side'], ['above', 'above']]);
 const zScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const sideChoices: ReadonlyMap<string, AxisSide> = new Map([['left', 'left'], ['right', 'right']]);
 const periodChoices: ReadonlyMap<string, CandlePeriod> = new Map(candlePeriods.flatMap(p => (p === 'row' ? [] : [[p, p] as const])));
@@ -656,6 +662,12 @@ interface GridValues {
     readonly kind: PlacedKind | undefined;
 }
 
+// Where a row stands on an axis of `index`'s values. A day the axis does not hold is between none of its days, which are categories: it is handed on as it is written.
+function placeIn(index: ReadonlyMap<number | string, number>, { of, kind }: GridValues, r: number): number | string {
+    const v = elementAt(of, r);
+    return kind === 'dates' && !index.has(v) ? writePlaced(v, kind) : v;
+}
+
 // The most series one `split` makes (ADR-0811).
 const mostSplit = 50;
 
@@ -830,7 +842,7 @@ interface SurfaceAsked {
     readonly yFormat: string | undefined;
     readonly scaled: {
         readonly zScale: AxisScale; readonly centre?: number; readonly flat: boolean; readonly contours?: readonly number[]; readonly zFormatCode?: string;
-        readonly wireframe: boolean; readonly floorContours: boolean;
+        readonly wireframe: boolean; readonly floorContours: boolean; readonly seenFrom?: SurfaceSide;
     };
     /** Another value its faces are coloured by: the column that holds it, and how it is said (ADR-0967). */
     readonly colour: undefined | { readonly column: string; readonly title: string; readonly formatCode?: string; readonly centre?: number };
@@ -843,6 +855,8 @@ interface SurfaceAsked {
     };
     /** The values it is read against. */
     readonly levels: readonly SurfaceLevel[];
+    /** The slices first drawn beside it, all on one axis (ADR-0969): the values as they are written, found on the axis once its rows are read. */
+    readonly slices: undefined | { readonly axis: SurfaceSliceAxis; readonly values: readonly (number | string)[] };
     /** Of a grid: how the values it marks interpolated were made, and the column that marks them. */
     readonly method: string | undefined;
     readonly interpolated: string | undefined;
@@ -2177,11 +2191,13 @@ class Reader {
         }
         const quotes = this.#surfaceQuotes(s, path);
         const levels = this.#surfaceLevels(s, path);
+        const slices = surfaceSlices(s, path);
+        const seenFrom = jsonMember(s, 'seenFrom') === undefined ? undefined : choice(s, 'seenFrom', path, seenFromChoices, 'where it is first looked at from');
         const asked = {
-            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, colour, compared, difference, quotes, levels,
+            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, colour, compared, difference, quotes, levels, slices,
             scaled: {
                 zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }),
-                wireframe, floorContours,
+                wireframe, floorContours, ...(seenFrom === undefined ? {} : { seenFrom }),
             },
         };
         const trianglesElement = jsonMember(s, 'triangles');
@@ -2316,6 +2332,18 @@ class Reader {
         });
     }
 
+    // The slices a spec asks for (ADR-0969), each at a value the surface holds; the others are left out, and said to be.
+    #slicesAt({ axis, values }: NonNullable<SurfaceAsked['slices']>, held: (axis: SurfaceSliceAxis, value: number | string) => SurfaceValue | undefined, title: string): readonly SurfaceSlice[] {
+        return values.flatMap(said => {
+            const value = held(axis, said);
+            if (value === undefined) {
+                this.#remarks.add(`${title} ${typeof said === 'string' ? said : roundTrip(said)}: the surface holds no such value, so no slice is drawn there.`);
+                return [];
+            }
+            return [{ axis, value }];
+        });
+    }
+
     // The values of the surface another is compared with where its own rows stand, by the count of each point in the surface's table. A row that stands at no
     // point of the surface's is left out, and said to be.
     #comparedAt({ at, handle, table, column, title }: NonNullable<SurfaceAsked['compared']>, placeOf: (row: number) => number | undefined, count: number): readonly (ChartValue | null)[] {
@@ -2345,7 +2373,7 @@ class Reader {
     // its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated: rows that form no grid
     // are refused, as SurfaceDefinition.fromPoints refuses them.
     #surface(asked: SurfaceAsked, notes: readonly string[]): SurfaceDefinition {
-        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, colour, compared, difference, quotes, levels, method, interpolated, mesh } = asked;
+        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, colour, compared, difference, quotes, levels, slices, method, interpolated, mesh } = asked;
         const rows = table.rowCount;
         const valuesOf = (column: string, at: string): readonly (ChartValue | null)[] => Array.from({ length: rows }, (_, r) => valueOf(cell(table, column, r, handle), at, handle, r));
         const zs = valuesOf(z, `${path}.z`);
@@ -2354,7 +2382,7 @@ class Reader {
         // What is said beside the values, each column in the surface's own shape; `standing` are the values of the one it is compared with at the rows of another
         // table, and `placed` where the quoted points stand.
         const beside = (shaped: (values: readonly (ChartValue | null)[]) => readonly (readonly (ChartValue | null)[])[],
-            standing: () => readonly (readonly (ChartValue | null)[])[], placed: () => readonly SurfaceQuote[]): SurfaceScaleOptions => ({
+            standing: () => readonly (readonly (ChartValue | null)[])[], placed: () => readonly SurfaceQuote[], held: (axis: SurfaceSliceAxis, value: number | string) => SurfaceValue | undefined): SurfaceScaleOptions => ({
             ...(colour === undefined || colours === undefined ? {} : {
                 colour: {
                     title: colour.title, values: shaped(colours), ...(colour.formatCode === undefined ? {} : { formatCode: colour.formatCode }),
@@ -2364,6 +2392,7 @@ class Reader {
             ...(compared === undefined ? {} : { compared: { title: compared.title, values: others === undefined ? standing() : shaped(others) }, difference }),
             ...(quotes === undefined ? {} : { quotes: placed() }),
             levels,
+            ...(slices === undefined ? {} : { slices: this.#slicesAt(slices, held, slices.axis === 'x' ? xTitle : yTitle) }),
         });
         // The quoted points a row says, one without a value being none.
         const quotesAt = (placeOf: (row: number) => Pick<SurfaceQuote, 'x' | 'y'>): readonly SurfaceQuote[] => (quotes === undefined ? [] : Array.from({ length: quotes.table.rowCount }, (_, r) => r).flatMap(r => {
@@ -2419,6 +2448,9 @@ class Reader {
                 return quotesAt(r => ({
                     x: meshPosition(cell(otherTable, xOf, r, other), `${from}.x`, other, r), y: meshPosition(cell(otherTable, yOf, r, other), `${from}.y`, other, r),
                 }));
+            }, (axis, value) => {
+                const places = nodes.map(n => (axis === 'x' ? n.x : n.y));
+                return typeof value === 'number' && places.some(v => v <= value) && places.some(v => v >= value) ? value : undefined;
             });
             surface = defined(path, () => SurfaceDefinition.fromTriangles({
                 nodes, triangles, xTitle, yTitle, zTitle,
@@ -2491,12 +2523,11 @@ class Reader {
             }, () => {
                 const { at, handle: other, table: otherTable, x: xName, y: yName } = the(quotes);
                 const [xOf, yOf] = [placesOf(xs, xName, other, otherTable, `${at}.x`, xTitle), placesOf(ys, yName, other, otherTable, `${at}.y`, yTitle)];
-                // A day the axis does not hold is between none of its days, which are categories: it is handed on as it is written.
-                const placeIn = (index: ReadonlyMap<number | string, number>, { of, kind }: GridValues, r: number): number | string => {
-                    const v = elementAt(of, r);
-                    return kind === 'dates' && !index.has(v) ? writePlaced(v, kind) : v;
-                };
                 return quotesAt(r => ({ x: placeIn(xIndex, xOf, r), y: placeIn(yIndex, yOf, r) }));
+            }, (axis, value) => {
+                // A day is said as the data says it; a number and a label as themselves.
+                const { values: held, kind } = axis === 'x' ? xs : ys;
+                return held.find(v => (kind === 'dates' ? writePlaced(v, kind) : v) === value);
             });
             surface = defined(path, () => SurfaceDefinition.grid({
                 x: { title: xTitle, values: xs.values, scale: xScale === undefined ? 'categories' : xScale, ...xWriting },
@@ -5308,6 +5339,26 @@ function writingOf(axis: GridValues, title: string, code: string | undefined, pa
         return dates ? { format: write } : { formatCode: code };
     }
     return dates ? { format: value => (typeof value === 'number' ? isoDate(dateOf(value)) : value) } : {};
+}
+
+// The slices a surface is first drawn with (ADR-0969): the axis they hold fixed, and its values, as they are written.
+function surfaceSlices(s: JsonObject, path: string): SurfaceAsked['slices'] {
+    const given = jsonMember(s, 'slices');
+    if (given === undefined) {
+        return undefined;
+    }
+    const at = `${path}.slices`;
+    if (!isJsonObject(given)) {
+        throw refuse(at, `${at} is a JSON object of the axis its slices hold fixed and the values they are at, such as {"axis": "y", "values": ["1M", "1Y"]}.`);
+    }
+    known(given, at, surfaceSliceKeys);
+    const axis = choice(given, 'axis', at, sliceAxisChoices, 'which axis the slices hold fixed');
+    const said = jsonMember(given, 'values');
+    const values = isJsonArray(said) ? said.flatMap((v): (number | string)[] => (typeof v === 'string' ? [v] : v instanceof JsonNumber && Number.isFinite(v.double) ? [v.double] : [])) : [];
+    if (values.length === 0 || (isJsonArray(said) && values.length < said.length)) {
+        throw refuse(`${at}.values`, `${at}.values is a list of the ${axis} values the surface is cut at, one at least, each a number, a text or a date as the data writes it.`);
+    }
+    return { axis, values };
 }
 
 // What a spec asks for, where a reader is called only as it does.

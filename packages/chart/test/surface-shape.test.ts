@@ -11,7 +11,7 @@ const cell = (z: readonly (number | null)[], over: Partial<ShapeCuts> = {}): Sur
     nodes: z.map((h, k) => ({ x: k === 1 || k === 2 ? 1 : 0, y: k > 1 ? 1 : 0, z: h })), faces: [[0, 1, 2, 3]], bands, lines: [1, 2], edges: [], ...over,
 });
 
-const place = (shape: SurfaceShape, k: number): readonly number[] => [...shape.places.slice(3 * k, 3 * k + 3)];
+const place = (shape: SurfaceShape, k: number): readonly number[] => Array.from(shape.places.subarray(3 * k, 3 * k + 3));
 
 describe('surfaceShape', () => {
     it('ADR-0967: a face whose corners lie in one band is painted whole, and no line crosses it', () => {

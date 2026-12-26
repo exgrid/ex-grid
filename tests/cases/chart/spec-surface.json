@@ -1303,7 +1303,7 @@
       },
       "refused": {
         "path": "surface.lighting",
-        "message": "surface.lighting is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat, colour, wireframe, floorContours, compared, difference, quotes, levels."
+        "message": "surface.lighting is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat, colour, wireframe, floorContours, compared, difference, quotes, levels, slices, seenFrom."
       }
     },
     {
@@ -2259,6 +2259,298 @@
       "refused": {
         "path": "surface.levels[0].axis",
         "message": "surface.levels[0].axis is not part of a Chart Spec: surface.levels[0] takes value, name, tone."
+      }
+    },
+    {
+      "name": "ADR-0969: a surface spec opens slices at values as its data writes them, and says where it is first looked at from",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": [
+              "1Y",
+              "1M"
+            ]
+          },
+          "seenFrom": "front"
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "y",
+              "value": "1Y"
+            },
+            {
+              "axis": "y",
+              "value": "1M"
+            }
+          ]
+        },
+        {
+          "at": "surface.seenFrom",
+          "is": "front"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface spec's slice at a number is one the axis holds; another is left out, and said to be",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "x",
+            "values": [
+              90,
+              100
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "x",
+              "value": 90
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "strike 100: the surface holds no such value, so no slice is drawn there."
+          ]
+        },
+        {
+          "at": "surface.notes",
+          "is": [
+            "strike 100: the surface holds no such value, so no slice is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0311: a mesh spec's slice is any number between its nodes",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "slices": {
+            "axis": "x",
+            "values": [
+              95.5,
+              120,
+              "p"
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "x",
+              "value": 95.5
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "strike 120: the surface holds no such value, so no slice is drawn there.",
+            "strike p: the surface holds no such value, so no slice is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface spec's slice at a day is found by the day as the data writes it",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "curves",
+          "x": "day",
+          "y": "tenor",
+          "z": "rate",
+          "slices": {
+            "axis": "x",
+            "values": [
+              "2026-06-30"
+            ]
+          }
+        }
+      },
+      "tables": {
+        "curves": {
+          "day": [
+            {
+              "date": "2026-03-31"
+            },
+            {
+              "date": "2026-06-30"
+            },
+            {
+              "date": "2026-03-31"
+            },
+            {
+              "date": "2026-06-30"
+            }
+          ],
+          "tenor": [
+            "2Y",
+            "2Y",
+            "10Y",
+            "10Y"
+          ],
+          "rate": [
+            3.9,
+            3.7,
+            4.1,
+            4.0
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "map": "axis",
+          "is": [
+            "x"
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a spec's slices are an object of an axis and its values",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": [
+            "1M"
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.slices",
+        "message": "surface.slices is a JSON object of the axis its slices hold fixed and the values they are at, such as {\"axis\": \"y\", \"values\": [\"1M\", \"1Y\"]}."
+      }
+    },
+    {
+      "name": "ADR-0969: a spec's slices name their axis",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "z",
+            "values": [
+              "1M"
+            ]
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.axis",
+        "message": "surface.slices.axis \"z\" is not known: it is one of x, y."
+      }
+    },
+    {
+      "name": "ADR-0969: a spec's slices are at one value at least",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": []
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.values",
+        "message": "surface.slices.values is a list of the y values the surface is cut at, one at least, each a number, a text or a date as the data writes it."
+      }
+    },
+    {
+      "name": "ADR-0969: a slice's value is a number or a text",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": [
+              "1M",
+              null
+            ]
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.values",
+        "message": "surface.slices.values is a list of the y values the surface is cut at, one at least, each a number, a text or a date as the data writes it."
+      }
+    },
+    {
+      "name": "ADR-0969: a surface is first looked at from one of three sides",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "seenFrom": "below"
+        }
+      },
+      "refused": {
+        "path": "surface.seenFrom",
+        "message": "surface.seenFrom \"below\" is not known: it is one of front, side, above."
       }
     },
     {

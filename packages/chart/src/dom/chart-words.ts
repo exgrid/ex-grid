@@ -213,6 +213,15 @@ export const chartWordIds = Object.freeze({
     resetView: 'exchart.surface.reset-view',
     /** A 3D surface's button that shows it flat, and what its box is then announced as (ADR-0948): `Contour map`. */
     contourMap: 'exchart.surface.contour-map',
+    /** The group of a 3D surface's buttons that turn it squarely to the viewer (ADR-0969), and the three: `View`, `Front`, `Side`, `Above`. */
+    views: 'exchart.surface.views',
+    viewFront: 'exchart.surface.view.front',
+    viewSide: 'exchart.surface.view.side',
+    viewAbove: 'exchart.surface.view.above',
+    /** The button that has each click on a surface add a slice to those drawn, or take it away, as a click with Ctrl or Cmd held does (ADR-0969): `Compare slices`. */
+    compareSlices: 'exchart.surface.compare-slices',
+    /** How a surface's points are read with the keys, which its box is described by (ADR-0969): `Enter reads its points with the arrow keys.` */
+    readsByKeys: 'exchart.surface.reads-by-keys',
     /** A surface's name where it has no title: `Surface`. */
     surface: 'exchart.surface',
     /** A surface's table's caption where it has no title: `Surface data`. */
@@ -339,6 +348,12 @@ const english: Readonly<Record<string, string>> = {
     'exchart.notice.stylesheet': 'This page holds another version\'s stylesheet. Reload the page.',
     'exchart.surface.reset-view': 'Reset view',
     'exchart.surface.contour-map': 'Contour map',
+    'exchart.surface.views': 'View',
+    'exchart.surface.view.front': 'Front',
+    'exchart.surface.view.side': 'Side',
+    'exchart.surface.view.above': 'Above',
+    'exchart.surface.compare-slices': 'Compare slices',
+    'exchart.surface.reads-by-keys': 'Enter reads its points with the arrow keys.',
     'exchart.surface': 'Surface',
     'exchart.surface.data': 'Surface data',
     'exchart.surface.role': '3D surface',
@@ -457,6 +472,12 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.notice.stylesheet': 'このページには別のバージョンのスタイルシートがあります。ページを再読み込みしてください。',
     'exchart.surface.reset-view': '表示をリセット',
     'exchart.surface.contour-map': '等高線図',
+    'exchart.surface.views': '向き',
+    'exchart.surface.view.front': '正面',
+    'exchart.surface.view.side': '側面',
+    'exchart.surface.view.above': '真上',
+    'exchart.surface.compare-slices': '断面を重ねる',
+    'exchart.surface.reads-by-keys': 'Enter キーで点を読み取り、矢印キーで隣の点へ移ります。',
     'exchart.surface': 'サーフェス',
     'exchart.surface.data': 'サーフェスのデータ',
     'exchart.surface.role': '3D サーフェス',

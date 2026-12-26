@@ -279,6 +279,13 @@ internal static class KeyboardByHand
             "exchart/tooltip#the-context-menu", ["ADR-0281"]),
         new("The legend and the menu", "In the menu: [↑] / [↓], [Home] / [End]", "Move among the items that can run; [Escape] closes the menu.",
             "exchart/tooltip#the-context-menu", ["ADR-0582"]),
-        new("A 3D surface", "Arrow keys", "Turn the surface as a drag would; seen flat, as a contour map, it takes no key.", "exchart/surface#a-surface", ["ADR-0274"]),
+        new("A 3D surface", "Arrow keys", "Turn the surface as a drag would; with [Shift], move it. Seen flat, as a contour map, it leaves them to the page.", "exchart/surface#a-surface", ["ADR-0274"]),
+        new("A 3D surface", "[+] / [-]", "Zoom in or out.", "exchart/surface#a-surface", ["ADR-0274"]),
+        new("A 3D surface", "[Enter] / [Space]", "Read a point with the keys, seen flat too; on the point read, draw its slice along the first axis, and pressed again along the second.", "exchart/surface#a-surface", ["ADR-0969"]),
+        new("A 3D surface", "[Ctrl] + [Enter]", "On the point read: lay its slice over those drawn, or take it away.", "exchart/surface#several-slices-at-once", ["ADR-0969"]),
+        new("A 3D surface", "[←] / [→] / [↑] / [↓] while reading", "Go to the next point that holds a value along either axis, right and up being the greater however it is turned.", "exchart/surface#a-surface", ["ADR-0969"]),
+        new("A 3D surface", "[Home] / [End], [PageUp] / [PageDown] while reading", "Go to the first or the last point along the first axis, or to the highest or the lowest of all.", "exchart/surface#a-surface", ["ADR-0969"]),
+        new("A 3D surface", "[Escape]", "Stop reading: the arrow keys turn it again.", "exchart/surface#a-surface", ["ADR-0969"]),
+        new("A 3D surface", "[Ctrl] + click", "Lay a slice over those drawn, or take it away.", "exchart/surface#several-slices-at-once", ["ADR-0969"]),
     ];
 }

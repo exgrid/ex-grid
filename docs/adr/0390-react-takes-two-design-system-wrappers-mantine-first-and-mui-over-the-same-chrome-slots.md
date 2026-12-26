@@ -256,3 +256,7 @@ recommendations, as sections 9 to 11 were; a different answer from the user rewr
   Consumer is not left without a design system if either stalls.
 - A third design system (a Consumer's own) takes the same slots and hooks and needs nothing from either
   Wrapper.
+
+## A surface's toolbar, 2026-12-26
+
+`ExSurface` takes `chrome`, and the Mantine and the MUI Wrapper's chart toolbars draw its commands as they draw a chart's ([ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md)). The suite of the Chrome slots holds both to it.

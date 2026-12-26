@@ -1,15 +1,16 @@
 // The EURUSD volatility surface: turned with a drag and with the arrow keys, then sliced by a click on a
-// tenor's line and on a delta's, each slice drawn as a 2D chart beside it: a smile, then a term structure.
+// short tenor's line, whose smile is drawn as a 2D chart beside it, and by one with Ctrl held on a longer
+// tenor's, which lays its smile over the first.
 import { click, drag, moveTo, pause, press } from '../studio.mjs';
 import { rowsPainted } from '../grid.mjs';
 import { chartsDrawn } from '../chart.mjs';
 
 /**
- * The page point of the surface's quote `index`. Its dots stand tenor by tenor, each tenor's deltas in
- * order, a quote the page filled or left a hole taking no dot: 1W's five are 0 to 4, 1M's five 5 to 9.
+ * The page point of the surface's quote `index`, counted tenor by tenor, each tenor's deltas in order: 1W's
+ * five are 0 to 4, 1M's five 5 to 9. A quote the page filled or left a hole has no dot.
  */
 async function quote(page, index) {
-  const box = await page.locator('.ex-chart-surface-box circle.ex-chart-surface-point').nth(index).boundingBox();
+  const box = await page.locator(`.ex-chart-surface-box circle[data-ex-node="${index}"]`).boundingBox();
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -42,12 +43,13 @@ export default {
     await press(page, 'ArrowRight', { after: 250 });
     await press(page, 'ArrowRight', { after: 700 });
 
-    // A click on a short tenor's line, between 10P and 25P, slices its smile; one on ATM's line, between
-    // 1W and 1M, the term structure at the money. Turned this way, a tenor's line and the next lie apart.
+    // A click on 1M's line, between 10P and 25P, slices its smile; with Ctrl held, one on 1Y's lays that over it.
     await click(page, await between(page, 5, 6), { after: 900 });
     await chartsDrawn(page);
     await pause(page, 900);
-    await click(page, await between(page, 2, 7), { after: 900 });
+    await page.keyboard.down('Control');
+    await click(page, await between(page, 20, 21), { after: 400 });
+    await page.keyboard.up('Control');
     await chartsDrawn(page);
     await pause(page, 1400);
   },

@@ -71,7 +71,7 @@ public sealed record ChartCommandView(string Id, string Label, bool Enabled)
 /// when something in it changed, so a Chrome compares it to skip its render.</summary>
 /// <param name="Name">The toolbar's accessible name: the chart's title, or its word for a chart.</param>
 /// <param name="Commands">Chart Filters' toggle, Reset range, Select points and Clear selection where the page hears a selection (ADR-0935),
-/// View as table, then CSV, SVG and PNG.</param>
+/// View as table, then CSV, SVG and PNG; or a 3D surface's (ADR-0969), which are Contour map, Difference, its sides, Reset view, Compare slices and View as table.</param>
 /// <param name="Filters">Chart Filters while it is open; null while it is closed.</param>
 /// <param name="Words">The chart's words for the toolbar's own controls.</param>
 public sealed record ChartToolbarView(string Name, EquatableList<ChartCommandView> Commands, ChartFiltersView? Filters, ChartToolbarWords Words);
@@ -101,6 +101,9 @@ public sealed record ChartToolbarWords(string From, string To, string Apply, str
 {
     /// <summary>The group of the buttons that show a stretch at the end of the data (ADR-0939).</summary>
     public string Periods { get; init; } = "Period";
+
+    /// <summary>The group of the buttons that turn a surface to one of its sides (ADR-0969).</summary>
+    public string Views { get; init; } = "View";
 }
 
 /// <summary>What a Chrome draws the context menu's content from over the Script Core (ADR-0281, ADR-0410). The frame

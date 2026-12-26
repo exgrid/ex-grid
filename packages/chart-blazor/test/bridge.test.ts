@@ -446,7 +446,7 @@ function grid(writing: WireSurfaceGrid['x']['writing']): WireSurfaceGrid {
         x: { title: 'Strike', values: [0.5, 1.25, 2], scale: 'proportional', writing, formatCode: null, formatScript: null },
         y: { title: 'Tenor', values: ['1M', '1Y'], scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: [[1, 2, 3], [4, 5, 6]],
-        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     };
 }
 
@@ -521,7 +521,7 @@ describe('a surface .NET wrote', () => {
         const mesh = readSurface({
             form: 'triangles', xTitle: 'x', yTitle: 'y', xScale: 'proportional', yScale: 'proportional', xWriting: 'plain', yWriting: null,
             xFormatCode: null, yFormatCode: null, xFormatScript: null, yFormatScript: null,
-            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null,
+            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null,
             zFormatCode: null, zFormatScript: null, notes: [],
         });
         expect(mesh.x.writeValue(1)).toBe(mesh.x.writeTick(1));
@@ -570,20 +570,45 @@ describe('the chart the component attached', () => {
 });
 
 // A grid of `side` by `side` values.
-const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify({
+const surfaceWire = (circuit = false, side = 2) => ({
     circuit,
-    options: { width: 640, height: 420, sliceWidth: 420, density: 'standard', title: null, description: null, view: null, slice: null, fileName: null, hears: [] },
+    options: { width: 640, height: 420, sliceWidth: 420, density: 'standard', title: null, description: null, view: null, slice: null, slices: null, slicesHeard: 0, fileName: null, hears: [], razorSlots: null },
     definition: {
         form: 'grid',
         x: { title: 'x', values: Array.from({ length: side }, (_, i) => i + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         y: { title: 'y', values: Array.from({ length: side }, (_, j) => j + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: Array.from({ length: side }, (_row, j) => Array.from({ length: side }, (_column, i) => i + j * side + 1)),
-        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     },
     generation: 1,
 });
 
+const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify(surfaceWire(circuit, side));
+
 describe('the surface the component attached', () => {
+
+    it('ADR-0969, spine rule 6: slices cross whole and numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wire = surfaceWire();
+        const update = (slices: readonly object[], slicesHeard: number): string => JSON.stringify({ circuit: false, options: { ...wire.options, hears: ['slicesChanged'], slices, slicesHeard } });
+        const surface = await attachSurface(element, dotnet, JSON.stringify({ ...wire, options: { ...wire.options, hears: ['slicesChanged'], slices: [{ axis: 'y', value: 1 }] } }));
+        const box = element.querySelector('.ex-chart-surface-box');
+        const key = (name: string, ctrlKey = false): void => { box?.dispatchEvent(new KeyboardEvent('keydown', { key: name, ctrlKey, bubbles: true })); };
+        const drawnSlices = (): number => element.querySelectorAll('.ex-chart-surface-slice').length;
+        expect(drawnSlices()).toBe(1);
+        key('Enter');
+        key('ArrowUp');
+        key('Enter', true);
+        const both = [{ axis: 'y', value: 1 }, { axis: 'y', value: 2 }];
+        expect(dotnet.heard).toEqual([{ kind: 'slicesChanged', payload: { raised: 1, slices: both } }]);
+        // Written before .NET had heard it: it takes nothing away.
+        await surface.update(update([{ axis: 'y', value: 1 }], 0));
+        expect(drawnSlices()).toBe(2);
+        await surface.update(update([{ axis: 'y', value: 2 }], 1));
+        expect(drawnSlices()).toBe(1);
+        surface.dispose();
+    });
 
     it('ADR-0370: the surface draws, and its SVG text is there until it stops', async () => {
         const surface = await attachSurface(root(), new FakeDotNet(), surfaceJson(false));
@@ -835,6 +860,24 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         expect(resetEnabled()).toBe(false);
         expect(dotnet.calls.filter(call => call.method === 'Heard')).toHaveLength(heard);
         chart.dispose();
+    });
+
+    it('ADR-0969: a surface\'s toolbar is asked of .NET, its sides among its commands, and theirs runs in the browser', async () => {
+        const dotnet = new SlotDotNet();
+        const element = root();
+        const wire = surfaceWire();
+        const surface = await attachSurface(element, dotnet, JSON.stringify({ ...wire, options: { ...wire.options, hears: ['viewChanged'], razorSlots: ['toolbar'] } }));
+        const toolbar = dotnet.last('toolbar');
+        expect(toolbar.data).toMatchObject({ filters: null, words: { views: 'View' } });
+        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.surface.view.front', label: 'Front', enabled: true, expanded: null, pressed: null, title: null });
+        const contents = drawn('<button data-ex-command="exchart.surface.view.front">Front</button>', toolbar.version);
+        surface.slotRendered(toolbar.id, toolbar.version, contents);
+        expect(contents.parentElement?.classList.contains('ex-chart-toolbar-slot')).toBe(true);
+        press(contents, '[data-ex-command="exchart.surface.view.front"]');
+        expect(dotnet.calls.find(call => call.method === 'Heard')?.args).toEqual(['viewChanged', expect.objectContaining({ yaw: 0, pitch: 0 })]);
+        surface.dispose();
+        expect(contents.parentElement?.hidden).toBe(true);
+        expect(dotnet.calls.filter(call => call.method === 'UnmountSlot')).toEqual([]);
     });
 
     it('ADR-0935: a selection crosses by series with the Row Keys .NET sent, and what .NET hands back is taken once it has heard the last one raised', async () => {

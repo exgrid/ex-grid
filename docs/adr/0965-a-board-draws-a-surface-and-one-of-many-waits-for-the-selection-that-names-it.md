@@ -20,6 +20,7 @@ table are twenty values at each point, which no surface is.
 - It takes its share of its row's width and the row's height, and is turned, zoomed and read from above as anywhere
   ([ADR-0274](0274-a-3d-surface-takes-a-grid-and-is-turned-zoomed-and-sliced.md), [ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).
 - **It draws no slices.** A slice is a second chart beside the surface, in the room of the next view. A chart of one tenor is a view the Board can be given.
+  *(Replaced the same day: it opens them **under** the surface, in its own view's room, and takes the Chrome of the Board's charts, [ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md).)*
 
 ### A link narrows it, and until the link has something to say, it waits
 

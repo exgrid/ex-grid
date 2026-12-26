@@ -672,6 +672,7 @@ export type ChartSpecReadingOptions = {
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
+    readonly remarks?: readonly string[];
 };
 
 // @public
@@ -856,12 +857,21 @@ export const chartWordIds: Readonly<{
     stylesheetNotice: "exchart.notice.stylesheet";
     resetView: "exchart.surface.reset-view";
     contourMap: "exchart.surface.contour-map";
+    views: "exchart.surface.views";
+    viewFront: "exchart.surface.view.front";
+    viewSide: "exchart.surface.view.side";
+    viewAbove: "exchart.surface.view.above";
+    compareSlices: "exchart.surface.compare-slices";
+    readsByKeys: "exchart.surface.reads-by-keys";
     surface: "exchart.surface";
     surfaceData: "exchart.surface.data";
     surfaceRole: "exchart.surface.role";
     surfaceValue: "exchart.surface.value";
     quoted: "exchart.surface.quoted";
     interpolated: "exchart.surface.interpolated";
+    difference: "exchart.surface.difference";
+    quote: "exchart.surface.quote";
+    quotes: "exchart.surface.quotes";
     noSliceOnGrid: "exchart.surface.no-slice.grid";
     noSliceOnMesh: "exchart.surface.no-slice.mesh";
 }>;
@@ -2778,6 +2788,15 @@ export interface SurfaceAxisOptions {
 export const surfaceBandCount = 9;
 
 // @public
+export interface SurfaceColour {
+    readonly centre: number | undefined;
+    readonly format: ((value: ChartValue) => string) | undefined;
+    readonly formatCode: string | undefined;
+    readonly title: string;
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
 export interface SurfaceColourBar {
     readonly bands: number;
     readonly diverging: boolean;
@@ -2787,18 +2806,50 @@ export interface SurfaceColourBar {
 }
 
 // @public
+export interface SurfaceColourOptions {
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+    readonly centre?: number;
+    readonly format?: (value: ChartValue) => string;
+    readonly formatCode?: string;
+    readonly title: string;
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
+export interface SurfaceCompared {
+    readonly title: string;
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
+export interface SurfaceComparedOptions {
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+    readonly title: string;
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
 export class SurfaceDefinition {
     get allNotes(): readonly string[];
     at(x: number, y: number): ChartValue | null;
     get centre(): number | undefined;
+    get colour(): SurfaceColour | undefined;
+    // @internal
+    colourOf(index: number): ChartValue | null;
+    get compared(): SurfaceCompared | undefined;
+    comparedSurface(): SurfaceDefinition | undefined;
     get contours(): readonly number[] | undefined;
     // @internal
     cut(slice: SurfaceSlice): readonly (readonly {
         readonly along: number;
         readonly z: ChartValue;
     }[])[] | undefined;
+    get difference(): boolean;
+    differenceSurface(): SurfaceDefinition | undefined;
     get effectiveZScale(): AxisScale;
+    get firstView(): SurfaceView;
     get flat(): boolean;
+    get floorContours(): boolean;
     static fromPoints(options: SurfacePointsOptions): SurfaceDefinition;
     static fromTriangles(options: SurfaceTrianglesOptions): SurfaceDefinition;
     static grid(options: SurfaceGridOptions): SurfaceDefinition;
@@ -2806,16 +2857,33 @@ export class SurfaceDefinition {
     isInterpolated(x: number, y: number): boolean;
     isInterpolatedNode(index: number): boolean;
     get isMesh(): boolean;
+    get isSampled(): boolean;
+    get levels(): readonly SurfaceLevel[];
     get method(): string | undefined;
     node(index: number): readonly [x: SurfaceValue, y: SurfaceValue, z: ChartValue | null];
     get nodeCount(): number;
     get nodes(): readonly SurfaceNode[] | undefined;
     get notes(): readonly string[];
+    notesSeen(flat: boolean): readonly string[];
     // @internal
     present(): ChartValue[];
+    get quotes(): readonly SurfaceQuote[];
     static sampled(options: SurfaceSampledOptions): SurfaceDefinition;
-    sliceChart(slice: SurfaceSlice): ChartDefinition | undefined;
+    get seenFrom(): SurfaceSide | undefined;
+    sliceChart(slices: SurfaceSlice | readonly SurfaceSlice[]): ChartDefinition | undefined;
+    // @internal
+    sliceKeys(slice: SurfaceSlice): {
+        readonly colour: string;
+    };
+    get slices(): readonly SurfaceSlice[];
+    // @internal
+    sliceTitle(slices: readonly SurfaceSlice[]): string;
     get triangles(): readonly SurfaceTriangle[] | undefined;
+    get wireframe(): boolean;
+    writeColour(value: ChartValue): string;
+    // @internal
+    writeColourTick(value: number): string;
+    writeDifference(value: ChartValue, from: ChartValue): string;
     writeZ(value: ChartValue): string;
     // @internal
     writeZTick(value: number): string;
@@ -2842,6 +2910,7 @@ export interface SurfaceGridOptions extends SurfaceScaleOptions {
     readonly interpolated?: readonly (readonly boolean[])[];
     readonly method?: string;
     readonly notes?: readonly string[];
+    readonly sampled?: boolean;
     readonly x: SurfaceAxisOptions;
     readonly y: SurfaceAxisOptions;
     readonly z: readonly (readonly (ChartValue | null)[])[];
@@ -2855,6 +2924,13 @@ export interface SurfaceHandle {
     download(format: ChartFileFormat): Promise<boolean>;
     svgText(): string | undefined;
     update(options: SurfaceOptions): void;
+}
+
+// @public
+export interface SurfaceLevel {
+    readonly name: string;
+    readonly tone?: ReferenceTone;
+    readonly value: ChartValue;
 }
 
 // @public
@@ -2902,6 +2978,7 @@ export interface SurfaceNode {
 
 // @public
 export interface SurfaceOptions {
+    readonly chrome?: ChartChrome;
     readonly definition: SurfaceDefinition;
     readonly density?: GridDensity;
     readonly description?: string;
@@ -2909,8 +2986,10 @@ export interface SurfaceOptions {
     readonly height?: number;
     readonly label?: ChartLabel;
     readonly onSliceChanged?: (slice: SurfaceSlice) => void;
+    readonly onSlicesChanged?: (slices: readonly SurfaceSlice[]) => void;
     readonly onViewChanged?: (view: SurfaceView) => void;
     readonly slice?: SurfaceSlice | null;
+    readonly slices?: readonly SurfaceSlice[] | null;
     readonly sliceWidth?: number;
     readonly title?: string;
     readonly view?: SurfaceView | null;
@@ -2938,6 +3017,11 @@ export interface SurfacePointsOptions extends SurfaceScaleOptions {
 }
 
 // @public
+export interface SurfaceQuote extends SurfacePoint {
+    readonly name?: string;
+}
+
+// @public
 export interface SurfaceSampledOptions extends SurfaceScaleOptions {
     readonly method: string;
     readonly samples?: number;
@@ -2961,11 +3045,26 @@ export interface SurfaceSampledOptions extends SurfaceScaleOptions {
 // @public
 export interface SurfaceScaleOptions {
     readonly centre?: number;
+    readonly colour?: SurfaceColourOptions;
+    readonly compared?: SurfaceComparedOptions;
     readonly contours?: readonly number[];
+    readonly difference?: boolean;
     readonly flat?: boolean;
+    readonly floorContours?: boolean;
+    readonly levels?: readonly SurfaceLevel[];
+    readonly quotes?: readonly SurfaceQuote[];
+    readonly seenFrom?: SurfaceSide;
+    readonly slices?: readonly SurfaceSlice[];
+    readonly wireframe?: boolean;
     readonly zFormatCode?: string;
     readonly zScale?: AxisScale;
 }
+
+// @public
+export type SurfaceSide = 'front' | 'side' | 'above';
+
+// @public
+export const surfaceSides: Readonly<Record<SurfaceSide, Pick<SurfaceView, 'yaw' | 'pitch'>>>;
 
 // @public
 export interface SurfaceSlice {
@@ -3017,6 +3116,7 @@ export type SurfaceValue = string | number;
 
 // @public
 export interface SurfaceView {
+    readonly difference?: boolean;
     readonly flat?: boolean;
     readonly panX: number;
     readonly panY: number;

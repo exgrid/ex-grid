@@ -3,7 +3,7 @@
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
 import {
-    ChartSync, createChart, createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint, type Sketch, type SurfaceHandle, type SurfaceOptions, type SurfaceView,
+    ChartSync, createChart, createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint, type Sketch, type SurfaceHandle, type SurfaceOptions, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type CellAppearance, type GridChrome, type GridColumn, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
@@ -102,7 +102,7 @@ export interface BoardChrome {
     readonly grid?: GridChrome<unknown>;
     /** The pivots' Chrome. */
     readonly pivot?: PivotChrome;
-    /** The charts' Chrome. */
+    /** The charts' Chrome, and the 3D surfaces' (ADR-0969). */
     readonly chart?: ChartChrome;
     /** The sheets' Chrome (ADR-0800); left out, `grid` dresses the grid they are drawn by, and the built-in markup the rest. */
     readonly sheet?: SheetChrome;
@@ -135,6 +135,13 @@ export interface BoardMounts {
     readonly surface?: (element: HTMLElement, options: SurfaceOptions) => SurfaceHandle;
     /** Draws a sheet view into `element`. */
     readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
+}
+
+// How the reader has a 3D surface: the view it is turned to and the slices beside it, `null` for what its spec says, and the spec that was.
+interface Turned {
+    readonly spec: string;
+    readonly view: SurfaceView | null;
+    readonly slices: readonly SurfaceSlice[] | null;
 }
 
 /** The family's own mounts, `createGrid`, `createPivot`, `createChart` and `createSheet`, which {@link createBoard} draws with. */
@@ -213,8 +220,9 @@ export class BoardDrawing {
     // The Sheets drawn, and those of the Board before while the next is bound.
     #sheets: KeptSheet[] = [];
     #kept: KeptSheet[] = [];
-    // How each 3D surface was last turned, and the spec it was turned under: the reader's own, and no change of the Board, so it is no part of the Diff (ADR-0965).
-    readonly #turned = new Map<string, { readonly spec: string; readonly seen: SurfaceView }>();
+    // How each 3D surface was last turned, the slices opened beside it (ADR-0969), and the spec it was turned under: the reader's own, and no change of the Board, so it is no part of the
+    // Diff (ADR-0965).
+    readonly #turned = new Map<string, Turned>();
     #keptLocale: string | undefined;
     // The Chart Sync each chart drawn is read and narrowed with, by its view's id (ADR-0932).
     #syncs: ReadonlyMap<string, ChartSync> = new Map();
@@ -1005,18 +1013,22 @@ export class BoardDrawing {
     #surfaceIn(stage: HTMLElement, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number): Plotted {
         const { id, spec } = view.view;
         const before = this.#turned.get(id);
-        let seen = before?.spec === spec ? before.seen : null;
+        let seen: Turned = before?.spec === spec ? before : { spec, view: null, slices: null };
+        const turned = (next: Turned): void => {
+            seen = next;
+            this.#turned.set(id, next);
+            draw();
+        };
         const options = (): SurfaceOptions => ({
             definition: defined(view.reading.surface, `the surface of view '${id}'`),
             title: view.reading.title,
             width: this.#share(row, cell, shares),
             height: row.height,
-            view: seen,
-            onViewChanged: next => {
-                seen = next;
-                this.#turned.set(id, { spec, seen });
-                draw();
-            },
+            view: seen.view,
+            slices: seen.slices,
+            ...(this.#options.chrome?.chart === undefined ? {} : { chrome: this.#options.chrome.chart }),
+            onViewChanged: next => { turned({ ...seen, view: next }); },
+            onSlicesChanged: next => { turned({ ...seen, slices: next }); },
         });
         const { surface: mount = createSurface } = this.#mounts;
         let surface: SurfaceHandle | undefined;

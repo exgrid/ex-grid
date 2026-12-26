@@ -60,7 +60,7 @@
     @if (_answer.Reading is { Surface: { } surface } read)
     {
         <MudExGridPaper Elevation="0" Outlined="true">
-            <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" />
+            <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" Chrome="MudChartChrome.Default" />
         </MudExGridPaper>
     }
     else if (Shown is { } reading)

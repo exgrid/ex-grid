@@ -18,7 +18,7 @@ namespace ExChart.Engine.Tests.Cases;
 internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
-        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "contours", "slice", "slicePath",
+        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "contours", "slice", "slices", "slicePath",
          "difference", "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -377,6 +377,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             case "slice":
                 return Surface(op.GetProperty("surface")).SliceChart(Slice(args));
+            case "slices":
+                // Several slices in one chart (ADR-0969).
+                return Surface(op.GetProperty("surface")).SliceChart(new SurfaceSlices(args.EnumerateArray().Select(Slice)));
             case "difference":
             {
                 // The surface less the one it is compared with, and how its values are written (ADR-0968).
@@ -693,7 +696,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
         Allow(e, "a surface", "x", "y", "z", "zTitle", "zFormat", "zFormatCode", "method", "interpolated", "notes", "points", "xTitle", "yTitle", "nodes", "triangles",
             "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples", "colour",
-            "wireframe", "floorContours", "isSampled", "compared", "difference", "quotes", "levels");
+            "wireframe", "floorContours", "isSampled", "compared", "difference", "quotes", "levels", "slices", "seenFrom");
         var forms = new[] { "z", "points", "nodes", "sampled", "interpolant" }.Where(k => e.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"\"{Name}\": a surface is one of a grid, points, nodes, a sampled function and an interpolant, not {forms.Count}.");
@@ -744,6 +747,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("difference", out var difference)) surface = surface with { Difference = difference.GetBoolean() };
         if (e.TryGetProperty("quotes", out var quotes)) surface = surface with { Quotes = quotes.EnumerateArray().Select(SurfaceQuoteOf).ToList() };
         if (e.TryGetProperty("levels", out var held)) surface = surface with { Levels = held.EnumerateArray().Select(SurfaceLevelOf).ToList() };
+        if (e.TryGetProperty("slices", out var slices)) surface = surface with { Slices = new SurfaceSlices(slices.EnumerateArray().Select(Slice)) };
+        if (e.TryGetProperty("seenFrom", out var side)) surface = surface with { SeenFrom = Enum<SurfaceSide>(side) };
         return surface;
     }
 
@@ -781,7 +786,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     }
 
     // What every form of surface may say, and what each form reads besides.
-    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels"];
+    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels", "slices", "seenFrom"];
 
     private static readonly Dictionary<string, string[]> SurfaceFormKeys = new()
     {
@@ -1437,6 +1442,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 return JsonValue.Create(s);
             case ChartPeriod period:
                 return JsonValue.Create(period.ToString());
+            case SurfaceSlices slices:
+                return Serialise(slices.Items);
             case bool b:
                 return JsonValue.Create(b);
             case double d:

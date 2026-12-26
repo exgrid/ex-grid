@@ -93,6 +93,16 @@ function click(element: Element): void {
     element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 }
 
+// The demo's surface beside another half a point above it, with a hole of its own at 10P 1W.
+const besideYesterday = (over: Partial<SurfaceGridOptions> = {}): SurfaceDefinition => {
+    const today = vol();
+    return SurfaceDefinition.grid({
+        ...parts(today), compared: { title: 'Yesterday', values: today.z.map((row, j) => row.map((v, i) => (v === null || (i === 0 && j === 0) ? null : Number(v) + 0.5))) }, ...over,
+    });
+};
+const button = (root: HTMLElement, text: string): HTMLButtonElement | undefined => [...root.querySelectorAll('button')].find(b => b.textContent === text);
+const tooltipOf = (root: HTMLElement): readonly (string | null)[] => [...root.querySelectorAll('.ex-chart-surface-tooltip .ex-chart-tooltip-line')].map(l => l.textContent);
+
 describe('createSurface', () => {
     it('ADR-0017: a turn of the surface selects none of the page\'s text, where WebKit begins a selection from it', () => {
         const { root } = mount({ definition: vol() });
@@ -108,7 +118,7 @@ describe('createSurface', () => {
         const { root } = mount({ definition: vol(), title: 'EURUSD volatility' });
         expect(root.classList.contains('ex-chart')).toBe(true);
         expect(root.classList.contains('ex-chart-surface')).toBe(true);
-        expect([...root.querySelectorAll('.ex-chart-toolbar button')].map(b => b.textContent)).toEqual(['Contour map', 'Reset view', 'View as table', 'SVG', 'PNG']);
+        expect([...root.querySelectorAll('.ex-chart-toolbar button')].map(b => b.textContent)).toEqual(['Contour map', 'Front', 'Side', 'Above', 'Reset view', 'View as table', 'SVG', 'PNG']);
         expect(q(root, '.ex-chart-surface-reset').hasAttribute('disabled')).toBe(true);
         const b = box(root);
         expect(b.getAttribute('role')).toBe('img');
@@ -152,7 +162,7 @@ describe('createSurface', () => {
         const { root } = mount({ definition: SurfaceDefinition.grid({ ...parts(vol()), wireframe: true }) });
         expect(root.querySelectorAll('.ex-chart-surface-face')).toHaveLength(0);
         const wires = [...root.querySelectorAll('.ex-chart-surface-wire')];
-        expect(new Set(wires.map(w => /ex-chart-heat-\d/u.exec(w.getAttribute('class') ?? '')?.[0])).size).toBeGreaterThan(3);
+        expect(new Set(wires.map(w => /ex-chart-heat-\d/u.exec(String(w.getAttribute('class')))?.[0])).size).toBeGreaterThan(3);
     });
 
     it('ADR-0967: the contour lines stand on the floor as well where they are asked for', () => {
@@ -169,16 +179,6 @@ describe('createSurface', () => {
         expect(mount({ definition: vol() }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(3);
         expect(mount({ definition: mesh() }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(0);
     });
-
-    // The demo's surface beside another half a point above it, with a hole of its own at 10P 1W.
-    const besideYesterday = (over: Partial<SurfaceGridOptions> = {}): SurfaceDefinition => {
-        const today = vol();
-        return SurfaceDefinition.grid({
-            ...parts(today), compared: { title: 'Yesterday', values: today.z.map((row, j) => row.map((v, i) => (v === null || (i === 0 && j === 0) ? null : Number(v) + 0.5))) }, ...over,
-        });
-    };
-    const button = (root: HTMLElement, text: string): HTMLButtonElement | undefined => [...root.querySelectorAll('button')].find(b => b.textContent === text);
-    const tooltipOf = (root: HTMLElement): readonly (string | null)[] => [...root.querySelectorAll('.ex-chart-surface-tooltip .ex-chart-tooltip-line')].map(l => l.textContent);
 
     it('ADR-0968: a surface compared with another lies under its bare lines, says both values and their difference at a point, and lists both tables', () => {
         const { root } = mount({ definition: besideYesterday() });
@@ -372,7 +372,7 @@ describe('createSurface', () => {
     it('ADR-0370 section 10: Japanese is chosen in one line, and reaches the slice\'s chart', () => {
         const { root } = mount({ definition: vol(), label: japaneseChartWords, slice: { axis: 'y', value: '1Y' } });
         expect([...root.querySelectorAll('.ex-chart-surface > .ex-chart-toolbar button')].map(b => b.textContent))
-            .toEqual(['等高線図', '表示をリセット', '表として表示', 'SVG', 'PNG']);
+            .toEqual(['等高線図', '正面', '側面', '真上', '表示をリセット', '表として表示', 'SVG', 'PNG']);
         expect(box(root).getAttribute('aria-roledescription')).toBe('3D サーフェス');
         expect(q(root, '.ex-chart-surface-slice-chart .ex-chart-table-toggle').textContent).toBe('表として表示');
     });
@@ -406,6 +406,20 @@ describe('createSurface', () => {
         expect(Number(title?.getAttribute('x'))).toBeGreaterThan(60);
     });
 
+    it('ADR-0967, ADR-0282: the vertical\'s values are whole inside the drawing, whose picture is cut at its sides, at a phone\'s width too and however it is turned', () => {
+        const { x, y, z } = parts(vol());
+        const { root } = mount({ definition: SurfaceDefinition.grid({ x, y, z, zFormatCode: '0.00"%"' }), width: 361, height: 330 });
+        for (let turns = 0; turns < 72; turns++) {
+            const values = [...root.querySelectorAll('.ex-chart-surface-label[text-anchor="end"]')];
+            expect(values.map(t => t.textContent)).toContain('13.00%');
+            for (const t of values) {
+                // Written to a tenth of a pixel.
+                expect(Number(t.getAttribute('x')) - densityText('standard').textWidthPx(t.textContent)).toBeGreaterThan(-0.1);
+            }
+            box(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        }
+    });
+
     it('ADR-0274: turned any way, no label lies on another, every title is written whole, and at rest every value of the floor but a crowded one is', () => {
         const width = 560;
         const definition = vol();
@@ -425,7 +439,9 @@ describe('createSurface', () => {
                 const lain = all.flatMap((a, i) => all.slice(i + 1).filter(b => Math.abs(a.y - b.y) < 9 && a.left < b.right && b.left < a.right).map(b => `${a.text} on ${b.text}`));
                 expect(lain, `at ${String(yaw)}, ${String(pitch)}`).toEqual([]);
                 const titles = all.filter(l => l.title);
-                expect(titles.map(l => l.text).toSorted()).toEqual(['Delta', 'Tenor', 'Volatility']);
+                // Level along an axis it is seen end-on, and says nothing (ADR-0969).
+                const endOn = pitch === 0 && yaw % 180 === 0 ? ['Tenor'] : pitch === 0 && (yaw + 90) % 180 === 0 ? ['Delta'] : [];
+                expect(titles.map(l => l.text).toSorted(), `at ${String(yaw)}, ${String(pitch)}`).toEqual(['Delta', 'Tenor', 'Volatility'].filter(t => !endOn.includes(t)));
                 expect(titles.filter(l => l.left < -0.1 || l.right > width - 79.9), `at ${String(yaw)}, ${String(pitch)}`).toEqual([]);
             }
         }
@@ -450,8 +466,8 @@ describe('createSurface', () => {
         const map = box(root);
         expect(map.getAttribute('aria-roledescription')).toBe('Contour map');
         expect(map.getAttribute('aria-label')).toMatch(/^EURUSD, a contour map of Volatility over Delta .* Its lines are at /u);
-        // It takes no key and no wheel, so it is no stop of the keyboard's and the page scrolls over it.
-        expect([map.tabIndex, map.classList.contains('ex-chart-surface-box-flat')]).toEqual([-1, true]);
+        // It takes no arrow and no wheel, so the page scrolls over it; Enter still begins to read its points (ADR-0969).
+        expect([map.tabIndex, map.classList.contains('ex-chart-surface-box-flat')]).toEqual([0, true]);
         expect(q(root, '.ex-chart-surface-reset').hasAttribute('disabled')).toBe(true);
         // The echo leaves it as it is.
         surface.update({ definition, title: 'EURUSD', onViewChanged, view: elementAt(views, views.length - 1) });

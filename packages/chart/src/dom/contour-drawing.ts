@@ -2,13 +2,16 @@
 // written along it, and a mark at every value the data holds. The contours say where the lines lie; this places them in the box, writes them as SVG markup, and says
 // where each point and each of the grid's lines is, as the turned surface's drawing does, so that the pointer reads both alike.
 import { areasAbove, colourLevels, contourLevels, contourRuns, type ContourLevels, type FloorArea, type FloorPoint } from '../contours';
-import { elementAt } from '../must';
+import { defined, elementAt } from '../must';
 import { greatest } from '../numbers';
 import { toNumber } from '../values';
 import type { SurfaceDefinition } from '../surface';
-import { comparedHeights, measuredQuotes, type MeasuredQuote, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
+import { comparedHeights, measuredQuotes, type MeasuredQuote, type SurfaceMesh } from '../surface-mesh';
 import { quoteRadius } from './surface-beside';
-import { barRoom, colourBar, emptyDrawing, f1, labelClass, labelOf, levelsOf, line, nearest, overlap, quoteReach, text, titleClass, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont } from './surface-drawing';
+import {
+    barRoom, colourBar, emptyDrawing, f1, guided, labelClass, labelOf, levelsOf, line, linesThrough, nearest, overlap, quoteReach, sliceClass, text, titleClass,
+    type DrawnSlice, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont,
+} from './surface-drawing';
 import { element, escapeText } from './svg-markup';
 
 /** A surface's contours: its lines and the runs of each, and its colours and where each band lies at its foot or above. */
@@ -58,8 +61,8 @@ function standing(mesh: SurfaceMesh, heights: readonly (number | null)[]): Surfa
     return { ...mesh, nodes, faces: mesh.faces.filter(f => f.corners.every(k => elementAt(nodes, k).z !== null)) };
 }
 
-/** Draws `mesh` flat in a box `width` by `height`, with `slice` drawn on it. */
-export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, ground: bare, colourTitle, compared, quotes, held }: Contours, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
+/** Draws `mesh` flat in a box `width` by `height`, with `slices` drawn on it. */
+export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, ground: bare, colourTitle, compared, quotes, held }: Contours, slices: readonly DrawnSlice[],
     width: number, height: number, font: SurfaceFont): SurfaceDrawing {
     const em = font.fontSizePx;
     const written = mesh.yLines.flatMap(t => (t.label === null ? [] : [font.textWidthPx(t.label)]));
@@ -130,9 +133,9 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
             return element('circle', [['cx', f1(x)], ['cy', f1(y)], ['r', f1(quoteRadius)], ['class', surface === null || z >= surface ? 'ex-chart-surface-quote' : 'ex-chart-surface-quote ex-chart-surface-quote-below']]);
         }).join(''));
     }
-    if (slice !== null && slice.length > 0) {
-        markup += element('g', [['class', 'ex-chart-surface-slice']],
-            slice.map(run => {
+    for (const { runs: drawn, colour } of slices.filter(s => s.runs.length > 0)) {
+        markup += element('g', [['class', sliceClass(colour)]],
+            drawn.map(run => {
                 // Broken, so that it is no contour line, over an edge that shows it on every band.
                 const along = run.map(q => at(q).map(f1).join(',')).join(' ');
                 return `${element('polyline', [['points', along], ['class', 'ex-chart-contour-slice-edge']])}${element('polyline', [['points', along], ['stroke-dasharray', '7 3']])}`;
@@ -179,7 +182,12 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
     });
     return {
         ...emptyDrawing, under: markup, points, pick: (x, y, reach) => { const quote = nearest(quotePlaces, x, y, quoteReach); return quote === null ? nearest(points, x, y, reach) : quote; }, crowded,
-        rows: mesh.rows.map(through), columns: mesh.columns.map(through), steps: { x: [wide / 10, 0], y: [0, -high / 10] },
+        rows: mesh.rows.map(through), columns: mesh.columns.map(through), steps: { x: [wide / 10, 0], y: [0, -high / 10] }, centre: [(left + right) / 2, (top + bottom) / 2],
+        // Seen from above, a point's two lines are its guides: they lead to the values on the axes.
+        guides: k => {
+            const here: Screen = k < mesh.nodes.length ? defined(placed.get(k), 'the point read') : at(elementAt(quotes, k - mesh.nodes.length));
+            return guided(k < mesh.nodes.length ? linesThrough(mesh, k, placed) : [], here, [[here[0], bottom], [left, here[1]]]);
+        },
     };
 }
 

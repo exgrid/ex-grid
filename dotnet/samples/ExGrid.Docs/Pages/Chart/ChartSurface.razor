@@ -13,10 +13,28 @@
             tipped until it is seen from below. The arrow keys turn it as a drag would. As it turns, an axis value whose label would
             lie on another's is left unlabelled, and the titles move clear of the values. The right button, or
             <kbd>Shift</kbd> with a drag or an arrow, pans, and the wheel or <kbd>+</kbd> and <kbd>-</kbd> zoom. Move over it to read
-            the grid point nearest the pointer. Click a tenor or a delta to draw that slice beside the surface,
+            the point nearest the pointer: thin lines go from it down to the floor and across to the walls, where its delta, its tenor and its
+            value stand, and the two lines of the grid through it stand out. Click a tenor or a delta to draw that slice beside the surface,
             a smile or a term structure, as an ordinary chart. A point with no value is drawn as a hole, never as
             a zero: the surface below has no quote at 25C 5Y. "Reset view" returns it to where it started, and
             the SVG and PNG buttons save the drawing as it stands, turned and zoomed as the user left it.
+        </p>
+        <p>
+            "Front", "Side" and "Above" turn it squarely to you: the values over the deltas, the values over the tenors, and straight
+            down. They keep how near it is and where. <code>SeenFrom</code> on the <code>SurfaceDefinition</code> says where it is first looked at from, and "Reset
+            view" returns there.
+        </p>
+        <p>
+            <strong>On a phone</strong>, a finger that goes up or down scrolls the page, and one that goes sideways turns the surface. Two fingers
+            zoom it by how far they part, and move it. A tap reads the point it is put on, which stays read once the finger has left, and
+            slices there. The three buttons tilt it.
+        </p>
+        <p>
+            <strong>With the keys</strong>, <kbd>Enter</kbd> reads a point, and from then on the arrows go to the next one along either
+            axis, right and up being the greater however the surface is turned. <kbd>Home</kbd> and <kbd>End</kbd> go to the ends,
+            <kbd>PageUp</kbd> to the highest point and <kbd>PageDown</kbd> to the lowest. <kbd>Enter</kbd> on a point slices there,
+            and <kbd>Escape</kbd> gives the arrows back to turning. What the tooltip says is said to a screen reader too, and the summary it is told
+            first names the lowest and the highest point.
         </p>
         <p>
             The colours part at round values, nine bands at most, and a line runs over the surface where two of them meet: the
@@ -31,6 +49,21 @@
             <a href="exboard#a-3d-surface-in-a-board">a 3D surface in a Board</a> for one beside a grid that says which to draw.
         </p>
         <DocsExample Builtin="typeof(Surface)" Mud="typeof(SurfaceMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Several slices at once">
+        <p>
+            Hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd>) as you click, and the slice is added to those drawn, or taken away where it is one of
+            them: the smile at 1M beside the smile at 1Y, in one chart, each in the colour of its line on the surface. They hold one axis fixed,
+            since the chart runs along the other. On a phone the button "Compare slices", there once a slice is, does it without a key.
+        </p>
+        <p>
+            <code>Slices</code> and <code>OnSlicesChanged</code> on <code>ExSurface</code> hold them for the page, as a
+            <code>SurfaceSlices</code>. A page that takes one alone keeps <code>Slice</code> and <code>OnSliceChanged</code>, and the user is
+            then offered no second. <code>Slices</code> on the <code>SurfaceDefinition</code> says those first drawn, as below, where the surface
+            is seen from the front first.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceSmiles)" Mud="typeof(SurfaceSmilesMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Interpolated by the page">
@@ -130,7 +163,7 @@
             never smoothed; the note under the map says so, a dot marks each value the data hold, and a hole stays a hole.
         </p>
         <p>
-            Seen flat, a surface does not turn or zoom, so the wheel scrolls the page. The tooltip, the slice a click
+            Seen flat, a surface does not turn or zoom, so the wheel and a finger scroll the page. The keys read its points as they do in 3D. The tooltip, the slice a click
             draws, the table and the saved files are as they are in 3D. The lines, their values, the dots and the slice take the
             Visual Token <code>--ex-chart-contour</code>, dark on the bands in either colour scheme, and the light edge round
             them is <code>--ex-chart-contour-edge</code>.
@@ -196,6 +229,10 @@
             trip per frame cannot follow a drag. The toolbar, the tooltip, the slice and the table are the script's too, and
             Blazor hears of a view when a turn, a zoom or a pan has ended, and of a slice when one is chosen. "View as
             table" lists every value of the grid, or every node of a mesh.
+        </p>
+        <p>
+            Its <code>Chrome</code> is the one a chart takes: under <code>MudChartChrome.Default</code> the buttons above are MudBlazor's, and
+            so are those of the slices' chart. In React the Mantine and the MUI Wrappers' chart Chromes draw them with their own.
         </p>
     </DocsSection>
 </DocsPage>

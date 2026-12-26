@@ -560,6 +560,57 @@ public class ScriptChartTests : BunitContext
         _ = cut;
     }
 
+    [Fact] // ADR-0969, spine rule 6: several slices cross and come back whole, as the axis' own values, under the number of the change the page has answered
+    public async Task ADR0969_several_slices_are_raised_and_handed_back()
+    {
+        var heard = new List<SurfaceSlices>();
+        IRenderedComponent<ScriptSurface>? cut = null;
+        cut = Render<ScriptSurface>(ps => ps.Add(c => c.Definition, Vol()).Add(c => c.Slices, SurfaceSlices.AtX(1.25m))
+            .Add(c => c.OnSlicesChanged, (SurfaceSlices s) =>
+            {
+                heard.Add(s);
+                cut!.Render(again => again.Add(c => c.Slices, s));
+            }));
+        var options = Attached(_module, "attachSurface").GetProperty("options");
+        Assert.Equal(("""[{"axis":"x","value":1.25}]""", 0, """["slicesChanged"]"""),
+            (options.GetProperty("slices").GetRawText(), options.GetProperty("slicesHeard").GetInt32(), options.GetProperty("hears").GetRawText()));
+        Assert.Equal(JsonValueKind.Null, options.GetProperty("slice").ValueKind);
+
+        var bridge = Bridge("attachSurface").Value;
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":1,"slices":[{"axis":"x","value":1.25},{"axis":"x","value":2}]}"""));
+        Assert.Equal([SurfaceSlices.AtX(1.25m, 2m)], heard);
+        var sent = _surface.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        // What is written while the page is still answering says that it has not: the browser keeps its own.
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("slicesHeard").GetInt32()));
+        Assert.Equal(("""[{"axis":"x","value":1.25},{"axis":"x","value":2}]""", 1), (sent[^1].GetProperty("slices").GetRawText(), sent[^1].GetProperty("slicesHeard").GetInt32()));
+
+        // On a surface the page has replaced since, one it no longer holds is left out, and the rest are raised.
+        cut.Render(ps => ps.Add(c => c.Definition, new SurfaceDefinition(SurfaceAxis.Of("Strike", new[] { 1.25m, 3m }), SurfaceAxis.Of("Tenor", new[] { "1M", "1Y" }), [[1.0, 2.0], [3.0, 4.0]])));
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":2,"slices":[{"axis":"x","value":0.5},{"axis":"x","value":1.25}]}"""));
+        Assert.Equal(SurfaceSlices.AtX(1.25m), heard[^1]);
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":3,"slices":[]}"""));
+        Assert.Equal(SurfaceSlices.None, heard[^1]);
+    }
+
+    [Fact] // ADR-0969: a surface takes one slice or several, never both; and several hold one axis
+    public void ADR0969_one_slice_and_several_are_refused_together()
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => Render<ScriptSurface>(ps => ps
+            .Add(c => c.Definition, Vol()).Add(c => c.Slices, SurfaceSlices.None).Add(c => c.OnSliceChanged, (SurfaceSlice _) => { })));
+        Assert.Contains("never both (ADR-0969)", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(SurfaceSlices.AtY("1M", "1Y"), new SurfaceSlices([SurfaceSlice.AtY("1M"), SurfaceSlice.AtY("1Y"), SurfaceSlice.AtY("1M")]));
+        Assert.Contains("hold one axis fixed", Assert.Throws<ChartRefusedException>(() => new SurfaceSlices([SurfaceSlice.AtX(1m), SurfaceSlice.AtY("1M")])).Message, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-0969: where a surface is first seen from and the slices first beside it cross with its definition
+    public void ADR0969_the_first_side_and_slices_cross_with_the_definition()
+    {
+        var read = Parsed(ChartWire.Surface(Vol() with { SeenFrom = SurfaceSide.Above, Slices = SurfaceSlices.AtY("1Y") }).Json);
+        Assert.Equal(("above", """[{"axis":"y","value":"1Y"}]"""), (read.GetProperty("seenFrom").GetString(), read.GetProperty("slices").GetRawText()));
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.Equal((JsonValueKind.Null, "[]"), (plain.GetProperty("seenFrom").ValueKind, plain.GetProperty("slices").GetRawText()));
+    }
+
     [Fact] // ADR-0370 s1, spine rule 1: a Format on an axis placed by value would be asked to write its ticks, and is refused by name
     public void A_Format_the_surface_would_ask_of_a_tick_is_refused()
     {

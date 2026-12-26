@@ -87,3 +87,8 @@ so 200 by 200 values were drawn in about 0.3 seconds and 11 KB of SVG in the clo
 - **Bands that run into one another.** The reader then reads a colour between two of the bar's.
 - **Levels chosen by the viewer.** A saved picture would not say whose they were.
 - **Contours of a Heat Map** ([ADR-0906](0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)). Its two axes are names, and nothing lies between two names. A surface's may be too (its tenors are), which is why the Note says "in each cell" and the points are marked.
+
+## The 3D form has them as well, 2026-12-26
+
+What was left for later is done: in the 3D form a face is cut at the same round values, in the same bands and with the same lines, so the two forms are one picture seen two ways ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md)). "The 3D form is unchanged" above no longer holds. A map is read by the keys after Enter, and
+several slices are laid over one another from it as from the 3D form ([ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md)).

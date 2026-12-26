@@ -24,7 +24,8 @@
 .mui-ex-chart-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: 4px; }
 .mui-ex-chart-toolbar .mui-ex-chart-command { text-transform: none; }
 .mui-ex-chart-downloads .MuiButton-root,
-.mui-ex-chart-periods .MuiButton-root { text-transform: none; }
+.mui-ex-chart-periods .MuiButton-root,
+.mui-ex-chart-views .MuiButton-root { text-transform: none; }
 .mui-ex-chart-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
 .mui-ex-chart-filters > .mui-ex-chart-end { flex: 0 1 12em; min-width: 9em; }
 .mui-ex-chart-filters > .mui-ex-chart-apply { text-transform: none; }

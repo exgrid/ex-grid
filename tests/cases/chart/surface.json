@@ -3684,6 +3684,588 @@
           "is": "The vertical scale stays proportional: Floor stands at -1, which a logarithmic scale cannot place."
         }
       ]
+    },
+    {
+      "name": "ADR-0969: several slices are lines of one chart, each named and coloured by the value it is held at",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "1Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "name",
+          "is": [
+            "Volatility at 1M",
+            "Volatility at 1Y"
+          ]
+        },
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M",
+            "slice 1Y"
+          ]
+        },
+        {
+          "at": "series.1.keys.colour",
+          "is": "slice 1Y"
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ]
+        },
+        {
+          "at": "axis.labels",
+          "is": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a slice asked for twice is drawn once, and one alone is drawn as it always was",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "3M"
+        },
+        {
+          "axis": "y",
+          "value": "3M"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0272: of several slices, one the surface does not hold is left out, and the others keep their colours",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "5Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M"
+          ]
+        },
+        {
+          "at": "series.0.keys.colour",
+          "is": "slice 1M"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: slices none of which the surface holds are no chart",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "5Y"
+        },
+        {
+          "axis": "y",
+          "value": "7Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0968: each slice of a surface compared has the other's beside it, broken, in its own colour",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          }
+        ]
+      },
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "1Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M",
+            "compared slice 1M",
+            "slice 1Y",
+            "compared slice 1Y"
+          ]
+        },
+        {
+          "at": "series.3.keys",
+          "is": {
+            "colour": "slice 1Y",
+            "lineStyle": "dashed",
+            "marker": null
+          }
+        },
+        {
+          "at": "series.3.name",
+          "is": "Yesterday at 1Y"
+        },
+        {
+          "at": "referenceLines",
+          "map": "name",
+          "is": [
+            "Limit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0311: several slices cut a mesh, each at a number between its nodes",
+      "surface": "square",
+      "slices": [
+        {
+          "axis": "x",
+          "value": 0.25
+        },
+        {
+          "axis": "x",
+          "value": 0.5
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "name",
+          "is": [
+            "u at 0.25",
+            "u at 0.5"
+          ]
+        },
+        {
+          "at": "series.1.points",
+          "map": "x",
+          "is": [
+            0,
+            0.5,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: slices drawn together hold one axis fixed",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "x",
+          "value": "ATM"
+        }
+      ],
+      "throws": "chartRefused",
+      "saying": [
+        "hold one axis fixed",
+        "ADR-0969"
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface says the slices first drawn beside it, each once, and where it is first looked at from",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "slices": [
+          {
+            "axis": "y",
+            "value": "1M"
+          },
+          {
+            "axis": "y",
+            "value": "1Y"
+          },
+          {
+            "axis": "y",
+            "value": "1M"
+          }
+        ],
+        "seenFrom": "side"
+      },
+      "expect": [
+        {
+          "at": "slices",
+          "is": [
+            {
+              "axis": "y",
+              "value": "1M"
+            },
+            {
+              "axis": "y",
+              "value": "1Y"
+            }
+          ]
+        },
+        {
+          "at": "seenFrom",
+          "is": "side"
+        },
+        {
+          "at": "firstView.yaw",
+          "is": -90
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 0
+        },
+        {
+          "at": "firstView.zoom",
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: from the front the values stand over x, level",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "seenFrom": "front"
+      },
+      "expect": [
+        {
+          "at": "firstView.yaw",
+          "is": 0
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: from above it is looked straight down on, x across",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "seenFrom": "above"
+      },
+      "expect": [
+        {
+          "at": "firstView.yaw",
+          "is": 0
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 90
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0274: a surface that says neither has no slice beside it and is first looked at from a corner",
+      "surface": "vol",
+      "expect": [
+        {
+          "at": "slices",
+          "is": []
+        },
+        {
+          "at": "firstView.yaw",
+          "is": -35
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 28
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: the slices a surface is first drawn with hold one axis fixed",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "slices": [
+          {
+            "axis": "y",
+            "value": "1M"
+          },
+          {
+            "axis": "x",
+            "value": "ATM"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "hold one axis fixed"
+      ]
     }
   ]
 }

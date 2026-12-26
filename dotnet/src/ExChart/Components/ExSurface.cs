@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
+using global::ExChart.Chrome;
 using global::ExChart.Engine;
 using global::ExGrid;
+using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.JSInterop;
@@ -52,15 +54,34 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     /// <summary>Raised when the user ends a turn, a zoom or a pan, or turns to the contour map or from it, with the view it left (ADR-0272).</summary>
     [Parameter] public EventCallback<SurfaceView> OnViewChanged { get; set; }
 
-    /// <summary>The slice drawn beside the surface, taken back from <see cref="OnSliceChanged"/>; null draws none.</summary>
+    /// <summary>The slice drawn beside the surface, taken back from <see cref="OnSliceChanged"/>; null draws those the definition says, none where it says none.</summary>
     [Parameter] public SurfaceSlice? Slice { get; set; }
 
     /// <summary>Raised when the user clicks a tenor or a strike, with the slice it names (ADR-0274), its value one of
-    /// the axis' own. A click taken on a definition the Consumer has since replaced is not raised.</summary>
+    /// the axis' own. A click taken on a definition the Consumer has since replaced is not raised. A page that takes one
+    /// slice is offered no others to lay over it.</summary>
     [Parameter] public EventCallback<SurfaceSlice> OnSliceChanged { get; set; }
+
+    /// <summary>
+    /// The slices drawn beside the surface in one chart, all on one axis, taken back from <see cref="OnSlicesChanged"/>
+    /// (ADR-0969): in place of <see cref="Slice"/>, never beside it. Null draws those the definition says;
+    /// <see cref="SurfaceSlices.None"/> none.
+    /// </summary>
+    [Parameter] public SurfaceSlices? Slices { get; set; }
+
+    /// <summary>Raised when the user clicks a tenor or a strike, or with Ctrl or Cmd held adds one or takes one away, with
+    /// every slice then drawn (ADR-0969), their values the axis' own.</summary>
+    [Parameter] public EventCallback<SurfaceSlices> OnSlicesChanged { get; set; }
 
     /// <summary>The name a saved file takes, without its extension; the title when not set, then "surface" (ADR-0282).</summary>
     [Parameter] public string? FileName { get; set; }
+
+    /// <summary>
+    /// What draws the surface's toolbar, and the toolbar and the context menu's content of the slices' chart, where its
+    /// <see cref="IChartChrome.ScriptSlots"/> names them (ADR-0410, ADR-0969): the Chrome a chart takes. Null, or a slot
+    /// not named, is the Script Core's own part.
+    /// </summary>
+    [Parameter] public IChartChrome? Chrome { get; set; }
 
     private ScriptMount? _mount;
     private ElementReference _root;
@@ -68,16 +89,39 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     private DrawnSurface? _drawn;
     private SurfaceValues _values = new([], []);
     private int _generation;
+    // The last slices the browser raised that the Consumer has answered, by their number (ADR-0969): until they are the last raised, the browser keeps its own.
+    private int _slicesHeard;
     private bool _renderOwed = true;
+    // The Chrome slots the script mounted, and the Chrome they were last drawn by.
+    private readonly RazorSlotHolders _slots = new(ChartRazorSlot.ViewOf);
+    private IChartChrome? _renderedChrome;
 
     /// <inheritdoc />
     protected override void OnInitialized() =>
-        _mount = new ScriptMount(JS, InvokeAsync, DispatchExceptionAsync, Prepare);
+        _mount = new ScriptMount(JS, InvokeAsync, DispatchExceptionAsync, Prepare, _slots, RenderSlots);
+
+    private void RenderSlots()
+    {
+        _renderOwed = true;
+        StateHasChanged();
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
         ArgumentNullException.ThrowIfNull(Definition);
+        if ((Slice is not null || OnSliceChanged.HasDelegate) && (Slices is not null || OnSlicesChanged.HasDelegate))
+            throw new InvalidOperationException("An ExSurface is given one slice, with Slice and OnSliceChanged, or several, with Slices and OnSlicesChanged, never both (ADR-0969).");
+        if (Chrome is not null)
+            // A slot this adapter does not fill is refused as the Chrome is handed, not as the script first mounts it.
+            _ = ChartRazorSlot.NamesOf(Chrome.ScriptSlots);
+        if (!ReferenceEquals(Chrome, _renderedChrome))
+        {
+            // Another Chrome draws the slots standing, and the script wires what it drew.
+            _renderedChrome = Chrome;
+            _slots.Redrawn();
+            _renderOwed |= _slots.Any;
+        }
         if (!ReferenceEquals(Definition, _definition))
         {
             // Checked before anything moves: a surface this adapter cannot carry leaves the drawing on the one it had.
@@ -104,13 +148,19 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     {
         _renderOwed = false;
         _mount?.Render(builder, element => _root = element);
+        _slots.Render(builder, 20, (name, view) => ChartRazorSlot.Fragment(Chrome, name, view));
     }
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || _mount is not { } mount)
+        if (_mount is not { } mount)
             return;
+        if (!firstRender)
+        {
+            await mount.ReportSlotsAsync();
+            return;
+        }
         if (await mount.StartAsync(Assets, _root, "attachSurface", State))
         {
             _renderOwed = true;
@@ -163,41 +213,39 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
         {
             json.WriteNull("view");
         }
+        var definition = _definition ?? throw new InvalidOperationException("Internal: the surface has no definition.");
+        json.WritePropertyName("slice");
         if (Slice is { } slice)
+            ChartWire.WriteSlice(json, slice, definition, _values);
+        else
+            json.WriteNullValue();
+        if (Slices is { } slices)
+            ChartWire.WriteSlices(json, "slices", slices, definition, _values);
+        else
+            json.WriteNull("slices");
+        json.WriteNumber("slicesHeard", _slicesHeard);
+        WriteText(json, "fileName", FileName);
+        if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
         {
-            json.WriteStartObject("slice");
-            json.WriteString("axis", ChartWire.Camel(slice.Axis));
-            json.WritePropertyName("value");
-            WriteSliceValue(json, slice);
-            json.WriteEndObject();
+            json.WriteStartArray("razorSlots");
+            foreach (var name in ChartRazorSlot.NamesOf(slots))
+                json.WriteStringValue(name);
+            json.WriteEndArray();
         }
         else
         {
-            json.WriteNull("slice");
+            json.WriteNull("razorSlots");
         }
-        WriteText(json, "fileName", FileName);
         json.WriteStartArray("hears");
         if (OnViewChanged.HasDelegate)
             json.WriteStringValue("viewChanged");
         if (OnSliceChanged.HasDelegate)
             json.WriteStringValue("sliceChanged");
+        if (OnSlicesChanged.HasDelegate)
+            json.WriteStringValue("slicesChanged");
         json.WriteEndArray();
         json.WriteEndObject();
     });
-
-    // A slice's value as the browser holds it: the axis' own value at its place, else the value as it crosses, which
-    // the browser holds no slice at and says so.
-    private void WriteSliceValue(Utf8JsonWriter json, SurfaceSlice slice)
-    {
-        var definition = _definition ?? throw new InvalidOperationException("Internal: the surface has no definition.");
-        var (axis, values) = slice.Axis == SurfaceSliceAxis.X ? (definition.X, _values.X) : (definition.Y, _values.Y);
-        var index = axis.IndexOf(slice.Value);
-        var value = index >= 0 ? values[index] : ChartWire.SurfaceValue(axis, slice.Value);
-        if (value is double number)
-            ChartWire.WriteNumber(json, number);
-        else
-            json.WriteStringValue((string)value);
-    }
 
     private Func<Task>? Prepare(string kind, JsonElement payload)
     {
@@ -219,16 +267,39 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
                 // Taken on a definition the Consumer has since replaced: its value is read against none (spine rule 6).
                 if (payload.GetProperty("generation").GetInt32() != _generation)
                     return null;
-                var slice = SliceOf(payload);
+                var slice = SliceOf(payload) ?? throw new InvalidOperationException(
+                    $"Internal: the Script Core raised a slice at {payload.GetProperty("value").GetRawText()}, which the surface's axis does not hold.");
                 return () => OnSliceChanged.InvokeAsync(slice);
+            }
+            case "slicesChanged":
+            {
+                var raised = payload.GetProperty("raised").GetInt32();
+                // Made on a definition the Consumer has since replaced or not, they are said in the data's terms, as the browser keeps them on the one it is
+                // sent (ADR-0272): one the definition no longer holds is left out.
+                var slices = new SurfaceSlices(payload.GetProperty("slices").EnumerateArray().Select(SliceOf).OfType<SurfaceSlice>());
+                return async () =>
+                {
+                    try
+                    {
+                        await OnSlicesChanged.InvokeAsync(slices);
+                    }
+                    finally
+                    {
+                        _slicesHeard = raised;
+                    }
+                    // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
+                };
             }
             default:
                 throw new InvalidOperationException($"Internal: the Script Core raised an event of the kind '{kind}'.");
         }
     }
 
-    // The slice the browser raised, its value the axis' own, found by its place among the values the browser holds.
-    private SurfaceSlice SliceOf(JsonElement payload)
+    // The slice the browser raised, its value the axis' own, found by its place among the values the browser holds, or the Consumer's where it asked for one
+    // between them; null for one this definition does not hold.
+    private SurfaceSlice? SliceOf(JsonElement payload)
     {
         var axis = payload.GetProperty("axis").GetString() switch
         {
@@ -243,12 +314,8 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
         object wire = raised.ValueKind == JsonValueKind.Number ? raised.GetDouble() : raised.GetString()
             ?? throw new InvalidOperationException("Internal: the Script Core raised a slice with no value.");
         var index = Array.FindIndex(values, v => Equals(v, wire));
-        if (index < 0)
-        {
-            throw new InvalidOperationException(
-                $"Internal: the Script Core raised a slice at {Convert.ToString(wire, CultureInfo.InvariantCulture)}, which the surface's axis does not hold.");
-        }
-        return new SurfaceSlice(axis, definitionAxis.Values[index]);
+        return index >= 0 ? new SurfaceSlice(axis, definitionAxis.Values[index])
+            : (Slices ?? definition.Slices).Items.FirstOrDefault(s => s.Axis == axis && Equals(ChartWire.SurfaceValue(definitionAxis, s.Value), wire));
     }
 
     private static void WriteText(Utf8JsonWriter json, string name, string? value)
