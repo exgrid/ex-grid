@@ -3,7 +3,7 @@
 *(Decided with the user, 2026-10-05, in the grilling of ExGrid's live data — Q7 and R1. It began
 as a research question: how ag-grid repaints when its data changes
 ([the note](../research/ag-grid-rendering-on-data-change.md)). The measurements are in
-[`verification/2026-10-05-macos-live-update-measure`](../../verification/2026-10-05-macos-live-update-measure/README.md).)*
+[`verification/2026-10-05-macos-live-update-measure`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-05-macos-live-update-measure/README.md).)*
 
 A changed row is a new instance, and Row Identity is that reference
 ([ADR-0003](./0003-cells-are-plain-markup-by-default-not-components.md)). The grid also keys each

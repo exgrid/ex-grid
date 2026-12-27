@@ -2,7 +2,7 @@
 
 *(Decided with the user on 2026-10-07, in the grilling of live data continued — Q3 and Q6 — after the
 cause of a live ExPivot's out-of-memory was found:
-[`2026-10-06-macos-pivot-oom`](../../verification/2026-10-06-macos-pivot-oom/README.md).)*
+[`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md).)*
 
 [ADR-0140](./0140-a-row-key-names-a-row-across-versions-and-the-grid-repaints-a-changed-row-in-place.md)
 says the grid "holds nothing between Windows", and principle 3 says the grid does not hold the data. The
@@ -22,7 +22,7 @@ whole generations:
 - A live ExPivot ran out of the 2 GB WebAssembly heap on the 7th redraw of a 401,001-row report.
 - Over a Fluxor store, the same paints kept 630 old trade versions. They were harmless only because those
   rows point at nothing
-  ([`2026-10-06-macos-fluxor-spike`](../../verification/2026-10-06-macos-fluxor-spike/README.md), check 6).
+  ([`2026-10-06-macos-fluxor-spike`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-fluxor-spike/README.md), check 6).
 
 **The rule: the grid holds a Consumer's row instance, and its Row Key, only while it is in the Window the
 grid was last given.** Anything kept longer is kept as positions, strings or numbers.
@@ -93,10 +93,10 @@ grid was last given.** Anything kept longer is kept as positions, strings or num
 - **Observational**: the loop of the out-of-memory record — 101,001 report rows, 20 live redraws in the
   browser, the managed heap after a full collection after each — is recorded in `metrics.json`. It
   levels off: at 89.5 MB, one report, on the Claude Code track's ExPivot
-  ([`2026-10-07-macos-live-update-costs-after`](../../verification/2026-10-07-macos-live-update-costs-after/README.md));
+  ([`2026-10-07-macos-live-update-costs-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/README.md));
   on the merged code at 137.6 MiB, flat from the 6th redraw, once the reports the Change Highlight compares
   reach ADR-0153's bound, where `main` grew by 41.2 MiB a redraw in the same run
-  ([`2026-10-10-linux-merged-live-costs`](../../verification/2026-10-10-linux-merged-live-costs/README.md)).
+  ([`2026-10-10-linux-merged-live-costs`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-10-linux-merged-live-costs/README.md)).
 
 ## Considered options
 

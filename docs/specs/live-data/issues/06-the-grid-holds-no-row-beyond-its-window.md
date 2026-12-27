@@ -17,7 +17,7 @@ its Row Key only while it is in the Window it was last given, apart from the two
   Windows, make a full collection, and assert none is alive. Do it with `CellAppearance` declared and not,
   and with a Row Key declared and not. Make each Window in a method of its own so the JIT does not keep it
   alive.
-- **LV-23's observation**: the loop of [the out-of-memory record](../../../../verification/2026-10-06-macos-pivot-oom/README.md), 101,001 report rows and 20
+- **LV-23's observation**: the loop of [the out-of-memory record](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md), 101,001 report rows and 20
   live redraws in the browser, recorded into `metrics.json`. Ticket 13 may run it with its other
   measurements.
 
@@ -53,4 +53,4 @@ its Row Key only while it is in the Window it was last given, apart from the two
   9 skipped.
 
 2026-10-07 (orchestrator): LV-23's record was made by ticket 13 — flat at 89.5 MB over 20 redraws at
-101,001 rows ([`2026-10-07-macos-live-update-costs-after`](../../../../verification/2026-10-07-macos-live-update-costs-after/README.md)).
+101,001 rows ([`2026-10-07-macos-live-update-costs-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/README.md)).

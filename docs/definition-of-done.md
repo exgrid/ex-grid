@@ -115,6 +115,12 @@ A run of this document produces one directory, `verification/<date>/`, holding:
 
 Without that directory, the verification did not happen.
 
+*(2026-12-27, decided with the user, [ADR-0205](adr/0205-0-1-0-is-grown-on-a-release-branch-rehearsed-by-release-candidates-and-signed-off-before-its-tag.md)'s
+"Where the records are kept".)* The directory is written in the working tree, as every command of section 22 names it, and
+filed whole in `exgrid/ex-grid-verification`, a private repository, at the same path. Of it, this repository commits
+`results.md` alone; git ignores the logs, the readings and the pictures here. The previous run's directory, which Step 6
+compares with, is read there, or for a version up to `0.7.0` at its tag.
+
 ---
 
 ## 2. What "finished" covers
@@ -1443,7 +1449,8 @@ tag is `verified/` followed by the name of the record's directory under `verific
 tag for each record directory, whatever the platform or the run's purpose; a record whose tag is not exactly
 that is refused)*: `verification/2026-10-01-windows-browser-11/keys.md` is tagged
 `verified/2026-10-01-windows-browser-11`, and a later `verification/2026-11-02-macos-kb3/`,
-`verified/2026-11-02-macos-kb3`. The session that made the run pushes the tag, which is never moved, so a squash
+`verified/2026-11-02-macos-kb3`. *(2026-12-27, ADR-0205: the file `by-hand.json` names is committed here, and the rest of
+the directory in `exgrid/ex-grid-verification`.)* The session that made the run pushes the tag, which is never moved, so a squash
 merge or a deleted branch cannot take the commit away. In the same commit as the record, it replaces the row's
 record in `verification/by-hand.json`, naming the commit, the tag, the file and the verdict. The release
 workflow fetches the commit through the tag.
@@ -1605,6 +1612,8 @@ ExSheet, ExPivot and the data packages (ADR-0200), and Step 7 asks for every OBS
 
 `results.md` is complete when:
 
+- the run's directory is pushed to `exgrid/ex-grid-verification`, and every link of `results.md` to a log, a reading or a
+  picture leads there, by commit *(2026-12-27, ADR-0205)*;
 - every **MUST** is `pass`, or the release does not happen. A row checked by hand passes on its latest
   record while the code it covers is unchanged since (Step 4, ADR-0208);
 - every **SHOULD** is `pass` or carries a written reason naming the criterion;

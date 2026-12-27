@@ -166,6 +166,32 @@ form of its own that says the sign-off is being made against this candidate, and
   suffix on them. The record, its carrying forward, the later layer-2 records and the release check's reading of
   them, all in the notes above, went with WR-10's entry in the index.)*
 
+### Where the records are kept
+
+*(Added 2026-12-27, decided with the user, who found too many files here and had all of it moved.)* Until then every record was
+filed whole under `verification/`: 12,559 files, 61% of the repository's files and 86% of a checkout's bytes, two thirds of
+them pictures.
+
+- **The records are in a repository of their own**, `exgrid/ex-grid-verification`, which is private. A run's folder goes
+  there whole, at the path it has here, `verification/<date>-<platform>/`, so a path an ADR, a test or a comment names
+  is the same path there.
+- **This repository keeps what the release check reads, and nothing else of a record**: `verification/by-hand.json`,
+  `verification/released-unasked.json` and, for each version without a suffix, the sign-off's `results.md`, committed
+  between X and the tag as before. Should a row checked by hand return to the index
+  ([ADR-0208](./0208-a-question-to-excel-is-asked-when-its-feature-is-built-and-a-check-by-hand-is-repeated-only-when-its-code-changes.md)),
+  the one file its record names stays here too.
+- **`results.md` links its logs, readings and pictures in the other repository, by commit**, so that folder is pushed
+  there before `results.md` is committed here. A reader without access to it has the report and not the evidence beside
+  it. That is the cost, accepted.
+- **History is not rewritten.** Every record moved is still at the tags that held it and in every commit before the
+  move, for anyone to read, so the move makes a checkout smaller and a full clone no smaller. A link that led to a
+  record leads to it at `v0.7.0`.
+- **What holds the products to Excel does not move.** A reading becomes an expected value in a test, committed here
+  (ADR-0208), and CI judges it on every change. No test reads a record.
+
+Moving the pictures and logs alone, and keeping every report and reading here, was weighed: it would have left some 2,100
+files, and a record in two halves.
+
 ### After `0.1.0`
 
 - **Every version without a suffix passes all of §22, a patch included.** The Definition of Done's "a

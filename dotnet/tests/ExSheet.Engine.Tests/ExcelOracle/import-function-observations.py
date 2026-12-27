@@ -4,12 +4,14 @@ Run with function names as arguments. Existing, explicit ADR refusals are retain
 This imports the first completed calculation; lifecycle cases need separate behavioral tests.
 """
 import json
+import os
 from pathlib import Path
 import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-EVIDENCE = ROOT / "verification/2026-10-03-windows-functions"
+# The record is in exgrid/ex-grid-verification (verification/README.md): name a checkout of it, or of v0.7.0 here.
+EVIDENCE = Path(os.environ.get("EXGRID_VERIFICATION", ROOT)) / "verification/2026-10-03-windows-functions"
 DESTINATION = ROOT / "dotnet/tests/ExSheet.Engine.Tests/ExcelCases"
 
 

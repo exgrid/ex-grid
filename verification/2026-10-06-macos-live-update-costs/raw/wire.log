@@ -1,8 +1,0 @@
-warning: Git tree '/Users/akira338/.codex-workspaces/worktrees/33609b58-5b7d-4f08-b904-bcaa95f6f60e/ex-grid/.claude/worktrees/live-data-measure' has uncommitted changes
-node v24.14.1, dotnet 10.0.203
-wire rows=100000 changes=1 complete
-wire rows=100000 changes=100 complete
-wire rows=100000 changes=1000 complete
-wire rows=1000000 changes=1 complete
-wire rows=1000000 changes=100 complete
-wire rows=1000000 changes=1000 complete

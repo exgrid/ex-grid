@@ -1,8 +1,0 @@
-$ dotnet build ExGrid.slnx   # PRE-1
-
-Build succeeded.
-    0 Warning(s)
-    0 Error(s)
-
-Time Elapsed 00:01:11.74
-exit 0

@@ -9,6 +9,12 @@ obj/
 
 # spikes/render-bench/results/*.json is kept — it is the measurement evidence for ADR-0003 / 0008
 
+# What a verification run writes: its logs, readings and pictures, which are filed in exgrid/ex-grid-verification
+# (ADR-0205, "Where the records are kept"; verification/README.md). A report at the top of a run's folder is not
+# ignored: a sign-off's results.md is committed.
+/verification/*/*
+!/verification/*/*.md
+
 # Agent run instructions — operational, deliberately not committed. They direct one
 # autonomous run; the repository's own rules live in AGENTS.md, the decisions in
 # docs/adr/, and the exit criteria in docs/definition-of-done.md. Keeping them out

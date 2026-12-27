@@ -74,7 +74,7 @@ and not on an Android phone or an iPad, and on 2026-12-22, having found the whol
 hand on each phone, chose that the iPhone record be the paste and editing checks done on the devices, with the
 rest of the sheet run in Chrome's emulation of an iPhone. RT-18's own pass/fail column allows it ("a partial
 preview is identified as partial"). So 0.6.0 does not claim mobile support: its Release Notes' Known limitations
-name the partial delivery, and [the sign-off's record](../../verification/2026-12-21-linux-signoff/results.md)
+name the partial delivery, and [the sign-off's record](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-12-21-linux-signoff/results.md)
 says exactly what each device checked. The claim waits for a release whose record holds RT-18 on a real Android
 phone, iPhone and iPad; until then this section's rule that no page says the family supports phones stands.
 

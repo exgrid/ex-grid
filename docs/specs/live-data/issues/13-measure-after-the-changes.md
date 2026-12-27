@@ -3,7 +3,7 @@
 Status: done
 
 **What to do:** repeat ticket 01's measurement once 04 to 12 are built, and record the before and after
-beside [ticket 01's record](../../../../verification/2026-10-06-macos-live-update-costs-cc/README.md). Nothing in `src/` changes. Every number is observational and never
+beside [ticket 01's record](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md). Nothing in `src/` changes. Every number is observational and never
 gates.
 
 **Blocked by:** 04 to 12
@@ -26,8 +26,8 @@ gates.
 ## Comments
 
 2026-10-07: Done on `claude/live-data-next-cc-measure`:
-[`2026-10-07-macos-live-update-costs-after`](../../../../verification/2026-10-07-macos-live-update-costs-after/README.md),
-with its [`metrics.json`](../../../../verification/2026-10-07-macos-live-update-costs-after/metrics.json). Before is
+[`2026-10-07-macos-live-update-costs-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/README.md),
+with its [`metrics.json`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/metrics.json). Before is
 `41c8d8c8` as the records of 2026-10-06 measured it, and the same code run again the same day where a figure
 was missing.
 - **PV-48.** A live ExPivot redraw, CoreCLR least of 15: 3.53 → 0.481 ms at 10,001 report rows, 60.2 → 4.81 at

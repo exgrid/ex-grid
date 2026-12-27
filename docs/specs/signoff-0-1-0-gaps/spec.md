@@ -4,7 +4,7 @@ Status: ready-for-agent
 Roadmap: internal
 
 **Why:** while the evidence for each of the Definition of Done's criteria was read for the 0.1.0 sign-off
-([`verification/2026-10-18-linux-signoff/results.md`](../../../verification/2026-10-18-linux-signoff/results.md)), some things were found that no criterion fails as written, but that a later
+([`verification/2026-10-18-linux-signoff/results.md`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-18-linux-signoff/results.md)), some things were found that no criterion fails as written, but that a later
 version should not carry. The user decided on 2026-10-18 to sign off 0.1.0 with them as they stood and to
 make each a ticket after it. They are the tickets below. None of them changes an ADR by itself; a ticket
 that turns out to need one stops and records it first (`docs/agents/issue-tracker.md`).

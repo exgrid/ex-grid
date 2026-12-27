@@ -8,7 +8,7 @@ the clauses only that path had, its components' render counts and its browser sc
 components no longer exist. A server's ExPivot is now the Leaf Aggregate boundary's. PV-50's keys typed on a
 menu's or panel's button while it opens, Escape and Tab among them, are not checked over the Script Core. The user
 made both Known limitations of 0.2.0 on 2026-11-07, the rewrite owed with ExPivot.Engine's removal (the
-[sign-off](../../../../verification/2026-11-09-linux-signoff/results.md)).
+[sign-off](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md)).
 
 **What:** each LV row restated for the Leaf Aggregate boundary, saying what it asks of a server whose data moves
 on now, and a test for each clause; PV-50's Escape and Tab, and the no-report panel, checked in layer 3 over the

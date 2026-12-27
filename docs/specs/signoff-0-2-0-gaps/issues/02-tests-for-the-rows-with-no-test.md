@@ -5,7 +5,7 @@ Roadmap: internal
 
 **Why:** 24 MUST criteria passed the 0.2.0 sign-off with no test of their own: the code holds them as it reads, or
 the test that held them went with the C# core's removal (#494 to #512) and none was written over the Script Core.
-The user accepted them as they stood on 2026-11-07. The record is [`verification/2026-11-09-linux-signoff/results.md`](../../../../verification/2026-11-09-linux-signoff/results.md), where each reads
+The user accepted them as they stood on 2026-11-07. The record is [`verification/2026-11-09-linux-signoff/results.md`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), where each reads
 `accepted as is, no test`.
 
 **What:** a test for each row below, in the lowest layer that can see it, carrying the row's ID in its name. A row

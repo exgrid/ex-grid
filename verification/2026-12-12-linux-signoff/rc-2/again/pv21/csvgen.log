@@ -1,5 +1,0 @@
-warning: Git tree '/tmp/signoff/old' is dirty
-dotnet 10.0.203 (nix-managed)
-/tmp/signoff/m-rc2again/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
-/tmp/signoff/m-rc2again/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
-94055079 bytes

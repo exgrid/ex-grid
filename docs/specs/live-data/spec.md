@@ -65,17 +65,17 @@ live data (2026-10-06)". This spec synthesises those decisions; where it and the
 - **The research note**: [how ag-grid repaints when its data changes](../../research/ag-grid-rendering-on-data-change.md),
   pinned to ag-grid 36.2.0 (commit `0fee5b7b1e839ae23fe860e404042448f3c1375d`). Its §9 questions were
   decided by the ADRs above; where they differ, the ADRs hold.
-- **The measurements**: [`verification/2026-10-05-macos-live-update-measure`](../../../verification/2026-10-05-macos-live-update-measure/README.md)
+- **The measurements**: [`verification/2026-10-05-macos-live-update-measure`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-05-macos-live-update-measure/README.md)
   (M1 to M5), and the Row Key's cost in ADR-0140's "Settled while building it" (D10).
 - **Ticket 01's measurements**, and what they found:
-  - [`2026-10-06-macos-live-update-costs-cc`](../../../verification/2026-10-06-macos-live-update-costs-cc/README.md),
+  - [`2026-10-06-macos-live-update-costs-cc`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md),
     the cost of an update step by step;
-  - [`2026-10-06-macos-pivot-oom`](../../../verification/2026-10-06-macos-pivot-oom/README.md), why a
+  - [`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md), why a
     live ExPivot ran out of memory in the browser;
-  - [`2026-10-06-macos-paint-text-cost`](../../../verification/2026-10-06-macos-paint-text-cost/README.md),
+  - [`2026-10-06-macos-paint-text-cost`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-paint-text-cost/README.md),
     what keeping painted text in place of rows would cost, and what reclaiming a generation costs the
     collector;
-  - [`2026-10-06-macos-fluxor-spike`](../../../verification/2026-10-06-macos-fluxor-spike/README.md),
+  - [`2026-10-06-macos-fluxor-spike`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-fluxor-spike/README.md),
     ExGrid over a Fluxor store.
 
 ## The idea in one paragraph
@@ -152,9 +152,9 @@ git -C <scratchpad>/ag-grid rev-parse HEAD   # 0fee5b7b1e839ae23fe860e404042448f
     — kept, ported onto the report-Window design (ADR-0161, PV-47)
   - [13: Measure after the changes](issues/13-measure-after-the-changes.md) — measured the Claude Code
     track's code; the Codex track's own after-record is
-    [`2026-10-06-macos-live-report-after`](../../../verification/2026-10-06-macos-live-report-after/README.md).
+    [`2026-10-06-macos-live-report-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-report-after/README.md).
     The merged code was measured on 2026-10-10, as PV-48 asks:
-    [`2026-10-10-linux-merged-live-costs`](../../../verification/2026-10-10-linux-merged-live-costs/README.md).
+    [`2026-10-10-linux-merged-live-costs`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-10-linux-merged-live-costs/README.md).
 - [14: A remote report's Window is read ahead](issues/14-a-remote-reports-window-is-read-ahead.md) —
   measured twice and decided with the user on 2026-10-11 (ADR-0182): 60 rows either side by default.
   Built on `claude/remote-read-ahead` on 2026-10-11. Its layer-3 spec has passed locally on both hosts,

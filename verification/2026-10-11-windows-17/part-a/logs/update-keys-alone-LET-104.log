@@ -1,5 +1,0 @@
-a new PowerShell reads en-US
-22:47:28 LET-104      agree       1.9 s, dialogs: 1
-
-agree 1, disagree 0, blocked 0, recorded 0 -> %LOCALAPPDATA%\exgrid-layer3\run-2026-10-11-17\update-keys-alone-LET-104.json
--Update: 1 agreeing cases now say source "observed"; disagreeing ones are untouched.

@@ -1,7 +1,0 @@
-warning: Git tree '/tmp/signoff/old' is dirty
-node v26.12.1, dotnet 10.0.203
-grid: done
-template: done
-sheet: done
-pivot: done
-wrote /tmp/signoff/rc2-again/1/measure/pf8/20261211T001809-core-script-blazor-wasm-published.json

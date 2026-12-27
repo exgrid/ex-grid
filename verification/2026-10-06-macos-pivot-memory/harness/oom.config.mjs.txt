@@ -1,3 +1,0 @@
-import { defineConfig } from '@playwright/test';
-import path from 'node:path';
-export default defineConfig({testDir:'.',testMatch:'oom.spec.mjs',workers:1,fullyParallel:false,retries:0,reporter:[['list']],projects:[{name:'chrome',use:{channel:'chrome'}}],use:{headless:true,viewport:{width:1400,height:1100},baseURL:process.env.EXGRID_BASE_URL},webServer:{command:`node static-host.mjs ${JSON.stringify(path.join(process.env.EXGRID_HOSTS,'wasm','wwwroot'))} ${new URL(process.env.EXGRID_BASE_URL).port}`,url:process.env.EXGRID_BASE_URL,reuseExistingServer:false,timeout:60000}});

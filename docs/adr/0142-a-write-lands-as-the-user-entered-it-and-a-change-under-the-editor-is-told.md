@@ -102,7 +102,7 @@ see. Everything else a write lands on was on screen, and a live change there wea
 - **An Edit Verdict judges before the intent is raised; `Refuse` answers after.** A Consumer whose store
   is the point where writes are ordered — a reducer, a server — refuses there, against its own newest
   version, and the typing is not lost. The Fluxor spike found it could only lose it
-  ([`2026-10-06-macos-fluxor-spike`](../../verification/2026-10-06-macos-fluxor-spike/README.md),
+  ([`2026-10-06-macos-fluxor-spike`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-fluxor-spike/README.md),
   proposal B).
 - **A refusal after the handler has completed is not offered.** By then the editor is closed.
 - **One commit at a time** *(decided with the user, 2026-10-09)*. While the Consumer hears a commit, the
@@ -238,14 +238,14 @@ required". Write onto the newest version was considered and rejected then: "it i
 - **What the kept paints cost.** A kept paint held its row instances, and an ExPivot report row holds its
   whole report and cube. So every live redraw stayed reachable for 64 paints, and a live ExPivot ran out of
   the 2 GB WebAssembly heap on the 7th redraw of a 401,001-row report
-  ([`2026-10-06-macos-pivot-oom`](../../verification/2026-10-06-macos-pivot-oom/README.md)).
+  ([`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md)).
   - Keeping painted text in place of rows (proposal A) was measured. It costs about 0.5 ms a full repaint
     in WebAssembly, and it stops the growth
-    ([`2026-10-06-macos-paint-text-cost`](../../verification/2026-10-06-macos-paint-text-cost/README.md)).
+    ([`2026-10-06-macos-paint-text-cost`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-paint-text-cost/README.md)).
   - It could not keep three Action behaviours without keeping row keys or instances in older paints too.
 - **A refusal that depended on timing.** A user's own edit coming back through a store was refused at
   machine speed and not by hand, the user's own value given as the upstream change
-  ([`2026-10-06-macos-fluxor-spike`](../../verification/2026-10-06-macos-fluxor-spike/README.md), check
+  ([`2026-10-06-macos-fluxor-spike`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-fluxor-spike/README.md), check
   2). That is the kind of outcome principle 6 forbids.
 
 **What became of the first decision's parts:**
