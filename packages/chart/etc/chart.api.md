@@ -14,6 +14,7 @@ import type { GridSource } from '@ex-grid/core';
 import type { RowKey } from '@ex-grid/core';
 import type { RowKeyOf } from '@ex-grid/core';
 import type { SelectionRange } from '@ex-grid/core';
+import type { Snapshot } from '@ex-grid/data';
 import { TemporalPlainDateLike } from '@ex-grid/data';
 
 // @public
@@ -2726,6 +2727,14 @@ export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'meas
 
 // @public
 export const sketchKinds: readonly SketchKind[];
+
+// @public
+export interface SnapshotChartData extends ChartData {
+    readonly version: bigint;
+}
+
+// @public
+export function snapshotChartData(snapshot: Snapshot): SnapshotChartData;
 
 // @public
 export interface SpanEnds {

@@ -10,11 +10,11 @@
 import {
     LinkCondition, type BoardCellsQuery, type BoardChartQuery, type BoardQuery, type BoardRange, type BoardSource, type BoardValue, type ShapedPage,
 } from '@ex-grid/board';
-import type { ChartData, ChartSourceAnswer } from '@ex-grid/chart';
-import { plainDateTimeOf, writeGridQueryJson } from '@ex-grid/core';
+import { snapshotChartData, type ChartSourceAnswer } from '@ex-grid/chart';
+import { writeGridQueryJson } from '@ex-grid/core';
 import { PivotJson, pivotDetailsQuery, writePivotLayoutJson, type PivotSource } from '@ex-grid/pivot-engine';
 import { DotNetPivotSource, type WireSource as WirePivotSource } from '@ex-grid/pivot-blazor';
-import { BoardInput, boardKindNames, decimalText, readArrowSnapshot, ticksText, type DataShape, type Snapshot, type SnapshotColumn, type SnapshotKind } from '@ex-grid/data';
+import { BoardInput, boardKindNames, decimalText, readArrowSnapshot, ticksText, type DataShape, type SnapshotKind } from '@ex-grid/data';
 
 /** What a source asks of the .NET object a Blazor ExBoard hands the bridge: Blazor's `DotNetObjectReference`. */
 export interface DotNetCaller {
@@ -237,25 +237,7 @@ function answerOf(answer: unknown, query: BoardChartQuery, input: BoardInput): C
         const [from, to, min, max, count] = pixel as [number, number, number, number, number]; // oxlint-disable-line typescript/no-unsafe-type-assertion -- checked just above: five numbers
         return Object.freeze({ from, to, min, max, count });
     });
-    return Object.freeze({ version: BigInt(json['version']), points: chartData(points), thinned: Object.freeze(thinned) });
-}
-
-// A chart's table over the points read: a Date as a PlainDateTime, which ExChart recognises, every other value as the
-// Snapshot hands it out.
-function chartData(points: Snapshot): ChartData {
-    const columns = Object.freeze(points.columns.map(column => column.name));
-    const held = new Map<string, SnapshotColumn>(points.columns.map(column => [column.name, column]));
-    return Object.freeze({
-        columns,
-        rowCount: points.rowCount,
-        value(name: string, row: number): unknown {
-            const column = held.get(name);
-            if (column === undefined) throw new RangeError(`The points answered hold no column '${name}'.`);
-            if (column.kind !== 'date') return column.valueAt(row);
-            const ticks = column.valueAt(row);
-            return ticks === null ? null : plainDateTimeOf(ticks);
-        },
-    });
+    return Object.freeze({ version: BigInt(json['version']), points: snapshotChartData(points), thinned: Object.freeze(thinned) });
 }
 
 function text(answer: unknown, method: string): string {

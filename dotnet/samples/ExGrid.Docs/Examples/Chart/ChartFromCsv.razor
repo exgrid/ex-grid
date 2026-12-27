@@ -1,0 +1,20 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<label style="display: block">A CSV, read again when you leave it
+    <textarea rows="6" style="display: block; width: 100%; max-width: 720px; font-family: monospace" spellcheck="false" @bind="_csv" @bind:after="DrawAsync"></textarea>
+</label>
+<p role="status">@_answer?.Text</p>
+@if (_answer?.Reading is { } reading)
+{
+    <ExChart Definition="reading.Definition" Title="Sample yields, %" Width="YieldsCsv.Size.Width" Height="YieldsCsv.Size.Height" />
+}
+
+@code {
+    private string _csv = YieldsCsv.File;
+    private ChartSpecAnswer? _answer;
+
+    protected override Task OnInitializedAsync() => DrawAsync();
+
+    private async Task DrawAsync() => _answer = await YieldsCsv.DrawAsync(_csv);
+}

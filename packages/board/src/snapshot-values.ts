@@ -3,7 +3,7 @@
 // handed), a table a chart reads, of the columns an input declares, a value folded into a figure, and a value that names a
 // group in the form a grid's cell holds it, there and back.
 
-import type { ChartData } from '@ex-grid/chart';
+import { snapshotChartData, type ChartData } from '@ex-grid/chart';
 import { gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
 import {
     decimalOfWhole, ticksOfTemporal, toFifteenDigits, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotDecimal,
@@ -22,15 +22,7 @@ export function foldSnapshotValue(sum: AggregateAccumulator, value: ReturnType<S
     else sum.addOther();
 }
 
-/** The value of `column` at `row` in the form a chart reads: a Date as a `PlainDateTime`, every other value as the
- * Snapshot hands it out. */
-export function chartValueAt(column: SnapshotColumn, row: number): unknown {
-    if (column.kind !== 'date') return column.valueAt(row);
-    const ticks = column.valueAt(row);
-    return ticks === null ? null : plainDateTimeOf(ticks);
-}
-
-/** A value a chart read from a column of `kind`, in the form a Snapshot hands it out (ADR-0936): {@link chartValueAt} read back. A source of
+/** A value a chart read from a column of `kind`, in the form a Snapshot hands it out (ADR-0936): `snapshotChartData` read back. A source of
  * the host's own may answer a decimal or an integer as a number, which is then the one its text says; a value of another kind is
  * refused with a `TypeError`, since it would match no row, quietly. */
 export function valueOfChart(value: unknown, kind: SnapshotKind, column: string): BoardValue {
@@ -77,6 +69,7 @@ export function computedChartValue(value: SnapshotDecimal): SnapshotDecimal {
  * those positions: C#'s DeclaredChartData over SnapshotChartData. */
 export function declaredChartData(snapshot: Snapshot, input: BoardInput, rows: readonly number[] | undefined): ChartData {
     const columns = Object.freeze(input.shape.columns.map(column => column.name));
+    const table = snapshotChartData(snapshot);
     const held = new Map(columns.map(name => [name, snapshot.column(name)]));
     const computed = new Set(input.computed.map(column => column.name));
     return Object.freeze({
@@ -91,7 +84,7 @@ export function declaredChartData(snapshot: Snapshot, input: BoardInput, rows: r
                 const value = column.valueAt(at);
                 return value === null ? null : computedChartValue(value);
             }
-            return chartValueAt(column, at);
+            return table.value(name, at);
         },
     });
 }

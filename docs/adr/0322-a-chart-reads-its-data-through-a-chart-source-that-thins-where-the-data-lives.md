@@ -42,6 +42,10 @@ decided here.
   building it:* this said ExChart would reference `ExGrid.Data` directly. A direct reference would add
   a dependency to ExChart's package, which CH-13 in the Definition of Done forbids (exactly ExGrid and
   the engine); the reference through `ExGrid` gives the same types, so ExChart keeps it.
+  *2026-12-27 (issue #973, asked for by the user):* `@ex-grid/chart` has the same bridge, `snapshotChartData`. Until then npm had it only
+  inside `@ex-grid/board`, and an application that read a file converted its dates itself, or its spec was refused. A date is handed
+  out as a `Temporal.PlainDateTime` read through its own members, so no global `Temporal` is needed (Node.js 22 has none). The two are
+  held to each other by `tests/cases/chart-snapshot/`.
 
 ## Consequences
 

@@ -1,0 +1,22 @@
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudTextField T="string" @bind-Value="_csv" @bind-Value:after="DrawAsync" Lines="6" Variant="Variant.Outlined" Label="A CSV, read again when you leave it"
+              Style="font-family: monospace" Class="mb-2" spellcheck="false" />
+<MudText Typo="Typo.body2" Class="mb-3" role="status">@_answer?.Text</MudText>
+@if (_answer?.Reading is { } reading)
+{
+    <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+        <ExChart Definition="reading.Definition" Title="Sample yields, %" Width="YieldsCsv.Size.Width" Height="YieldsCsv.Size.Height" Chrome="MudChartChrome.Default" />
+    </MudExGridPaper>
+}
+
+@code {
+    private string _csv = YieldsCsv.File;
+    private ChartSpecAnswer? _answer;
+
+    protected override Task OnInitializedAsync() => DrawAsync();
+
+    private async Task DrawAsync() => _answer = await YieldsCsv.DrawAsync(_csv);
+}
