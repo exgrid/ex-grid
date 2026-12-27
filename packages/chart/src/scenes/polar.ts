@@ -8,7 +8,7 @@ import { framedPieces } from './framed';
 
 // Names around a middle (ADR-0960): the legend, and in what is left of the chart the shapes of Levels, or the bars of Amounts.
 export function polarScene(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const drawing = defined(definition.polar, 'how the polar are drawn');
+    const drawing = defined(definition.polar, 'how the polar is drawn');
     const { view = {} } = options;
     const { axis, series, referenceLines } = definition;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);

@@ -37,15 +37,24 @@ the turn it is made in, as before.
   to one it can already draw meanwhile is drawn at once, and the part that comes later changes nothing on it.
 - **A chart with Sketches is drawn at once and the Sketches come onto it.** Its summary counts them from the start. The button that begins a drawing keeps its
   place in the toolbar, not to be pressed until it can answer.
-- **A file is saved, and a table shown, once what writes it is there**, a first time only. A file is of the chart as it stood when it was asked for. A chart
-  asked for a file before its own drawing has come saves it once it is drawn.
+- **A file is saved, and a table shown, once what writes it is there**, a first time only. A file is of the chart as it stood when it was asked for: its data
+  and options, what was hidden, narrowed and drawn on it. A picture asked for before the chart's own drawing has come waits for that too, and is what the chart would have shown then. A CSV
+  waits for what writes it alone. `download` of a chart that is gone before its file could be written answers `false`, and nothing is saved.
+- **To the charts it is read together with, a waiting chart is of its kind already** (ADR-0932): a map takes no range from the chart beside it while it waits, as it takes none
+  once it is drawn.
+- **A Blazor surface holds its room too**, as wide and as high as it will be and busy, until its script has come.
 
 ### 3. A part that does not come is said
 
 A server that is out of reach, or a page left open while a new version of the application was published, answers for a file that is not there. **The chart
 says it under its room, with the browser's reason**: "A part of this chart could not be loaded (…). Reload the page." A Blazor surface says it in its place.
-The page hears of the error as of any that nobody caught (`reportError`), `download` is refused with it, and the next update asks once more. The words are the Consumer's to replace,
+The page hears of the error as of any that nobody caught (`reportError`), `download` is refused with it, and the next update asks once more, whatever it brings. Chrome then asks the server
+again; a browser that keeps what a module's first request came to gives the same answer, and the reload the chart asks for is what helps there. The words are the Consumer's to replace,
 as every word of the chart is (`exchart.notice.part`).
+
+**A drawing that fails once its part has come is said as well.** It runs after the call that handed the definition in has returned, so an error that a Consumer's own function throws in it, a
+`format` for one, has no caller to reach. The chart stays empty and says "This chart could not be drawn (…)." (`exchart.notice.drawing`), the page hears of the error, and the next
+update draws it anew. An error in a call that draws at once is thrown to its caller, as before.
 
 ### 4. In npm, each part is a dynamic import
 

@@ -72,7 +72,7 @@ test('ADR-1024, CH-169: a map holds the room it is drawn in, unseen and busy, un
 test.describe('where a file is not to be had', () => {
     test.use({ expectedErrors: [/Failed to load resource/], expectedPageErrors: [/Failed to fetch dynamically imported module/] });
 
-    test('ADR-1024, CH-170, spine rule 1: a map whose drawing did not come says so under the room it would have taken, and draws nothing @behaviour', async ({ page, browserName }) => {
+    test('ADR-1024, CH-170, spine rule 1: a map whose drawing did not come says so under the room it would have taken, draws nothing, and is drawn with the next update once it can be had @behaviour', async ({ page, browserName }) => {
         test.skip(browserName !== 'chromium', 'the reason said is the browser\'s own words, and these are Chromium\'s');
         await page.route(latePart, (route) => route.fulfill({ status: 404, body: '' }));
         await page.goto('/chart-map');
@@ -81,6 +81,12 @@ test.describe('where a file is not to be had', () => {
         const stage = chart.locator('.ex-chart-stage');
         await expect(stage).not.toHaveAttribute('aria-busy', 'true');
         await expect(stage.locator('.ex-chart-svg').first()).toBeHidden();
+
+        // The server can be reached again: the page's next update asks it once more, and nothing of what was said stays.
+        await page.unroute(latePart);
+        await page.locator('#change').click();
+        await expect(chart.locator('.ex-chart-map-region').first()).toBeVisible();
+        await expect(chart).not.toContainText('could not be loaded');
     });
 
     test('ADR-1024, CH-170, spine rule 1: a 3D surface whose script did not come says so in its place @blazor', async ({ page }) => {
@@ -112,9 +118,9 @@ test('ADR-1024, CH-169: a Blazor page of lines asks for no later script until a 
     expect((await savedCsv(page, chart)).split('\n').length).toBeGreaterThan(100);
     expect(asked).toEqual(['later']);
 
-    await page.goto('/surface');
     asked.length = 0;
+    await page.goto('/surface');
     await expect(page.locator('#vol .ex-chart-surface polygon.ex-chart-surface-face').first()).toBeVisible();
     await expect(page.locator('.ex-chart-surface')).toHaveCount(6);
-    expect(asked.length).toBeLessThanOrEqual(1);
+    expect(asked).toEqual(['later']);
 });

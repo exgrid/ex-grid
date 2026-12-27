@@ -8,7 +8,7 @@ import { framedPieces } from './framed';
 
 // A series read on dials (ADR-0959): the legend, and in what is left of the chart a dial for each name, or a ring of one.
 export function gaugeScene(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const drawing = defined(definition.gauge, 'how the gauge are drawn');
+    const drawing = defined(definition.gauge, 'how the gauge is drawn');
     const { view = {} } = options;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
     const { gauge, notes: said } = layGauge({

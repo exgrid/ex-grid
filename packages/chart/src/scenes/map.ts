@@ -10,7 +10,7 @@ import { framedPieces } from './framed';
 
 // Names on a map (ADR-0961): the colour bar of its Level and the size key of its Amount, a legend where it has both, and in what is left of the chart the map.
 export function mapScene(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const drawing = defined(definition.map, 'how the map are drawn');
+    const drawing = defined(definition.map, 'how the map is drawn');
     const { view = {} } = options;
     const { axis, series } = definition;
     const hidden = new Set<string>(view.hidden);

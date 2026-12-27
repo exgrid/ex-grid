@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartDefinition } from '../src/definition';
 import type { ChartOptions } from '../src/dom/chart-element';
 import { japaneseChartWords } from '../src/dom/chart-words';
+import { ChartSync } from '../src/dom/chart-sync';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import { LatePart } from '../src/dom/late-part';
 import { ownDrawings, savers, sketchPads } from '../src/dom/late-parts';
 import { mapOutlines } from '../src/map-outlines';
-import type { ChartSeriesOptions } from '../src/model';
+import type { ChartSeriesOptions, ChartValue } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
 import type { PlotKind } from '../src/scene';
 import type { Sketch } from '../src/sketches';
@@ -221,6 +222,104 @@ describe('a part that has not come', () => {
     });
 });
 
+/** What the page was told of a chart, in order, and what the chart then says of itself. */
+interface Told { readonly heard: unknown[]; readonly shown: string }
+
+const summaryOf = (root: HTMLElement): string => q(root, '.ex-chart-svg title').textContent;
+
+/** The same done to a chart whose part comes as `act` lets it, and to one whose part had come already: two answers, which are to be one. */
+async function told(part: LatePart<unknown>, act: (heard: unknown[], arrive: () => Promise<void>) => Promise<string>): Promise<readonly [waited: Told, held: Told]> {
+    const inTurn = async (isHeld: boolean): Promise<Told> => {
+        comings.clear();
+        const heard: unknown[] = [];
+        if (isHeld) {
+            await come(part);
+        }
+        return { heard, shown: await act(heard, () => (isHeld ? settled() : come(part))) };
+    };
+    const waited = await inTurn(false);
+    return [waited, await inTurn(true)];
+}
+
+/** Bars the user zooms and reads, with a chart of `definition` read together with them. */
+const besideBars = (definition: ChartDefinition) => async (heard: unknown[], arrive: () => Promise<void>): Promise<string> => {
+    const sync = new ChartSync();
+    const bars = mount({ definition: new ChartDefinition({ axis: labels, series: [amounts()] }), sync });
+    const { root, give } = mount({ definition, sync, onRangeChanged: range => heard.push(range) });
+    const reader = q(bars.root, '.ex-chart-reader');
+    reader.focus();
+    reader.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+    reader.dispatchEvent(new KeyboardEvent('keyup', { key: '+', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => { expect(summaryOf(bars.root)).not.toContain('Rates to FX'); });
+    await arrive();
+    give({ range: { from: 1, to: 2 } });
+    return summaryOf(root);
+};
+
+describe('what a chart is while its drawing is on the way', () => {
+    it.each(['polar', 'parts', 'profiles', 'map'] as const)('ADR-1024, ADR-0932, spine rule 6: %s take what the charts read together with it are zoomed to and read at as if drawn already', async kind => {
+        const [waited, held] = await told(ownDrawings[kind], besideBars(kinds[kind]));
+        expect(waited).toEqual(held);
+    });
+
+    it('ADR-1024, ADR-0933, spine rule 6: is as wide as all it had, where its data were cut to a range before its drawing came', async () => {
+        const { tasks } = kinds;
+        const cut = new ChartDefinition({ axis: { values: 'dates' }, tasks: {}, series: [{ id: 't', name: 'T', kind: 'task', tasks: [{ name: 'Build', from: 739008, to: 739012 }] }] });
+        const [waited, held] = await told(ownDrawings.tasks, async (heard, arrive) => {
+            const { root, give } = mount({ definition: tasks, onRangeChanged: range => heard.push(range) });
+            give({ definition: cut, range: { from: 739008, to: 739012 } });
+            await arrive();
+            const reader = q(root, '.ex-chart-reader');
+            reader.focus();
+            for (let i = 0; i < 12; i++) {
+                reader.dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true }));
+            }
+            reader.dispatchEvent(new KeyboardEvent('keyup', { key: '-', bubbles: true, cancelable: true }));
+            await vi.waitFor(() => { expect(heard.at(-1)).toBeNull(); });
+            return summaryOf(root);
+        });
+        expect(waited).toEqual(held);
+    });
+
+    it('ADR-1024, ADR-0939, spine rule 6: shows the period it was made with, as the page renders again and as each part comes', async () => {
+        const range = { period: '1 week' } as const;
+        const { root, give } = mount({ definition: kinds.tasks, range });
+        await come(ownDrawings.tasks);
+        const shown = summaryOf(root);
+        expect(shown).toBe(summaryOf(mount({ definition: kinds.tasks, range }).root));
+        give({});
+        expect(summaryOf(root)).toBe(shown);
+
+        const days = line({ points: [0, 4, 6, 8, 10].map((y, x) => ({ x: x * 5, y })) });
+        const drawnOn = mount({ definition: days, range, onSketchesChanged: () => undefined });
+        const before = summaryOf(drawnOn.root);
+        await come(sketchPads);
+        expect(summaryOf(drawnOn.root)).toBe(before);
+    });
+
+    it('ADR-1024, spine rule 1: that cannot be drawn once its part has come, by a writer of the page that fails, says so and is drawn with the next update that lets it', async () => {
+        let fails = true;
+        const format = (value: ChartValue): string => {
+            if (fails) {
+                throw new Error('no such currency');
+            }
+            return `¥${value.toString()}`;
+        };
+        const dials = new ChartDefinition({ axis: labels, gauge: { as: 'dials' }, series: [{ ...amounts(), format }] });
+        const { root, give } = mount({ definition: dials });
+        await come(ownDrawings.gauge);
+        expect(reported).toEqual([new Error('no such currency')]);
+        expect(notes(root)).toEqual(['This chart could not be drawn (no such currency).']);
+        expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['hidden', null]);
+        // Asked again while it still fails, the page is told as of any chart drawn at once.
+        expect(() => { give({}); }).toThrow('no such currency');
+        fails = false;
+        give({});
+        expect([stage(root).style.visibility, notes(root)]).toEqual(['', []]);
+        expect(drawing(root)).toContain('¥4');
+    });
+});
+
 describe('the drawing tools', () => {
     const rising: Sketch = { id: 'r', kind: 'line', from: { at: 1, value: 4 }, to: { at: 3, value: 8 } };
 
@@ -261,6 +360,15 @@ function saving(): { readonly files: readonly string[]; readonly blobs: readonly
     return { files, blobs };
 }
 
+// A picture asked for of a chart that then goes, before what draws it has come.
+function askedAndGone(definition: ChartDefinition): Promise<boolean> {
+    const { chart } = mount({ definition });
+    const saved = chart.download('svg');
+    chart.destroy();
+    mounted.pop();
+    return saved;
+}
+
 describe('the table and the files', () => {
     it('ADR-1024, ADR-0275: a table is shown once what reads it has come, and is then the one a chart shows at once', async () => {
         const { root } = mount({ definition: line() });
@@ -297,6 +405,57 @@ describe('the table and the files', () => {
         await come(savers);
         await expect(saved).resolves.toBe(true);
         await expect(elementAt(blobs, 0).text()).resolves.not.toContain('99');
+    });
+
+    it('ADR-1024, CH-169: an image asked for while the chart waits is of what it then was, whatever it was given before its drawing came', async () => {
+        const { files, blobs } = saving();
+        await come(savers);
+        const { chart, give } = mount({ definition: kinds.map, title: 'Regions' });
+        const saved = chart.download('svg');
+        give({ definition: kinds.gauge, title: 'Limits', width: 300 });
+        await come(ownDrawings.map);
+        await expect(saved).resolves.toBe(true);
+        await expect(mount({ definition: kinds.map, title: 'Regions' }).chart.download('svg')).resolves.toBe(true);
+        const [early, late] = await Promise.all(blobs.map(blob => blob.text()));
+        expect(files).toEqual(['Regions.svg', 'Regions.svg']);
+        expect(defined(early, 'the first file').replace(/ex-chart-[0-9a-f]+/g, 'n')).toBe(defined(late, 'the second').replace(/ex-chart-[0-9a-f]+/g, 'n'));
+    });
+
+    it('ADR-1024, ADR-0942, CH-169: an image asked for before what places the Sketches has come holds those there were, on the data there was', async () => {
+        const { blobs } = saving();
+        await come(savers);
+        const here: Sketch = { id: 'n', kind: 'note', from: { at: 1, value: 4 }, text: 'Here' };
+        const sketches = [here, { ...here, id: 'm', from: { at: 9, value: 4 }, text: 'Nowhere' }];
+        const { chart, give } = mount({ definition: line(), sketches });
+        const saved = chart.download('svg');
+        give({ definition: line({ points: [{ x: 0, y: 99 }, { x: 1, y: 98 }] }), sketches: [{ ...here, id: 'o', text: 'Later' }] });
+        await come(sketchPads);
+        await expect(saved).resolves.toBe(true);
+        await expect(mount({ definition: line(), sketches }).chart.download('svg')).resolves.toBe(true);
+        const [early, late] = await Promise.all(blobs.map(blob => blob.text()));
+        expect(early).toContain('Here');
+        expect(defined(early, 'the first file').replace(/ex-chart-[0-9a-f]+/g, 'n')).toBe(defined(late, 'the second').replace(/ex-chart-[0-9a-f]+/g, 'n'));
+    });
+
+    it('ADR-1024, ADR-0282: a CSV waits for nothing that only draws, and holds the data there was, of a chart later thinned too', async () => {
+        const { blobs } = saving();
+        await come(savers);
+        const { chart, give } = mount({ definition: line(), onSketchesChanged: () => undefined, sketches: [{ id: 'n', kind: 'note', from: { at: 1, value: 4 }, text: 'Here' }] });
+        const saved = chart.download('csv');
+        give({ definition: line({ thinned: [{ from: 0, to: 4, min: 0, max: 10, count: 900 }] }) });
+        await expect(saved).resolves.toBe(true);
+        expect((await elementAt(blobs, 0).text()).trim().split('\n')).toHaveLength(6);
+        await expect(chart.download('csv')).resolves.toBe(false);
+        await expect(mount({ definition: kinds.map }).chart.download('csv')).resolves.toBe(true);
+        expect((await elementAt(blobs, 1).text()).trim().split('\n')).toHaveLength(5);
+    });
+
+    it('ADR-1024: one asked for of a chart that has gone since is not saved, whether its part comes or not', async () => {
+        const { files } = saving();
+        const [one, other] = [askedAndGone(kinds.stages), askedAndGone(kinds.gauge)];
+        await Promise.all([come(ownDrawings.stages), come(savers), fail(ownDrawings.gauge, 'offline')]);
+        await expect(Promise.all([one, other])).resolves.toEqual([false, false]);
+        expect(files).toEqual([]);
     });
 
     it('ADR-1024, spine rule 1: nothing is saved where a part of it did not come, which the call and the chart say', async () => {

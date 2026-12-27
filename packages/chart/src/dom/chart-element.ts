@@ -38,7 +38,7 @@ import {
     amongPoints, carriedPoints, carriedRows, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
-import { isInArea, isOfPieces, layScene, legendKeyOf, legendMembers, plotKindOf, positionAt, standingIn, standsAlongNone, takesSketches, valuesBetween, waitingScene, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene } from '../scene';
+import { isInArea, isOfPieces, layScene, legendKeyOf, legendMembers, plotKindOf, positionAt, standingIn, standsAlongNone, takesSketches, valuesBetween, waitingScene, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene, type PlotKind, type SceneOptions } from '../scene';
 import { seriesAround, seriesUnder } from '../series-under';
 import type { ScenePlace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
@@ -50,7 +50,7 @@ import { noneUpdated, updatedPoints, type UpdatedPoints } from '../updates';
 import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, windowOn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, crosshairMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
-import type { ChartFileFormat } from './chart-files';
+import type { ChartFileFormat, FileDrawing } from './chart-files';
 import {
     drawsFrom, fingersAt, framed, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, steppedBy, wheelRests, wheelTurn, zoomedAbout,
     type AlongDrag, type ChartZoom, type FrameDrag, type Pinch, type Pixel,
@@ -320,6 +320,17 @@ interface Built {
     readonly own: OwnDrawing | undefined;
 }
 
+// A word of the chart's as the page has it (ADR-0276).
+type Word = (id: string, ...args: readonly string[]) => string;
+
+// A chart's summary with how many Sketches are on it (ADR-0942).
+const countedIn = (summary: string, sketches: number, word: Word): string =>
+    (sketches === 0 ? summary : `${summary} ${sketches === 1 ? word(chartWordIds.oneDrawing) : word(chartWordIds.drawings, String(sketches))}`);
+
+// The Note on the Sketches that have no place on the chart.
+const missingSaid = (missing: number, word: Word): readonly string[] =>
+    (missing === 0 ? [] : [missing === 1 ? word(chartWordIds.oneDrawingMissing) : word(chartWordIds.drawingsMissing, String(missing))]);
+
 // The legend entry that held the keyboard before a paint: its series, the legend it stood in and its place there.
 interface HeldEntry {
     readonly element: Element;
@@ -504,8 +515,11 @@ export class ChartElement {
     #wholeFrom: { readonly from: readonly unknown[]; readonly built: Built } | null = null;
     #laidWhole: { readonly from: readonly unknown[]; readonly built: Built } | null = null;
     #seen: Stretch | null = null;
+    // What it held with nothing narrowed while its drawing was on the way: how far that reaches is known once it has come (ADR-1024).
+    #unseen: ChartDefinition | null = null;
     // The first and the last position it held with nothing narrowed, and where each button's period begins, kept while what they are counted from stands (ADR-0939).
     #seenHeld: Stretch | null = null;
+    #countedFrom: { readonly range: ChartRange; readonly definition: ChartDefinition; readonly end: number | null } | null = null;
     #periodsFrom: { readonly from: readonly unknown[]; readonly starts: ReadonlyMap<ChartPeriodChoice, number | null> } | null = null;
     // A wheel that has not rested yet or a key not let go, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
     #stopWheel: (() => void) | null = null;
@@ -520,6 +534,8 @@ export class ChartElement {
     // The parts it asked for that have not come yet, the one that did not come and why, and whether its plots held the keyboard as it began to wait for one (ADR-1024).
     readonly #asked = new Set<LatePart<unknown>>();
     #failed: { readonly part: LatePart<unknown>; readonly reason: string } | null = null;
+    // Why it could not be drawn once its part had come, until it is.
+    #undrawn: string | null = null;
     #hadKeyboard = false;
     #frameDrag: FrameDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
@@ -802,37 +818,65 @@ export class ChartElement {
         if (this.#destroyed || (format === 'csv' && this.#thinnedAtSource)) {
             return false;
         }
-        // A chart that is not drawn whole yet is saved once it is.
-        const missing = this.#partsNeeded.filter(({ held }) => held === undefined);
+        // Taken now: the file is of the chart as it stands at the click, whatever it is handed while what draws or saves it is on the way (ADR-1024).
+        const write = this.#fileAsItStands(format);
+        const missing = [savers, ...(format === 'csv' ? [] : this.#partsOfPicture)].filter(({ held }) => held === undefined);
         if (missing.length > 0) {
-            await Promise.all(missing.map(part => this.#load(part)));
-            this.#redraw();
+            // One the chart is drawn with, and that did not come before, it is drawn with as well.
+            this.#askForParts();
+            if (!await this.#standsOnce(missing)) {
+                return false;
+            }
         }
-        return await this.#saveAs(format);
+        return await write();
     }
 
-    async #saveAs(format: ChartFileFormat): Promise<boolean> {
-        // Taken now: the file is the drawing on screen at the click, whatever is drawn meanwhile.
-        const { definition, metrics, view, own, scene, fontSize, lineHeight } = this.#built;
+    // Whether the chart still stands once the parts have come. Of one that has gone there is nothing to save, whether they came or not.
+    async #standsOnce(parts: readonly LatePart<unknown>[]): Promise<boolean> {
+        try {
+            await Promise.all(parts.map(part => this.#load(part)));
+        // oxlint-disable-next-line ex-grid/no-catch -- a chart that has gone saves nothing, which the answer says (ADR-0282); any other failure is the caller's
+        } catch (error) {
+            if (!this.#destroyed) {
+                throw error;
+            }
+        }
+        return !this.#destroyed;
+    }
+
+    // Saves the chart as it stands at the call, once everything it is written with has come.
+    #fileAsItStands(format: ChartFileFormat): () => Promise<boolean> {
+        const { definition, metrics, view, fontSize, lineHeight } = this.#built;
         const { fileName: named, sanitizeFormulas = false } = this.#options;
-        const [title, width, height, summary, over] = [this.#titled(' - ', ' - '), this.#width, this.#height, this.#summaryNow, this.#pad === null ? '' : this.#pad.fileMarkup()];
-        const notes = [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...this.#notesNow];
-        const { chartCsvWide, fileName, mediaType, paintPng, save, screenTheme, svgFile } = savers.held ?? await this.#load(savers);
-        if (this.#destroyed) {
-            return false;
-        }
-        const name = fileName(named, title, format);
-        if (format === 'csv') {
-            save(name, mediaType(format), chartCsvWide(definition, metrics, view, { sanitizeFormulas }));
+        const title = this.#titled(' - ', ' - ');
+        const picture = format === 'csv' ? null : this.#pictureAsItStands();
+        return async () => {
+            const { chartCsvWide, fileName, mediaType, paintPng, save, screenTheme, svgFile } = defined(savers.held, 'what saves a file');
+            const name = fileName(named, title, format);
+            if (picture === null) {
+                save(name, mediaType(format), chartCsvWide(definition, metrics, view, { sanitizeFormulas }));
+                return true;
+            }
+            const { width, height } = metrics;
+            const svg = svgFile({ ...picture(), width, height, fontSize, lineHeight, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth });
+            save(name, mediaType(format), format === 'svg' ? svg.text : await paintPng(svg.text, width, svg.height));
             return true;
-        }
-        const svg = svgFile({ scene, own, notes, width, height, fontSize, lineHeight, summary, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth, over });
-        if (format === 'svg') {
-            save(name, mediaType(format), svg.text);
-            return true;
-        }
-        save(name, mediaType(format), await paintPng(svg.text, width, svg.height));
-        return true;
+        };
+    }
+
+    // The chart's drawing as it stands at the call, with its Sketches and what is said under it: laid out where what lays it out or places them was on the way.
+    #pictureAsItStands(): () => Pick<FileDrawing, 'scene' | 'own' | 'notes' | 'summary' | 'over'> {
+        const { definition } = this.#options;
+        const [built, sketches, word] = [this.#built, this.#sketchesNow, this.#wording];
+        const lay = this.#isWaiting ? this.#layingOut() : null;
+        const drawn = this.#pad === null || lay !== null ? null : { markup: this.#pad.fileMarkup(), missing: this.#pad.missing };
+        const trail = this.#opened.length === 0 ? [] : [word(chartWordIds.trailSaved, this.#opened.join(trailBetween))];
+        return () => {
+            const { metrics, view, scene, own, summary } = lay === null ? built : lay(this.#ownPartOf(definition)?.held);
+            const { markup, missing } = drawn ?? (sketches.length === 0 ? { markup: '', missing: 0 }
+                : defined(sketchPads.held, 'what places the Sketches').sketchesOn({ definition, scene, metrics, view }, sketches, word));
+            return { scene, own, notes: [...trail, ...scene.notes, ...missingSaid(missing, word)], summary: countedIn(summary, sketches.length, word), over: markup };
+        };
     }
 
     // ---- Options ----
@@ -975,7 +1019,13 @@ export class ChartElement {
     }
 
     #word(id: string, ...args: readonly string[]): string {
-        return chartWord(id, this.#options.label, ...args);
+        return this.#wording(id, ...args);
+    }
+
+    // The page's words as it hands them now.
+    get #wording(): Word {
+        const { label } = this.#options;
+        return (id, ...args) => chartWord(id, label, ...args);
     }
 
     #alive(): void {
@@ -1012,18 +1062,22 @@ export class ChartElement {
 
     // The summary with how much the user has drawn on it (ADR-0942), and the Notes with how much of that is not shown.
     get #summaryNow(): string {
+        return countedIn(this.#summary, this.#sketchesNow.length, this.#wording);
+    }
+
+    // The Sketches as the user last left them, or as the page hands them until what draws them has come.
+    get #sketchesNow(): readonly Sketch[] {
         const { sketches = [] } = this.#options;
-        const count = (this.#pad === null ? sketches : this.#pad.list).length;
-        return count === 0 ? this.#summary : `${this.#summary} ${count === 1 ? this.#word(chartWordIds.oneDrawing) : this.#word(chartWordIds.drawings, String(count))}`;
+        return this.#pad === null ? sketches : this.#pad.list;
     }
 
     get #notesNow(): readonly string[] {
         const missing = this.#pad === null ? 0 : this.#pad.missing;
-        const failed = this.#failed;
+        const [failed, undrawn] = [this.#failed, this.#undrawn];
         const { notes } = this.#scene;
-        return missing === 0 && failed === null ? notes : [
-            ...notes, ...(missing === 0 ? [] : [missing === 1 ? this.#word(chartWordIds.oneDrawingMissing) : this.#word(chartWordIds.drawingsMissing, String(missing))]),
-            ...(failed === null ? [] : [this.#word(chartWordIds.partNotLoaded, failed.reason)]),
+        return missing === 0 && failed === null && undrawn === null ? notes : [
+            ...notes, ...missingSaid(missing, this.#wording), ...(failed === null ? [] : [this.#word(chartWordIds.partNotLoaded, failed.reason)]),
+            ...(undrawn === null ? [] : [this.#word(chartWordIds.notDrawn, undrawn)]),
         ];
     }
 
@@ -1045,11 +1099,16 @@ export class ChartElement {
         return this.#options.onSketchesChanged !== undefined && plotKindOf(this.#options.definition) === undefined && takesSketches(this.#scene);
     }
 
-    // The parts the chart is drawn with as it stands, whether they have come or not.
+    // The parts a picture of the chart as it stands is drawn with, whether they have come or not.
+    get #partsOfPicture(): readonly LatePart<unknown>[] {
+        const own = this.#ownPartOf(this.#options.definition);
+        return [...(own === undefined ? [] : [own]), ...(this.#sketchesNow.length > 0 ? [sketchPads] : [])];
+    }
+
+    // The parts the chart is drawn and used with as it stands.
     get #partsNeeded(): readonly LatePart<unknown>[] {
-        const { definition, sketches = [] } = this.#options;
-        const own = this.#ownPartOf(definition);
-        return [...(own === undefined ? [] : [own]), ...(sketches.length > 0 || this.#takesHand ? [sketchPads] : []), ...(this.#tableOpen && !this.#thinnedAtSource ? [savers] : [])];
+        const { sketches = [] } = this.#options;
+        return [...this.#partsOfPicture, ...((sketches.length > 0 || this.#takesHand) && this.#sketchesNow.length === 0 ? [sketchPads] : []), ...(this.#tableOpen && !this.#thinnedAtSource ? [savers] : [])];
     }
 
     // Asks for the parts that are needed and have not come. The chart is drawn again with each as it comes.
@@ -1065,7 +1124,7 @@ export class ChartElement {
         this.#asked.add(part);
         try {
             await this.#load(part);
-        // oxlint-disable-next-line ex-grid/no-catch -- the user reads it in the Notes, and the page hears of it as of any error nobody caught
+        // oxlint-disable-next-line ex-grid/no-catch -- ADR-1024: the user reads it in the Notes, and the page hears of it as of any error nobody caught
         } catch (error) {
             reportError(error);
             return;
@@ -1090,11 +1149,24 @@ export class ChartElement {
         }
     }
 
-    // Draws the chart with what has come, its options as they were.
+    // Draws the chart with what has come, everything else as it stood: nothing is taken from its options again, and nobody is told of a change. A drawing that
+    // fails, as one with a writer of the page's may, is said here, no caller being there to hear of it (spine rule 1).
     #redraw(): void {
-        if (!this.#destroyed) {
-            this.update(this.#options);
+        if (this.#destroyed) {
+            return;
         }
+        try {
+            this.#rebuild();
+        // oxlint-disable-next-line ex-grid/no-catch -- ADR-1024: the user reads it in the Notes, and the page hears of it as of any error nobody caught
+        } catch (error) {
+            this.#undrawn = reasonOf(error);
+            reportError(error);
+        }
+        this.#layPad();
+        this.#openFirst();
+        this.#paint();
+        this.#askForParts();
+        this.#tellFollowed();
     }
 
     // Lays the pad the user's Sketches are on, once there are any or a hand to draw them.
@@ -1140,9 +1212,11 @@ export class ChartElement {
             return;
         }
         const definitionChanged = this.#builtFrom[0] !== this.#options.definition;
-        this.#builtFrom = builtFrom;
         const previous = this.#scene;
         this.#built = this.#layout();
+        // Laid out: until a layout succeeds, the next update tries it again.
+        this.#builtFrom = builtFrom;
+        this.#undrawn = null;
         this.#see();
         this.#table = null;
 
@@ -1178,6 +1252,11 @@ export class ChartElement {
     }
 
     #layout(range: ChartRange | null = this.#range, definition: ChartDefinition = this.#options.definition): Built {
+        return this.#layingOut(range, definition)(this.#ownPartOf(definition)?.held);
+    }
+
+    // What lays the chart out as it stands at the call, once it is handed what its kind is laid out by.
+    #layingOut(range: ChartRange | null = this.#range, definition: ChartDefinition = this.#options.definition): (own: OwnDrawing | undefined) => Built {
         const o = this.#options;
         const density = this.#density;
         if (this.#text === undefined || this.#textDensity !== density) {
@@ -1202,26 +1281,27 @@ export class ChartElement {
             ...(range?.yTo === undefined ? {} : { yTo: range.yTo }),
             ...(o.yScale === undefined ? {} : { yScale: o.yScale }),
         };
-        const part = this.#ownPartOf(definition);
-        const own = part?.held;
-        const built = { definition, metrics, lineHeight, fontSize: font, view, own };
-        if (part !== undefined && own === undefined) {
-            return { ...built, scene: waitingScene(definition, metrics), summary: '' };
-        }
-        const scene = this.#sceneOf(definition, metrics, view, own);
-        return { ...built, scene, summary: chartSummary(definition, scene, this.#titled(': '), o.description) };
+        const [part, asked, title] = [this.#ownPartOf(definition), this.#askedOf(view), this.#titled(': ')];
+        return own => {
+            const built = { definition, metrics, lineHeight, fontSize: font, view, own };
+            if (part !== undefined && own === undefined) {
+                return { ...built, scene: waitingScene(definition, metrics), summary: '' };
+            }
+            const scene = layScene(definition, metrics, asked, own?.scene);
+            return { ...built, scene, summary: chartSummary(definition, scene, title, o.description) };
+        };
     }
 
-    #sceneOf(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView, own: OwnDrawing | undefined, towards?: ChartScene): ChartScene {
+    // What the options ask of a layout under `view`.
+    #askedOf(view: ChartView): SceneOptions {
         const o = this.#options;
-        return layScene(definition, metrics, {
+        return {
             view,
             ...(o.axisStyle === undefined ? {} : { style: o.axisStyle }),
             ...(o.independentScales === undefined ? {} : { independentScales: o.independentScales }),
             ...(o.legend === undefined ? {} : { legend: o.legend }),
             changeWords: this.#changeWords,
-            ...(towards === undefined ? {} : { towards: { definition: o.definition, scene: towards } }),
-        }, own?.scene);
+        };
     }
 
     // ---- On its way (ADR-0963) ----
@@ -1249,8 +1329,9 @@ export class ChartElement {
         }
         const { scene, metrics, view, own } = built;
         const clip = `${this.#summaryId}-clip`;
+        const { definition } = this.#options;
         const now = way === 'opening' ? partsUncovered(parts, scene, share, clip, { width: this.#width, height: this.#height })
-            : partsBetween(parts, drawingParts(this.#sceneOf(this.#mover.shown(this.#options.definition), metrics, view, own, scene), this.#lineHeight, own), scene, clip, this.#lineHeight / 2);
+            : partsBetween(parts, drawingParts(layScene(this.#mover.shown(definition), metrics, { ...this.#askedOf(view), towards: { definition, scene } }, own?.scene), this.#lineHeight, own), scene, clip, this.#lineHeight / 2);
         this.#between = { built, share, parts: now };
         return now;
     }
@@ -1827,9 +1908,15 @@ export class ChartElement {
         }
     }
 
+    // Whether it is read along its axis: what lays it out may not have come, so the definition says of which kind it is.
+    get #isReadAlong(): boolean {
+        const kind = this.#kind;
+        return (kind === undefined || kind === 'profiles') && isReadAlong(this.#scene);
+    }
+
     // What is read on the others, where it means something here: this chart is read along its axis, which holds the same values.
     get #readElsewhere(): SharedReading | null {
-        return this.#sync === null || !isReadAlong(this.#scene) ? null : this.#sync.readingOf(this.#options.definition.axis.values);
+        return this.#sync === null || !this.#isReadAlong ? null : this.#sync.readingOf(this.#options.definition.axis.values);
     }
 
     // Shows what is read on another chart, in the first panel, at its middle: which line the reader is nearest to is known only where they are.
@@ -1842,7 +1929,7 @@ export class ChartElement {
 
     // Another chart reads there now, or none does: then the pointer's reading, if it rests over a plot, is made again, as after a key's.
     #follow(values: AxisValues, reading: SharedReading | null): void {
-        if (values !== this.#options.definition.axis.values || !isReadAlong(this.#scene)) {
+        if (values !== this.#options.definition.axis.values || !this.#isReadAlong) {
             return;
         }
         if (reading === null) {
@@ -1867,7 +1954,7 @@ export class ChartElement {
     get #readHere(): SharedReading | null {
         const { definition } = this.#options;
         const [scene, index, strip] = [this.#scene, this.#pointerIndex, this.#pointedStrip];
-        if (index === null || !isReadAlong(scene)) {
+        if (index === null || !this.#isReadAlong) {
             return null;
         }
         const position = strip === null ? elementAt(scene.positions, index)[0]
@@ -1882,7 +1969,7 @@ export class ChartElement {
         // A period is each chart's own to count, from the end they have together (ADR-0939).
         const own: ChartRange | null | undefined = range === null ? null
             : range.period !== undefined && axis.values === 'dates' ? this.#counted({ period: range.period }) : rangeHere(range, axis);
-        if (own === undefined || this.#scene.round !== null || standsAlongNone(this.#scene)) {
+        if (own === undefined || this.#scene.round !== null || !(this.#isRanged || this.#kind === 'profiles')) {
             return;
         }
         const held = this.#range;
@@ -2717,7 +2804,7 @@ export class ChartElement {
     // The range shown as the others take it; `undefined` for a chart of circles, whose range narrows none.
     get #sharedRange(): SharedRange | null | undefined {
         const range = this.#range;
-        return this.#scene.round !== null || this.#scene.profiles !== null || standsAlongNone(this.#scene) ? undefined : range === null ? null : {
+        return this.#scene.round !== null || !this.#isRanged ? undefined : range === null ? null : {
             axis: this.#options.definition.axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }),
             ...(range.period === undefined ? {} : { period: range.period }),
         };
@@ -2779,11 +2866,19 @@ export class ChartElement {
         }
         const { to: _, from, ...said } = range;
         const { period } = range;
+        const { definition } = this.#options;
         const end = this.#lastDate;
-        if (this.#options.definition.axis.values !== 'dates') {
+        if (definition.axis.values !== 'dates') {
             return null;
         }
-        return end === null ? { ...said, ...(from === undefined ? {} : { from }) } : { ...said, from: this.#startOf(period, end, from !== undefined || !this.#isCut) };
+        // One counted from these data already begins where it did, however often the page renders.
+        const kept = this.#countedFrom;
+        if (kept !== null && kept.range === range && kept.definition === definition && kept.end === end) {
+            return range;
+        }
+        const counted = end === null ? { ...said, ...(from === undefined ? {} : { from }) } : { ...said, from: this.#startOf(period, end, from !== undefined || !this.#isCut) };
+        this.#countedFrom = { range: counted, definition, end };
+        return counted;
     }
 
     // The data end elsewhere, here or on a chart it is read together with: a period begins elsewhere too. The user changed nothing, so nothing is raised.
@@ -2893,17 +2988,28 @@ export class ChartElement {
             return null;
         }
         if (whole === undefined) {
-            return this.#seen;
+            return this.#reached;
         }
         const { xFrom, xTo } = this.#laidOutWhole.scene;
         return { from: xFrom, to: xTo };
+    }
+
+    // How far the chart reached with nothing narrowed. Of one narrowed while its drawing was on the way it is worked out once that has come.
+    get #reached(): Stretch | null {
+        const unseen = this.#unseen;
+        if (unseen !== null && this.#ownPartOf(unseen)?.held !== undefined) {
+            const { xFrom, xTo } = this.#layout(null, unseen).scene;
+            this.#seen = { from: xFrom, to: xTo };
+            this.#unseen = null;
+        }
+        return this.#seen;
     }
 
     // Remembers how far the chart reaches while nothing is narrowed.
     #see(): void {
         if (this.#range === null) {
             const { xFrom, xTo } = this.#scene;
-            this.#seen = { from: xFrom, to: xTo };
+            [this.#seen, this.#unseen] = this.#isWaiting ? [null, this.#options.definition] : [{ from: xFrom, to: xTo }, null];
             const { from, to } = this.#extent;
             this.#seenHeld = from > to ? null : { from, to };
         }
@@ -2973,7 +3079,7 @@ export class ChartElement {
     // Whether what is shown of the positions' axis is less than there is of it.
     get #isNarrowedAlong(): boolean {
         const range = this.#range;
-        return range !== null && (range.from !== undefined || range.to !== undefined) && this.#scene.round === null && this.#scene.profiles === null && !standsAlongNone(this.#scene) && this.#scene.panels.length > 0;
+        return range !== null && (range.from !== undefined || range.to !== undefined) && this.#scene.round === null && this.#isRanged && this.#scene.panels.length > 0;
     }
 
     #onWheel(event: WheelEvent): void {
@@ -3614,9 +3720,13 @@ export class ChartElement {
 
     // Whether there is a range to show less of: the columns of a chart of Profiles are read all together (ADR-0949), and Parts, Flows and Nodes stand along no axis (ADR-0950, ADR-0951, ADR-0954).
     get #isRanged(): boolean {
-        // Read from the definition, which says it before what lays the chart out has come.
-        const kind = plotKindOf(this.#options.definition);
+        const kind = this.#kind;
         return kind === undefined || kind === 'tasks';
+    }
+
+    // Whose own its plots are: read from the definition, which says it before what lays the chart out has come (ADR-1024).
+    get #kind(): PlotKind | undefined {
+        return plotKindOf(this.#options.definition);
     }
 
     #toolbarCommands(): readonly Command[] {
@@ -3949,7 +4059,7 @@ export class ChartElement {
         const isWaiting = this.#isWaiting;
         // Hidden, the plots lose the keyboard, which they are given again with their drawing.
         this.#hadKeyboard ||= isWaiting && this.#holdsKeyboard(stage);
-        if (isWaiting && this.#failed === null) {
+        if (isWaiting && this.#failed === null && this.#undrawn === null) {
             stage.setAttribute('aria-busy', 'true');
         } else {
             stage.removeAttribute('aria-busy');
@@ -4020,7 +4130,7 @@ export class ChartElement {
         const beyond = this.#lineHeight / 2;
         const pressed = ({ plot }: PanelScene): Box => (scene.profiles?.as === 'lines' ? { x: 0, y: plot.y - beyond, width: this.#width, height: plot.height + (2 * beyond) } : plot);
         const layers = [...scene.panels.map((p, i) => [i, pressed(p)] as const), ...(scene.eventStrip === null ? [] : [[stripPanel, scene.eventStrip.box] as const])];
-        const round = this.#scene.round !== null || standsAlongNone(this.#scene);
+        const round = scene.round !== null || standsAlongNone(scene);
         const plots = [String(round), ...layers.map(([i, box]) => `${String(i)},${n(box.x)},${n(box.y)},${n(box.width)},${n(box.height)}`)].join(';');
         if (plots !== this.#hitPlots) {
             // Each stays the element it is wherever its plot goes: two fingers are on it while the plots move under them (ADR-0933).
@@ -4092,8 +4202,11 @@ export class ChartElement {
         }
     }
 
-    // One part drawn again where it stands, if it would not be drawn the same.
+    // One part drawn again where it stands, if it would not be drawn the same. Of a chart whose drawing is on the way none stands.
     #swapPart(fresh: DrawingPart): void {
+        if (this.#isWaiting) {
+            return;
+        }
         const i = this.#parts.findIndex(p => p.key === fresh.key);
         const old = elementAt(this.#parts, i);
         if (old.markup === fresh.markup) {

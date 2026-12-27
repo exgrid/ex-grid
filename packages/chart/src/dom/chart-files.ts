@@ -90,7 +90,7 @@ export function fileNotes(notes: readonly string[], d: { readonly width: number;
 /** What a saved SVG is drawn from. */
 export interface FileDrawing {
     readonly scene: ChartScene;
-    /** What draws a chart whose plot is its kind's own (ADR-1024); `null` for any other. */
+    /** What draws a chart whose plot is its kind's own (ADR-1024); `undefined` for any other. */
     readonly own: OwnDrawing | undefined;
     /** What is written under it: the drawing's Notes, after where in a chart that opens it was taken (ADR-0937). */
     readonly notes: readonly string[];

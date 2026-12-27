@@ -717,13 +717,14 @@ interface AxisRange {
 /** Lays out a chart whose plot is its kind's own, from `options` with the declared scale in them. */
 export type OwnScene = (definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions) => ChartScene;
 
+const plotKinds = ['profiles', 'parts', 'flows', 'gauge', 'polar', 'map', 'stages', 'nodes', 'tasks'] as const;
+
 /** The kinds of chart whose plot is their own, by what a definition and a scene say each under: what lays them out and draws them is loaded when a chart first is of them (ADR-1024). */
-export type PlotKind = 'profiles' | 'parts' | 'flows' | 'gauge' | 'polar' | 'map' | 'stages' | 'nodes' | 'tasks';
+export type PlotKind = typeof plotKinds[number];
 
 /** Which kind's own the plot of `definition` is, or `undefined` where its series stand on the axes every chart has, in a circle or in a heat map. */
 export function plotKindOf(definition: ChartDefinition): PlotKind | undefined {
-    const kinds: readonly PlotKind[] = ['profiles', 'parts', 'flows', 'gauge', 'polar', 'map', 'stages', 'nodes', 'tasks'];
-    return kinds.find(kind => definition[kind] !== undefined);
+    return plotKinds.find(kind => definition[kind] !== undefined);
 }
 
 /** A legend's entry with the key of `kind`, of a chart with no Change, whose words would be entries of their own. */

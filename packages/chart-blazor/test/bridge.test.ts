@@ -609,6 +609,37 @@ describe('the surface the component attached', () => {
         surface.dispose();
     });
 
+    it('ADR-1024, CH-170: where what draws a surface did not come, an update that brings no definition asks for it again and draws the one it was given', async () => {
+        vi.stubGlobal('reportError', () => undefined);
+        vi.spyOn(surfaces, 'take').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const element = root();
+        const wire = surfaceWire();
+        const resized = JSON.stringify({ circuit: false, options: { ...wire.options, width: 500 } });
+        const surface = await attachSurface(element, new FakeDotNet(), JSON.stringify(wire));
+        await surface.update(resized);
+        expect(element.textContent).toContain('could not be loaded');
+        await surface.update(resized);
+        expect([element.textContent.includes('could not be loaded'), surface.svgText()]).toEqual([false, expect.stringContaining('width="500"')]);
+        surface.dispose();
+    });
+
+    it('ADR-1024, CH-169: a surface\'s room is held, busy and empty, while what draws the first one is on the way', async () => {
+        const come = await surfaces.take();
+        const arrivals: (() => void)[] = [];
+        vi.spyOn(surfaces, 'held', 'get').mockReturnValue(undefined);
+        vi.spyOn(surfaces, 'take').mockReturnValue(new Promise(resolve => { arrivals.push(() => { resolve(come); }); }));
+        const element = root();
+        const { options: { width, sliceWidth, height } } = surfaceWire();
+        const attached = attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        const room = element.firstElementChild;
+        expect([room?.getAttribute('aria-busy'), room?.getAttribute('style'), room?.childElementCount])
+            .toEqual(['true', `width: ${String(width + sliceWidth)}px; min-height: ${String(height)}px;`, 0]);
+        arrivals.forEach(arrive => { arrive(); });
+        const surface = await attached;
+        expect([room?.isConnected, surface.svgText()]).toEqual([false, expect.stringContaining('<svg')]);
+        surface.dispose();
+    });
+
     it('ADR-1024: nothing is drawn, or said, for a component that let go while what draws its surface was coming', async () => {
         const reported: unknown[] = [];
         vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });

@@ -88,6 +88,31 @@ const handleSize = 24;
 
 const kindId = (kind: SketchKind): string => `${chartWordIds.draw}.${kind}`;
 
+// What a kind is called: a level runs across a chart that stands, and down one that lies on its side, where an upright runs across.
+function kindOn({ down }: ChartScene, kind: SketchKind, word: SketchHost['word']): string {
+    const isTurned = down && (kind === 'level' || kind === 'upright');
+    return word(kindId(isTurned ? (kind === 'level' ? 'upright' : 'level') : kind));
+}
+
+function wordsOn(scene: ChartScene, word: SketchHost['word']): SketchWords {
+    const of = (kind: SketchKind): string => kindOn(scene, kind, word);
+    const kinds: Record<SketchKind, string> = {
+        line: of('line'), arrow: of('arrow'), level: of('level'), upright: of('upright'), area: of('area'), measure: of('measure'), retracement: of('retracement'), note: of('note'),
+    };
+    return {
+        kinds, over: distance => word(chartWordIds.measuredOver, distance),
+        days: count => (count === '1' ? word(chartWordIds.measuredDay) : word(chartWordIds.measuredDays, count)),
+        hours: count => word(chartWordIds.measuredHours, count), minutes: count => word(chartWordIds.measuredMinutes, count), seconds: count => word(chartWordIds.measuredSeconds, count),
+        at: (kind, end) => word(chartWordIds.drawing, kind, end), between: (kind, from, to) => word(chartWordIds.drawingBetween, kind, from, to),
+    };
+}
+
+/** `sketches` on a chart as it is laid out, for a picture of it that is saved with no pad on it: their markup, and how many have no place there. */
+export function sketchesOn(chart: SketchedChart, sketches: readonly Sketch[], word: SketchHost['word']): { readonly markup: string; readonly missing: number } {
+    const { placed, missing } = placeSketches(sketchSpace(chart.definition, chart.scene, chart.metrics, chart.view), sketches, wordsOn(chart.scene, word));
+    return { markup: sketchesMarkup(placed), missing };
+}
+
 const sideOf = ({ axis = 'left' }: Sketch): AxisSide => axis;
 
 // The end of a kind of Sketch, without what that kind has no use for.
@@ -827,24 +852,12 @@ export class SketchPad {
         }
     }
 
-    // What a kind is called: a level runs across a chart that stands, and down one that lies on its side, where an upright runs across.
     #wordOf(kind: SketchKind): string {
-        const isTurned = this.#space.scene.down && (kind === 'level' || kind === 'upright');
-        return this.#host.word(kindId(isTurned ? (kind === 'level' ? 'upright' : 'level') : kind));
+        return kindOn(this.#space.scene, kind, this.#host.word);
     }
 
     get #words(): SketchWords {
-        const { word } = this.#host;
-        const of = (kind: SketchKind): string => this.#wordOf(kind);
-        const kinds: Record<SketchKind, string> = {
-            line: of('line'), arrow: of('arrow'), level: of('level'), upright: of('upright'), area: of('area'), measure: of('measure'), retracement: of('retracement'), note: of('note'),
-        };
-        return {
-            kinds, over: distance => word(chartWordIds.measuredOver, distance),
-            days: count => (count === '1' ? word(chartWordIds.measuredDay) : word(chartWordIds.measuredDays, count)),
-            hours: count => word(chartWordIds.measuredHours, count), minutes: count => word(chartWordIds.measuredMinutes, count), seconds: count => word(chartWordIds.measuredSeconds, count),
-            at: (kind, end) => word(chartWordIds.drawing, kind, end), between: (kind, from, to) => word(chartWordIds.drawingBetween, kind, from, to),
-        };
+        return wordsOn(this.#space.scene, this.#host.word);
     }
 
     // A stop for the keyboard on each of the list's that is in sight, round what it draws.
