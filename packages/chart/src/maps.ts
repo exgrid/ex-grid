@@ -3,7 +3,7 @@
 import { listed } from './distributions';
 import type { BesideGauge } from './gauges';
 import { heldOutlines, heldPlaces } from './map-outlines';
-import type { PlacedMap } from './map-layout';
+import type { PlacedMap } from './placed-map';
 import type { ChartAxis, ChartSeries, ChartValue, MapDrawing, MapExtent, MapOutline, MapPlace, PointColour } from './model';
 import { elementAt } from './must';
 import { valuesSaid } from './names-said';

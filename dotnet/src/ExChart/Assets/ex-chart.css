@@ -103,9 +103,9 @@
 .ex-chart-colour-8 { color: var(--_ex-chart-colour-8); }
 .ex-chart-colour-9 { color: var(--_ex-chart-colour-9); }
 
-/* The words of the chart's own lists, labels and table are its text on its background, whatever colour the page gives its own
-   (ADR-1010). A cell says the ground as well, because a page stripes its tables by the row. */
-.ex-chart-trail li, .ex-chart-filter, .ex-chart-notes li, .ex-chart-table caption { color: inherit; }
+/* The words of the chart's own lists, labels and table, and of what is said in its place, are its text on its background, whatever
+   colour the page gives its own (ADR-1010). A cell says the ground as well, because a page stripes its tables by the row. */
+.ex-chart-trail li, .ex-chart-filter, .ex-chart-notes li, .ex-chart-table caption, .ex-chart-source-refusal { color: inherit; }
 .ex-chart-table :is(th, td) { background: var(--_ex-chart-background); color: var(--_ex-chart-text); }
 /* A button drawn on the chart's background keeps it while it is hovered, focused or pressed, letters and ground together: a
    page's own `button:hover` outranks one class, and would lay its ground under letters the class still says. Before every state

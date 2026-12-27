@@ -22,7 +22,7 @@ import { hasOpen } from './price-ranges';
 import { profilesOf } from './profiles';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
-import { invariantText, labelName, standsAt, toNumber, writeObject } from './values';
+import { axisTitle, invariantText, labelName, standsAt, toNumber, writeObject } from './values';
 import { partOf, walkOf } from './walks';
 
 /** A table of what the chart shows: a header and rows of invariant text. */
@@ -46,12 +46,7 @@ export interface ChartCsvOptions {
     readonly sanitizeFormulas?: boolean;
 }
 
-/**
- * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", a Span's "span", an Interval's bounds "interval", what an Amount is read against "target"; a Change's are change,
- * total and sum, a forecast's too) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
- * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
- */
+/** A row per point, as text: `chartCsvLong` of written-chart.ts, which says what it holds. */
 export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
     const axis = definition.axis;
@@ -117,12 +112,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     return csv;
 }
 
-/**
- * A row per position, a column per series, after a byte-order mark — an Interpolated series' column says
- * so, a series with extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its
- * changes, and where its walk stands after each position; a chart with Event Marks in the range has one of what happened, last
- * (ADR-0815). An empty cell cannot tell a missing value from a position the series has no point at; the long form can.
- */
+/** A row per position, as text: `chartCsvWide` of written-chart.ts, which says what it holds. */
 export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
     const table = chartTable(definition, metrics, view);
@@ -369,11 +359,6 @@ function tasksTable(definition: ChartDefinition, metrics: ChartMetrics, view: Ch
     const usual = new Set(['Task', 'From', 'To', 'Series']);
     const columns = taskColumns.filter(([header, value]) => usual.has(header) || rows.some(r => value(r) !== '' && value(r) !== 'task'));
     return frozenTable(columns.map(([header]) => header), rows.map(r => columns.map(([, value]) => value(r))));
-}
-
-/** The horizontal axis' title in the files and the summary: its own, or what its positions are. */
-export function axisTitle(axis: ChartAxis): string {
-    return axis.title.length > 0 ? axis.title : axis.values === 'dates' ? 'Date' : 'X';
 }
 
 type Column = readonly [header: string, values: ReadonlyMap<number, string>];

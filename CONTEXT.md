@@ -930,6 +930,13 @@ one core. It is two files, the first of which is all that a product drawing no g
 against ([ADR-0411](./docs/adr/0411-every-products-blazor-script-imports-the-core-from-one-shared-script-exgrid-ships.md)).
 _Avoid_: vendor bundle, common chunk, runtime
 
+**Late Part**:
+A part of ExChart's Script Core that a page loads when a chart first asks for it: what draws a map, a Gauge or another kind whose plot is its own, what
+the user draws with, what saves a file, and in Blazor a 3D surface. A Consumer names none of them. A chart that waits for one holds its room and draws
+nothing, and one that does not come is said by the chart
+([ADR-1024](./docs/adr/1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md)).
+_Avoid_: plugin, module to register (nothing is registered), lazy chart
+
 **Engine Host**:
 Where a Script Core's engine runs, asked by asynchronous messages whose answers are data: the page's
 own thread or a Web Worker. The engine and the messages are the same in both, and an answer names the

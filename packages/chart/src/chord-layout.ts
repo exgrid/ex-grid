@@ -1,6 +1,7 @@
 // Where the Flows of a chord diagram run (ADR-0953): the names around a ring in the axis' own order, each with an arc as long as all that leaves it and comes to it,
 // and each flow a ribbon as wide at both ends as its value. The port of the C# engine's `ChordLayout`, held to it by the shared cases under tests/cases/chart/.
-import type { FlowRoom, FlowText, LaidFlows, PlacedFlow, PlacedFlowNode, PlacedFlows } from './flow-layout';
+import type { FlowRoom, LaidFlows } from './flow-layout';
+import type { FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from './placed-flows';
 import { graphNotes, graphOf, isFlowing, type FlowAt, type FlowNode } from './flows';
 import { defined, elementAt } from './must';
 import { nameLines, namesAround, radiusWithin } from './names-around';

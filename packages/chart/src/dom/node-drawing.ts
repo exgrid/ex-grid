@@ -2,9 +2,12 @@
 // them. The DOM grows with the names there is room for, and not with the Nodes (CH-3).
 import type { Box } from '../metrics';
 import { elementAt } from '../must';
-import type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge, PlacedNodes } from '../node-layout';
+import type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge, PlacedNodes } from '../placed-nodes';
 import type { SeriesPiece } from '../scene';
+import { nodeScene } from '../scenes/nodes';
 import type { ChosenPoints } from '../selected-points';
+import { legendMarkup, sizeKeyMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
@@ -102,3 +105,20 @@ export function nodesChosenMarkup({ nodes }: PlacedNodes, series: readonly Serie
     }).join('');
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
 }
+
+/** Nodes and the Edges between them (ADR-0954). */
+export const drawing: OwnDrawing = {
+    scene: nodeScene,
+    parts: (scene, lineHeight) => {
+        const nodes = placedIn(scene, 'nodes');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `edges:${name}`, markup: nodeEdgesMarkup(nodes) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: nodesMarkup(piece, nodes.nodes.filter(node => node.seriesId === piece.id)) })),
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+            { key: `names:${name}`, markup: nodeLabelsMarkup(nodes) },
+            ...scene.sizeKeys.map(key => ({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) })),
+        ]);
+    },
+    chosen: (scene, points) => nodesChosenMarkup(placedIn(scene, 'nodes'), seriesIn(scene), points),
+    guide: (scene, index) => nodeGuideMarkup(placedIn(scene, 'nodes'), index),
+};

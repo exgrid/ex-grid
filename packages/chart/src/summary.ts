@@ -3,7 +3,6 @@
 // cases under tests/cases/chart/.
 import { isHeld, stackAt, stackedAt, stackOf, stacksOf } from './bars';
 import { edgesOf } from './bin-edges';
-import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { boxesOf, reachOf, type DrawnBox } from './distributions';
 import { summaryOfEvents } from './event-marks';
@@ -19,9 +18,9 @@ import { nodesSaid } from './nodes';
 import { planIn, tasksOf, tasksSaid } from './tasks';
 import { partsSaid } from './parts';
 import { gaugeSaid } from './gauges';
-import type { PlacedMap } from './map-layout';
+import type { PlacedMap } from './placed-map';
 import { mapSaid } from './maps';
-import type { PlacedPolar } from './polar-layout';
+import type { PlacedPolar } from './placed-polar';
 import { polarSaid } from './polars';
 import { stagesSaid } from './stages';
 import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
@@ -30,7 +29,7 @@ import { writeShare } from './shares';
 import { differenceOf, spansOf } from './spans';
 import { isStackedLevel } from './stacked-areas';
 import { sharedCode, writeWithin } from './tick-writing';
-import { toNumber, writePoint, writePosition, writeValue } from './values';
+import { toNumber, writePoint, writePosition, writeValue, axisTitle } from './values';
 import { walkNotes, walkOf } from './walks';
 
 /**

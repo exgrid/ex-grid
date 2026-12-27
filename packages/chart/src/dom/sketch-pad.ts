@@ -1,9 +1,11 @@
 // The user's hand on a chart (ADR-0942): the kind being drawn, a Sketch being drawn, moved or written on, and the stops the keyboard reaches each by. What a Sketch
 // is and where it stands is the core's; who holds the list is the page, so whatever a gesture came to is raised, once, when it is over.
 import type { AxisSide } from '../model';
-import type { PanelScene } from '../scene';
+import type { ChartDefinition } from '../definition';
+import type { ChartMetrics, ChartView } from '../metrics';
+import { takesSketches, type ChartScene, type PanelScene } from '../scene';
 import {
-    endAt, movedSketch, placeSketches, sketchAt, takesSketches, type PlacedSketch, type PlacedSketches, type PutEnd, type ScenePlace, type SketchPart, type SketchSpace,
+    endAt, movedSketch, placeSketches, sketchAt, sketchSpace, type PlacedSketch, type PlacedSketches, type PutEnd, type ScenePlace, type SketchPart, type SketchSpace,
     type SketchWords,
 } from '../sketch-layout';
 import { hasTwoEnds, hasValue, nextSketchId, sketchKinds, standsAt, type Sketch, type SketchEnd, type SketchKind } from '../sketches';
@@ -13,12 +15,21 @@ import { pixelOn, placeLayer } from './layers';
 import { sketchesMarkup } from './sketch-drawing';
 import { n } from './svg-markup';
 
+/** A chart as it is laid out, for a pad to lie on. */
+export interface SketchedChart {
+    readonly definition: ChartDefinition;
+    readonly scene: ChartScene;
+    readonly metrics: ChartMetrics;
+    readonly view: ChartView;
+}
+
 /** What a pad asks of the chart it lies on. */
 export interface SketchHost {
     /** What the pad's own elements stand in. */
     readonly stage: HTMLElement;
     readonly lineHeight: () => number;
-    readonly space: () => SketchSpace;
+    /** The chart, the same object while it is laid out the same. */
+    readonly chart: () => SketchedChart;
     readonly word: (id: string, ...args: readonly string[]) => string;
     /** Draws the whole chart again: what its commands say has changed. */
     readonly paint: () => void;
@@ -108,6 +119,7 @@ export class SketchPad {
     #taken: readonly Sketch[] | undefined;
     #isHeard = false;
     #placed: PlacedSketches = { placed: [], missing: 0 };
+    #on: { readonly chart: SketchedChart; readonly space: SketchSpace } | null = null;
     #isOpen = false;
     #kind: SketchKind | null = null;
     #draft: Draft | null = null;
@@ -152,7 +164,16 @@ export class SketchPad {
 
     /** Whether the user may draw on the chart as it stands. */
     get isOpenToHand(): boolean {
-        return this.#isHeard && takesSketches(this.#host.space().scene);
+        return this.#isHeard && takesSketches(this.#space.scene);
+    }
+
+    // What is placed on, kept while the chart is laid out the same.
+    get #space(): SketchSpace {
+        const chart = this.#host.chart();
+        const { definition, scene, metrics, view } = chart;
+        const own = this.#on !== null && this.#on.chart === chart ? this.#on : { chart, space: sketchSpace(definition, scene, metrics, view) };
+        this.#on = own;
+        return own.space;
     }
 
     /** Whether an Escape was answered here, and so is nothing else's. */
@@ -274,7 +295,7 @@ export class SketchPad {
     #placeOn({ x, y }: Pixel, panel: PanelScene): ScenePlace {
         const { plot } = panel;
         const [across, down] = [Math.max(plot.x, Math.min(plot.x + plot.width, x)), Math.max(plot.y, Math.min(plot.y + plot.height, y))];
-        return this.#host.space().scene.down ? { x: down, y: across } : { x: across, y: down };
+        return this.#space.scene.down ? { x: down, y: across } : { x: across, y: down };
     }
 
     #at({ panel, x, y }: PadPoint, touches: boolean): PlacedSketch | undefined {
@@ -307,7 +328,7 @@ export class SketchPad {
         if (at === null || !(event.target instanceof Element)) {
             return false;
         }
-        const panel = this.#host.space().scene.panels[at.panel];
+        const panel = this.#space.scene.panels[at.panel];
         if (this.#kind !== null) {
             if (panel === undefined) {
                 return false;
@@ -336,7 +357,7 @@ export class SketchPad {
         const held = handles.find(h => h.part === part);
         // One held anywhere on it goes with the pointer by how far that is from the place it stands by; a level stands by no position, and an upright by no value.
         const [along, up] = [standsAt(sketch.kind), hasValue(sketch.kind)];
-        const [across, down] = this.#host.space().scene.down ? [up, along] : [along, up];
+        const [across, down] = this.#space.scene.down ? [up, along] : [along, up];
         const off = { x: held === undefined || !across ? 0 : held.x - at.x, y: held === undefined || !down ? 0 : held.y - at.y };
         this.#grip = { pointer: event.pointerId, part, pressed: at, off, was: sketch, now: sketch };
         this.#hearEscape();
@@ -355,7 +376,7 @@ export class SketchPad {
     }
 
     #begin(index: number, place: ScenePlace, free: boolean, pressed: Draft['pressed']): void {
-        const space = this.#host.space();
+        const space = this.#space;
         const put = endAt(space, index, place, { free });
         const kind = this.#kind;
         const panel = space.scene.panels[index];
@@ -380,7 +401,7 @@ export class SketchPad {
             return;
         }
         const { sketch } = draft;
-        const put = endAt(this.#host.space(), draft.panel, place, { free, ...(sketch.to === undefined ? {} : { on: sideOf(sketch) }) });
+        const put = endAt(this.#space, draft.panel, place, { free, ...(sketch.to === undefined ? {} : { on: sideOf(sketch) }) });
         if (put === undefined) {
             return;
         }
@@ -390,7 +411,7 @@ export class SketchPad {
     }
 
     #toSecond(at: Pixel, free: boolean): void {
-        const panel = this.#draft === null ? undefined : this.#host.space().scene.panels[this.#draft.panel];
+        const panel = this.#draft === null ? undefined : this.#space.scene.panels[this.#draft.panel];
         if (panel !== undefined) {
             this.#follow(this.#placeOn(at, panel), free);
         }
@@ -417,7 +438,7 @@ export class SketchPad {
     }
 
     #moved({ part, was, now, off, pressed }: Grip, to: Pixel, free: boolean): Sketch {
-        const space = this.#host.space();
+        const space = this.#space;
         const { scene } = space;
         const { panel: name = '' } = was;
         const index = scene.panels.findIndex(p => p.name === name);
@@ -595,7 +616,7 @@ export class SketchPad {
 
     // Along the positions a key goes from one to the next, and along the values by a few pixels.
     #step(sketch: Sketch, part: SketchPart, [right, down]: readonly [number, number], times: number): void {
-        const space = this.#host.space();
+        const space = this.#space;
         const [along, up] = space.scene.down ? [down, right] : [right, down];
         const moved = movedSketch(space, sketch, part, { x: 0, y: up * times * slip, steps: along * times });
         if (moved !== undefined && !sameSketch(sketch, moved)) {
@@ -750,12 +771,12 @@ export class SketchPad {
 
     /** What a saved picture has of them: the list, without what is being done to it. */
     fileMarkup(): string {
-        return sketchesMarkup(placeSketches(this.#host.space(), this.#list, this.#words).placed);
+        return sketchesMarkup(placeSketches(this.#space, this.#list, this.#words).placed);
     }
 
     /** Lays the Sketches out on the chart as it stands, and gives their markup. */
     markup(): string {
-        this.#placed = placeSketches(this.#host.space(), this.#shown, this.#words);
+        this.#placed = placeSketches(this.#space, this.#shown, this.#words);
         return sketchesMarkup(this.#placed.placed);
     }
 
@@ -808,7 +829,7 @@ export class SketchPad {
 
     // What a kind is called: a level runs across a chart that stands, and down one that lies on its side, where an upright runs across.
     #wordOf(kind: SketchKind): string {
-        const isTurned = this.#host.space().scene.down && (kind === 'level' || kind === 'upright');
+        const isTurned = this.#space.scene.down && (kind === 'level' || kind === 'upright');
         return this.#host.word(kindId(isTurned ? (kind === 'level' ? 'upright' : 'level') : kind));
     }
 
@@ -895,7 +916,7 @@ export class SketchPad {
         if (writing === null) {
             return;
         }
-        const { definition: _, scene, metrics } = this.#host.space();
+        const { definition: _, scene, metrics } = this.#space;
         const own = this.#placed.placed.find(p => p.sketch.id === writing.sketch.id);
         const line = this.#host.lineHeight();
         const [width, height] = [Math.min(14 * line, metrics.width), 2.8 * line];
@@ -915,7 +936,7 @@ export class SketchPad {
         if (this.#says.textContent !== said) {
             this.#says.textContent = said;
         }
-        const plot = this.#host.space().scene.panels[0]?.plot;
+        const plot = this.#space.scene.panels[0]?.plot;
         if (kind !== null && plot !== undefined) {
             this.#says.style.cssText = `left:${n(plot.x)}px;top:${n(plot.y)}px;max-width:${n(plot.width)}px`;
         }

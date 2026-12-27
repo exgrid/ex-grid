@@ -2,7 +2,7 @@
 // ADR-0962: tasks from one moment to another. Whether a bar is as long as its task and nothing on a line stands over another whatever the plan, and in a DOM emulation what
 // the pointer, a click, a drag and the keys do. How one plan is laid out, and what is said of it, is the shared cases' (tests/cases/chart/tasks.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
@@ -11,9 +11,13 @@ import type { ChartTask } from '../src/model';
 import type { SelectedPoint } from '../src/selected-points';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene } from '../src/scene';
-import type { PlacedTask, PlacedTasks } from '../src/task-layout';
+import { buildScene } from '../src/whole-scene';
+import type { PlacedTask, PlacedTasks } from '../src/placed-tasks';
 import { datePosition } from '../src/date-position';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

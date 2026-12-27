@@ -2,17 +2,21 @@
 // ADR-0951, ADR-0953: flows between names. Whether a band or a ribbon is as wide as its value whatever the graph, and in a DOM emulation what the pointer, a click and
 // the keys do on a Sankey diagram and on a chord diagram. How each is laid out, and what the files say, is the shared cases' (tests/cases/chart/flows.json, chord.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
-import { flowAt, middleOfFlow, type PlacedFlow, type PlacedFlowNode, type PlacedFlows } from '../src/flow-layout';
+import { flowAt, middleOfFlow, type PlacedFlow, type PlacedFlowNode, type PlacedFlows } from '../src/placed-flows';
 import type { Box } from '../src/metrics';
 import type { ChartFlow } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
 import { onCircle } from '../src/round';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

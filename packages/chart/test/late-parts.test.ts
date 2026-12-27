@@ -1,0 +1,317 @@
+// @vitest-environment happy-dom
+// ADR-1024: the parts of a chart that come when one first asks for them. Here the test says when each comes, and whether: what stands until then, that what is then drawn is
+// what a chart made afterwards draws at once, and what is said of one that did not come. Which files a browser asks for, and when, is layer 3's (late-parts.spec.mjs).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChartDefinition } from '../src/definition';
+import type { ChartOptions } from '../src/dom/chart-element';
+import { japaneseChartWords } from '../src/dom/chart-words';
+import { createChart, type ChartHandle } from '../src/dom/create-chart';
+import { LatePart } from '../src/dom/late-part';
+import { ownDrawings, savers, sketchPads } from '../src/dom/late-parts';
+import { mapOutlines } from '../src/map-outlines';
+import type { ChartSeriesOptions } from '../src/model';
+import { defined, elementAt, present } from '../src/must';
+import type { PlotKind } from '../src/scene';
+import type { Sketch } from '../src/sketches';
+
+/** A part as the page has it: not come, asked for so often, and come once the test says so. */
+interface Coming { asked: number; hasCome: boolean; readonly waiting: { readonly resolve: () => void; readonly reject: (error: Error) => void }[] }
+
+const comings = new Map<unknown, Coming>();
+const comingOf = (part: unknown): Coming => {
+    const own = comings.get(part);
+    if (own !== undefined) {
+        return own;
+    }
+    const fresh: Coming = { asked: 0, hasCome: false, waiting: [] };
+    comings.set(part, fresh);
+    return fresh;
+};
+
+/** What stood in line has run: the promises, and what waited for them. */
+const settled = async (): Promise<void> => { await new Promise(resolve => { setTimeout(resolve, 0); }); };
+
+// oxlint-disable-next-line typescript/unbound-method -- each is called with the part it is of
+const [heldOf, takeOf] = [defined(Object.getOwnPropertyDescriptor(LatePart.prototype, 'held')?.get, 'what a part answers it holds'), LatePart.prototype.take];
+
+async function come(part: LatePart<unknown>): Promise<void> {
+    await takeOf.call(part);
+    const own = comingOf(part);
+    own.hasCome = true;
+    own.waiting.splice(0).forEach(({ resolve }) => { resolve(); });
+    await settled();
+}
+
+async function fail(part: LatePart<unknown>, reason: string): Promise<void> {
+    comingOf(part).waiting.splice(0).forEach(({ reject }) => { reject(new Error(reason)); });
+    await settled();
+}
+
+const mounted: ChartHandle[] = [];
+
+/** What the page heard as an error nobody caught. */
+const reported: unknown[] = [];
+
+beforeEach(() => {
+    comings.clear();
+    reported.length = 0;
+    vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });
+    vi.spyOn(LatePart.prototype, 'held', 'get').mockImplementation(function held(this: LatePart<unknown>): unknown { return comingOf(this).hasCome ? heldOf.call(this) : undefined; });
+    vi.spyOn(LatePart.prototype, 'take').mockImplementation(async function take(this: LatePart<unknown>): Promise<unknown> {
+        const own = comingOf(this);
+        own.asked++;
+        if (!own.hasCome) {
+            await new Promise<void>((resolve, reject) => { own.waiting.push({ resolve, reject }); });
+        }
+        return await takeOf.call(this);
+    });
+});
+
+afterEach(() => {
+    mounted.splice(0).forEach(chart => { chart.destroy(); });
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+const size = { width: 600, height: 400 };
+
+interface Mounted { readonly root: HTMLElement; readonly chart: ChartHandle; readonly give: (more: Partial<ChartOptions>) => void }
+
+function mount(options: Omit<ChartOptions, 'width' | 'height'>): Mounted {
+    const root = document.createElement('div');
+    document.body.append(root);
+    let given: ChartOptions = { ...options, ...size };
+    const chart = createChart(root, given);
+    mounted.push(chart);
+    return { root, chart, give: more => {
+        given = { ...given, ...more };
+        chart.update(given);
+    } };
+}
+
+const q = (root: ParentNode, selector: string): HTMLElement => present(root.querySelector<HTMLElement>(selector), selector);
+const stage = (root: HTMLElement): HTMLElement => q(root, '.ex-chart-stage');
+const drawing = (root: HTMLElement): string => q(root, '.ex-chart-svg').innerHTML.replace(/ex-chart-[0-9a-f]+/g, 'ex-chart-n');
+const notes = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('.ex-chart-notes li')].map(note => note.textContent);
+const buttons = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('.ex-chart-toolbar button')].map(button => button.textContent);
+
+const names = ['Rates', 'Credit', 'Equities', 'FX'];
+const labels = { values: 'labels', labels: names } as const;
+const amounts = (ys: readonly (number | null)[] = [4, 2, 5, 3]): ChartSeriesOptions => ({ id: 'a', name: 'A', kind: 'amount', points: ys.map((y, x) => ({ x, y, row: `row ${String(x)}` })) });
+const line = (options: Partial<ChartSeriesOptions> = {}): ChartDefinition => new ChartDefinition({
+    axis: { values: 'dates' }, series: [{ id: 'l', name: 'L', kind: 'level', points: [0, 4, 6, 8, 10].map((y, x) => ({ x, y })), ...options }],
+});
+const outlines = mapOutlines(JSON.stringify({ type: 'FeatureCollection', features: names.map((name, i) => ({
+    type: 'Feature', properties: { name }, geometry: { type: 'Polygon', coordinates: [[[i * 10, 0], [i * 10 + 10, 0], [i * 10 + 10, 10], [i * 10, 10], [i * 10, 0]]] },
+})) }));
+
+// A chart of each kind whose plot is its own.
+const kinds: Readonly<Record<PlotKind, ChartDefinition>> = {
+    profiles: new ChartDefinition({ axis: labels, profiles: { as: 'lines' }, series: [{ id: 'p', name: 'P', kind: 'profile', profiles: [{ name: 'One', values: [1, 2, 3, 4] }, { name: 'Two', values: [4, 1, 2, 2] }] }] }),
+    parts: new ChartDefinition({ axis: { values: 'labels', labels: ['Desk', 'Trade'] }, parts: { as: 'treemap' }, series: [{ id: 'p', name: 'P', kind: 'part', parts: [{ path: ['One'], value: 3 }, { path: ['Two'], value: 2 }] }] }),
+    flows: new ChartDefinition({ axis: { values: 'labels', labels: names }, flows: {}, series: [{ id: 'f', name: 'F', kind: 'flow', flows: [{ from: 'Rates', to: 'Credit', value: 6 }, { from: 'Credit', to: 'FX', value: 4 }] }] }),
+    gauge: new ChartDefinition({ axis: labels, gauge: { as: 'dials' }, series: [{ ...amounts(), target: { name: 'Limit', values: names.map((_, x) => ({ x, value: 6 })) } }] }),
+    polar: new ChartDefinition({ axis: labels, polar: { to: 5 }, series: [amounts()] }),
+    map: new ChartDefinition({ axis: labels, map: { outlines }, series: [{ ...amounts(), kind: 'level' }] }),
+    stages: new ChartDefinition({ axis: { ...labels, down: true }, stages: { as: 'funnel' }, series: [{ ...amounts([9, 6, 4, 1]), kind: 'stage' }] }),
+    nodes: new ChartDefinition({ axis: { values: 'labels', labels: [] }, nodes: { edges: [{ from: 'a', to: 'b' }] }, series: [{ id: 'n', name: 'N', kind: 'node', nodes: [{ name: 'One', row: 'a' }, { name: 'Two', row: 'b' }] }] }),
+    tasks: new ChartDefinition({ axis: { values: 'dates' }, tasks: {}, series: [{ id: 't', name: 'T', kind: 'task', tasks: [{ name: 'Design', from: 739000, to: 739010 }, { name: 'Build', from: 739008, to: 739030 }] }] }),
+};
+
+describe.each(Object.entries(kinds) as readonly (readonly [PlotKind, ChartDefinition])[])('a chart of %s', (kind, definition) => {
+    it('ADR-1024: stands in its place, undrawn, unread and busy, until what draws it has come, and is then drawn as one made afterwards is at once', async () => {
+        const { root } = mount({ definition });
+        expect(stage(root).style.cssText).toContain('visibility: hidden');
+        expect([stage(root).style.width, stage(root).style.height, stage(root).getAttribute('aria-busy')]).toEqual(['600px', '400px', 'true']);
+        expect([drawing(root).includes('<path') || drawing(root).includes('<rect'), root.querySelector('.ex-chart-hit'), notes(root)]).toEqual([false, null, []]);
+        const toolbar = buttons(root);
+        expect(Object.entries(ownDrawings).filter(([, part]) => comingOf(part).asked > 0).map(([name]) => name)).toEqual([kind]);
+
+        await come(ownDrawings[kind]);
+        expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['', null]);
+        expect(drawing(root)).toMatch(/<(path|rect|circle|text)/);
+        const { root: after } = mount({ definition });
+        expect(stage(after).style.visibility).toBe('');
+        expect(drawing(root)).toBe(drawing(after));
+        expect(buttons(root)).toEqual(toolbar);
+        expect([...root.querySelectorAll('.ex-chart-hit')].map(hit => hit.getAttribute('style'))).toEqual([...after.querySelectorAll('.ex-chart-hit')].map(hit => hit.getAttribute('style')));
+    });
+});
+
+describe('a part that has not come', () => {
+    it('ADR-1024: none is asked for by a chart that draws without them', () => {
+        for (const definition of [line(), new ChartDefinition({ axis: labels, series: [amounts()] }), new ChartDefinition({ axis: labels, round: 'pie', series: [{ ...amounts(), stack: 'all', share: true }] })]) {
+            expect(stage(mount({ definition }).root).style.visibility).toBe('');
+        }
+        expect([...comings.values()].filter(({ asked }) => asked > 0)).toEqual([]);
+    });
+
+    it('ADR-1024: is asked for once a chart, and the chart that gave way to one it can draw is not hidden by what comes', async () => {
+        const { root, give } = mount({ definition: kinds.map });
+        give({ title: 'Regions' });
+        expect(comingOf(ownDrawings.map).asked).toBe(1);
+        give({ definition: line() });
+        const drawn = drawing(root);
+        expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['', null]);
+        await come(ownDrawings.map);
+        expect(drawing(root)).toBe(drawn);
+        give({ definition: kinds.map });
+        expect(stage(root).style.visibility).toBe('');
+    });
+
+    it('ADR-1024: hides what stood before it, which is another chart\'s, and a chart whose parts all come later draws the last it was given', async () => {
+        const { root, give } = mount({ definition: line() });
+        give({ definition: kinds.flows });
+        expect(stage(root).style.visibility).toBe('hidden');
+        give({ definition: kinds.polar });
+        await come(ownDrawings.flows);
+        expect(stage(root).style.visibility).toBe('hidden');
+        await come(ownDrawings.polar);
+        expect([stage(root).style.visibility, drawing(root)]).toEqual(['', drawing(mount({ definition: kinds.polar }).root)]);
+    });
+
+    it('ADR-1024: is nothing to a chart that has gone', async () => {
+        const { root, chart } = mount({ definition: kinds.gauge });
+        chart.destroy();
+        mounted.splice(0);
+        await come(ownDrawings.gauge);
+        expect(root.innerHTML).toBe('');
+        const { chart: other, root: gone } = mount({ definition: kinds.stages });
+        other.destroy();
+        mounted.splice(0);
+        await fail(ownDrawings.stages, 'offline');
+        expect(gone.innerHTML).toBe('');
+    });
+
+    it('ADR-1024, ADR-0273: gives the plots the keyboard again where they held it, and takes it from nothing else', async () => {
+        const { root, give } = mount({ definition: line() });
+        q(root, '.ex-chart-reader').focus();
+        expect(document.activeElement).toBe(q(root, '.ex-chart-reader'));
+        give({ definition: kinds.nodes });
+        // The browser takes the keyboard from what it no longer shows.
+        q(root, '.ex-chart-reader').blur();
+        await come(ownDrawings.nodes);
+        expect(document.activeElement).toBe(q(root, '.ex-chart-reader'));
+
+        give({ definition: kinds.tasks });
+        const field = document.createElement('input');
+        document.body.append(field);
+        field.focus();
+        await come(ownDrawings.tasks);
+        expect(document.activeElement).toBe(field);
+    });
+
+    it('ADR-1024, spine rule 1: that did not come is said under the chart, in the page\'s words, and is asked for again with the next update', async () => {
+        const { root, give } = mount({ definition: kinds.map });
+        await fail(ownDrawings.map, 'Failed to fetch');
+        expect(notes(root)).toEqual(['A part of this chart could not be loaded (Failed to fetch). Reload the page.']);
+        expect(reported).toEqual([new Error('Failed to fetch')]);
+        expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['hidden', null]);
+        give({ label: japaneseChartWords });
+        expect(notes(root)).toEqual(['このグラフの一部を読み込めませんでした (Failed to fetch)。ページを再読み込みしてください。']);
+        expect(comingOf(ownDrawings.map).asked).toBe(2);
+        await come(ownDrawings.map);
+        expect([stage(root).style.visibility, notes(root)]).toEqual(['', []]);
+
+        const { root: other, give: hand } = mount({ definition: kinds.parts });
+        await fail(ownDrawings.parts, 'Failed to fetch');
+        hand({ definition: line() });
+        expect([stage(other).style.visibility, notes(other)]).toEqual(['', []]);
+    });
+});
+
+describe('the drawing tools', () => {
+    const rising: Sketch = { id: 'r', kind: 'line', from: { at: 1, value: 4 }, to: { at: 3, value: 8 } };
+
+    it('ADR-1024, ADR-0942: keep the place of Draw in the toolbar until they have come, and are asked for by no chart the user may not draw on', async () => {
+        const { root } = mount({ definition: line(), onSketchesChanged: () => undefined });
+        const before = buttons(root);
+        expect(q(root, '.ex-chart-draw')).toMatchObject({ disabled: true });
+        expect([comingOf(sketchPads).asked, stage(root).style.visibility]).toEqual([1, '']);
+        await come(sketchPads);
+        expect(q(root, '.ex-chart-draw')).toMatchObject({ disabled: false });
+        expect(buttons(root)).toEqual(before);
+        expect(mount({ definition: line() }).root.querySelector('.ex-chart-draw')).toBeNull();
+    });
+
+    it('ADR-1024, ADR-0942: the chart is drawn at once, its summary counting the drawings that are to come, and with them once they have', async () => {
+        const { root } = mount({ definition: line(), sketches: [rising] });
+        const [said, bare] = [q(root, '.ex-chart-svg title').textContent, drawing(mount({ definition: line() }).root)];
+        expect(said).toMatch(/drawing/);
+        expect(drawing(root).replace(/<title.*<\/title>/, '')).toBe(bare.replace(/<title.*<\/title>/, ''));
+        await come(sketchPads);
+        expect(q(root, '.ex-chart-svg title').textContent).toBe(said);
+        expect(drawing(root)).toBe(drawing(mount({ definition: line(), sketches: [rising] }).root));
+        expect(drawing(root).length).toBeGreaterThan(bare.length + 50);
+    });
+});
+
+// The files the chart saved, by name.
+function saving(): { readonly files: readonly string[]; readonly blobs: readonly Blob[] } {
+    const [files, blobs] = [[] as string[], [] as Blob[]];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
+        if (blob instanceof Blob) {
+            blobs.push(blob);
+        }
+        return 'blob:chart';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) { files.push(this.download); });
+    return { files, blobs };
+}
+
+describe('the table and the files', () => {
+    it('ADR-1024, ADR-0275: a table is shown once what reads it has come, and is then the one a chart shows at once', async () => {
+        const { root } = mount({ definition: line() });
+        const button = q(root, '.ex-chart-table-toggle');
+        button.click();
+        expect([comingOf(savers).asked, root.querySelector('table')]).toEqual([1, null]);
+        await come(savers);
+        expect(q(root, 'table').querySelectorAll('tbody tr')).toHaveLength(5);
+        button.click();
+        expect(root.querySelector('table')).toBeNull();
+        button.click();
+        expect(q(root, 'table').querySelectorAll('tbody tr')).toHaveLength(5);
+    });
+
+    it('ADR-1024, ADR-0282: a file asked for before what draws the chart has come is saved once it has, whole', async () => {
+        const { files, blobs } = saving();
+        const { chart } = mount({ definition: kinds.map, title: 'Regions' });
+        const saved = chart.download('svg');
+        await come(savers);
+        expect(files).toEqual([]);
+        await come(ownDrawings.map);
+        await expect(saved).resolves.toBe(true);
+        await expect(mount({ definition: kinds.map, title: 'Regions' }).chart.download('svg')).resolves.toBe(true);
+        const [early, late] = await Promise.all(blobs.map(blob => blob.text()));
+        expect(files).toEqual(['Regions.svg', 'Regions.svg']);
+        expect(defined(early, 'the first file').replace(/ex-chart-[0-9a-f]+/g, 'n')).toBe(defined(late, 'the second').replace(/ex-chart-[0-9a-f]+/g, 'n'));
+    });
+
+    it('ADR-1024, spine rule 6: what is saved is the chart as it stood when it was asked for, however long what saves it takes', async () => {
+        const { blobs } = saving();
+        const { chart, give } = mount({ definition: line() });
+        const saved = chart.download('csv');
+        give({ definition: line({ points: [{ x: 0, y: 99 }] }) });
+        await come(savers);
+        await expect(saved).resolves.toBe(true);
+        await expect(elementAt(blobs, 0).text()).resolves.not.toContain('99');
+    });
+
+    it('ADR-1024, spine rule 1: nothing is saved where a part of it did not come, which the call and the chart say', async () => {
+        const { files } = saving();
+        const { root, chart } = mount({ definition: line(), sketches: [{ id: 'n', kind: 'note', from: { at: 1, value: 4 }, text: 'Here' }] });
+        const saved = chart.download('svg');
+        await Promise.all([expect(saved).rejects.toThrow('Failed to fetch'), fail(sketchPads, 'Failed to fetch')]);
+        expect(files).toEqual([]);
+        expect(notes(root)).toEqual(['A part of this chart could not be loaded (Failed to fetch). Reload the page.']);
+        const { chart: gone } = mount({ definition: line() });
+        const late = gone.download('csv');
+        gone.destroy();
+        mounted.pop();
+        await come(savers);
+        await expect(late).resolves.toBe(false);
+        expect(files).toEqual([]);
+    });
+});

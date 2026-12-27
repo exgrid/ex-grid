@@ -2,7 +2,7 @@
 // in, as a chart's are (ADR-0281, ADR-0390). Which commands there are, whether one is available and what it does are the surface's.
 import { ChartSlot, type ChartChrome, type ChartCommand, type ChartToolbarSlotContext } from './chart-chrome';
 import { chartWordIds } from './chart-words';
-import { setText } from './table-block';
+import { setText } from './set-text';
 
 /** One of a surface's commands. */
 export interface SurfaceCommand {

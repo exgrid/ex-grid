@@ -1,19 +1,19 @@
 // What a chart without an axis of values draws, read and chosen piece by piece: its Parts and their branches (ADR-0950), its Nodes and the Flows between them
 // (ADR-0951), its Stages (ADR-0952), its Nodes and the Edges that join them (ADR-0954), what its dials read (ADR-0959), its values around a middle (ADR-0960), its names on a map (ADR-0961), or its tasks and the headings over them (ADR-0962). A piece is known by its place among them, as the pointer and the keys count it.
 import type { ChartDefinition } from './definition';
-import { flowAt, middleOfFlow } from './flow-layout';
-import { gaugeAt } from './gauge-layout';
-import { nameAt } from './map-layout';
+import { flowAt, middleOfFlow } from './placed-flows';
+import { gaugeAt } from './placed-gauge';
+import { nameAt } from './placed-map';
 import type { ChartMetrics } from './metrics';
 import { elementAt } from './must';
-import { middleOfNode, nodeAt } from './node-layout';
-import { middleOfPart, partAt } from './part-layout';
-import { polarAt } from './polar-layout';
+import { middleOfNode, nodeAt } from './placed-nodes';
+import { middleOfPart, partAt } from './placed-parts';
+import { polarAt } from './placed-polar';
 import { readingOfFlow, readingOfGauge, readingOfMap, readingOfNode, readingOfPart, readingOfPolar, readingOfStage, readingOfTask, type ChartReading } from './reading';
 import type { ChartScene } from './scene';
 import { pointsOfFlow, pointsOfGauge, pointsNamed, pointsOfJoined, pointsOfNode, pointsOfStage, pointsOfTasks, type ChosenPoints } from './selected-points';
-import { stageAt } from './stage-layout';
-import { middleOfTask, taskAt } from './task-layout';
+import { stageAt } from './placed-stages';
+import { middleOfTask, taskAt } from './placed-tasks';
 import { planIn } from './tasks';
 
 /** The piece at a place of the plot, or −1 where there is none. */

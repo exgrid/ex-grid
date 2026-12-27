@@ -1,10 +1,13 @@
 // Names on a map, drawn (ADR-0961): the ground in one path an outline, a region in its colour, hatched where it has no value, the discs and the dots, and the names over them all, cut at
 // the edges of the map. The DOM grows with the outlines and the names, and not with the corners.
 import { isInkTurned } from '../heat-map';
-import type { MapLine, MapShape, PlacedMap, PlacedMapDisc, PlacedMapName } from '../map-layout';
+import type { MapLine, MapShape, PlacedMap, PlacedMapDisc, PlacedMapName } from '../placed-map';
 import { elementAt } from '../must';
 import type { SeriesPiece } from '../scene';
+import { mapScene } from '../scenes/map';
 import type { ChosenPoints } from '../selected-points';
+import { colourKeyMarkup, legendMarkup, sizeKeyMarkup } from './chart-drawing';
+import { placedIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** How far apart the lines through a region without a value are, in CSS pixels. */
@@ -102,3 +105,22 @@ export function mapChosenMarkup(map: PlacedMap, chosen: ChosenPoints): string {
     const own = map.names.filter(({ points }) => points.some(({ seriesId, point }) => chosen.get(seriesId)?.has(point) === true));
     return own.length === 0 ? '' : element('g', [['class', 'ex-chart-selected']], over(map, own));
 }
+
+/** Names on a map (ADR-0961). */
+export const drawing: OwnDrawing = {
+    scene: mapScene,
+    parts: (scene, lineHeight) => {
+        const map = placedIn(scene, 'map');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `ground:${name}`, markup: mapGroundMarkup(map) },
+            { key: `regions:${name}`, markup: mapRegionsMarkup(map) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: mapDiscsMarkup(map, piece) })),
+            { key: `names:${name}`, markup: mapLabelsMarkup(map) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
+            ...scene.sizeKeys.map(key => ({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) })),
+        ]);
+    },
+    chosen: (scene, points) => mapChosenMarkup(placedIn(scene, 'map'), points),
+    guide: (scene, index) => mapGuideMarkup(placedIn(scene, 'map'), index),
+};

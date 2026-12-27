@@ -38,20 +38,23 @@
        @ex-grid/chart, bundled from their sources in packages/ as this project builds, never committed, as ExPivot's is
        (ADR-0350 section 7). The module goes to wwwroot, where the package serves it; its version and stamp (ADR-0123) are compiled in as
        ScriptCoreAsset. The npm workspace's dependencies are ExGrid's build's to install: the bundle is built once the project
-       references are, so the two never run npm in the workspace at once. -->
+       references are, so the two never run npm in the workspace at once. Beside the module stand the script with what a page
+       loads when a chart first asks for it, and the one both read (ADR-1024): each is named by the hash of what it holds, so the
+       build says their names in ScriptCoreFiles and the package takes exactly those. -->
   <PropertyGroup>
     <ScriptCoreWorkspace>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..'))</ScriptCoreWorkspace>
     <ScriptCoreModule>$(MSBuildThisFileDirectory)wwwroot/ex-chart-core.min.js</ScriptCoreModule>
     <ScriptCoreConstants>$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ScriptCoreAsset.g.cs</ScriptCoreConstants>
+    <ScriptCoreFiles>$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-chart-core.files.txt</ScriptCoreFiles>
   </PropertyGroup>
 
   <ItemGroup>
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/base.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)tools/scripts/shared-script.mjs;$(ScriptCoreWorkspace)package-lock.json" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)tools/scripts/shared-script.mjs;$(ScriptCoreWorkspace)tools/scripts/later-script.mjs;$(ScriptCoreWorkspace)package-lock.json" />
     <!-- The Shared Script it imports, whose stamp it carries: built from more of blazor/src than this module reads, so a
          change there that reaches the Shared Script alone builds this module again. -->
     <ScriptCoreSource Include="$(MSBuildThisFileDirectory)../ExGrid/wwwroot/ex-grid-script.min.js" />
-    <Content Remove="wwwroot/ex-chart-core.min.js;wwwroot/ex-chart-core.min.js.map" />
+    <Content Remove="wwwroot/ex-chart-core*" />
   </ItemGroup>
 
   <!-- Once per project, never once per target framework, as ExGrid's is (see ExGrid.csproj): after this inner build's
@@ -61,8 +64,8 @@
   </Target>
 
   <Target Name="BundleScriptCore"
-          Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(ScriptCoreConstants)">
-    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-chart-core --over-base --namespace ExChart.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-chart-core.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
+          Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(ScriptCoreConstants);$(ScriptCoreFiles)">
+    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-chart-core --over-base --later-script --namespace ExChart.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-chart-core.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
           WorkingDirectory="$(ScriptCoreWorkspace)packages/chart-blazor" />
   </Target>
 
@@ -70,9 +73,13 @@
        added on every build, so the static web assets and the compile always hold the module. -->
   <Target Name="IncludeScriptCore" DependsOnTargets="BuildScriptCore"
           BeforeTargets="BeforeBuild;CoreCompile;ResolveProjectStaticWebAssets;ResolveStaticWebAssetsConfiguration">
+    <ReadLinesFromFile File="$(ScriptCoreFiles)">
+      <Output TaskParameter="Lines" ItemName="ScriptCoreFile" />
+    </ReadLinesFromFile>
     <ItemGroup>
-      <Content Remove="wwwroot/ex-chart-core.min.js;wwwroot/ex-chart-core.min.js.map" />
+      <Content Remove="wwwroot/ex-chart-core*" />
       <Content Include="wwwroot/ex-chart-core.min.js;wwwroot/ex-chart-core.min.js.map" />
+      <Content Include="@(ScriptCoreFile->'wwwroot/%(Identity)')" />
       <Compile Remove="$(ScriptCoreConstants)" />
       <Compile Include="$(ScriptCoreConstants)" />
     </ItemGroup>

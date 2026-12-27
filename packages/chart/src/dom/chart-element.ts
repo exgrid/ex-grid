@@ -25,7 +25,7 @@ import type { AxisScale, AxisSide, AxisValues, ChartAxis, ChartPeriod, ChartPeri
 import { motionRefusal, type ChartMotion } from '../motion';
 import { defined, elementAt } from '../must';
 import { firstBy, roundHalfToEven, roundToDigits } from '../numbers';
-import { chartCsvWide, chartTable, type ChartTable } from '../csv';
+import type { ChartTable } from '../csv';
 import { middleOfPiece, pieceAt, pointOfPiece, pointsOfPiece, readingOfPiece } from '../drawn-pieces';
 import { eventMarkAt, type EventStrip } from '../event-marks';
 import { join, linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
@@ -38,9 +38,9 @@ import {
     amongPoints, carriedPoints, carriedRows, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
-import { buildScene, isInArea, isOfPieces, legendKeyOf, legendMembers, positionAt, standingIn, standsAlongNone, valuesBetween, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene } from '../scene';
+import { isInArea, isOfPieces, layScene, legendKeyOf, legendMembers, plotKindOf, positionAt, standingIn, standsAlongNone, takesSketches, valuesBetween, waitingScene, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene } from '../scene';
 import { seriesAround, seriesUnder } from '../series-under';
-import { sketchSpace, type ScenePlace, type SketchSpace } from '../sketch-layout';
+import type { ScenePlace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
@@ -50,7 +50,7 @@ import { noneUpdated, updatedPoints, type UpdatedPoints } from '../updates';
 import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, windowOn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, crosshairMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
-import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
+import type { ChartFileFormat } from './chart-files';
 import {
     drawsFrom, fingersAt, framed, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, steppedBy, wheelRests, wheelTurn, zoomedAbout,
     type AlongDrag, type ChartZoom, type FrameDrag, type Pinch, type Pixel,
@@ -62,21 +62,16 @@ import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
 import { dropSelection, refuseSelection } from './page-text';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
-import { flowGuideMarkup, flowsChosenMarkup } from './flow-drawing';
-import { partGuideMarkup, partsChosenMarkup } from './part-drawing';
-import { rowGuideMarkup } from './profile-drawing';
-import { nodeGuideMarkup, nodesChosenMarkup } from './node-drawing';
-import { gaugeChosenMarkup, gaugeGuideMarkup } from './gauge-drawing';
-import { mapChosenMarkup, mapGuideMarkup } from './map-drawing';
-import { taskGuideMarkup, tasksChosenMarkup } from './task-drawing';
-import { polarChosenMarkup, polarGuideMarkup } from './polar-drawing';
-import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
-import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
-import { SketchPad } from './sketch-pad';
+import { reasonOf, type LatePart } from './late-part';
+import { ownDrawings, savers, sketchPads } from './late-parts';
+import type { DrawnAt, OwnDrawing } from './own-drawing';
+import { selectionMarkup } from './selection-drawing';
+import { setText } from './set-text';
+import type { SketchPad } from './sketch-pad';
 import { updateMarkup } from './update-drawing';
 import { ChartMover, partsBetween, partsUncovered } from './chart-motion';
 import { n } from './svg-markup';
-import { drawTable, setText, tableBlock, type TableContent } from './table-block';
+import type { TableContent } from './table-block';
 import { observeWidth } from './told-width';
 
 /**
@@ -314,12 +309,15 @@ interface BoxPress extends ScatterPress {
 }
 
 interface Built {
+    readonly definition: ChartDefinition;
     readonly metrics: ChartMetrics;
     readonly lineHeight: number;
     readonly fontSize: number;
     readonly view: ChartView;
     readonly scene: ChartScene;
     readonly summary: string;
+    /** What it was laid out by and is drawn by where its plot is its kind's own (ADR-1024); `undefined` for any other chart, and while that has not come. */
+    readonly own: OwnDrawing | undefined;
 }
 
 // The legend entry that held the keyboard before a paint: its series, the legend it stood in and its place there.
@@ -517,9 +515,12 @@ export class ChartElement {
     #alongDrag: AlongDrag | null = null;
     // The strip under the plots, and a drag on it (ADR-0934).
     #navigator: ChartNavigator | null = null;
-    // What the user draws on it (ADR-0942), and what that is placed on, kept while the scene is.
-    readonly #pad: SketchPad;
-    #sketchSpace: { readonly built: Built; readonly space: SketchSpace } | null = null;
+    // What the user draws on it (ADR-0942), once there is something to draw and what draws it has come (ADR-1024).
+    #pad: SketchPad | null = null;
+    // The parts it asked for that have not come yet, the one that did not come and why, and whether its plots held the keyboard as it began to wait for one (ADR-1024).
+    readonly #asked = new Set<LatePart<unknown>>();
+    #failed: { readonly part: LatePart<unknown>; readonly reason: string } | null = null;
+    #hadKeyboard = false;
     #frameDrag: FrameDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
     #movedTo = '';
@@ -607,11 +608,6 @@ export class ChartElement {
         this.#reader.setAttribute('role', 'slider');
         this.#stage.append(this.#svg, this.#reader);
         root.append(this.#stage);
-        this.#pad = new SketchPad({
-            stage: this.#stage, lineHeight: () => this.#lineHeight, space: () => this.#spaceOfSketches, word: (id, ...args) => this.#word(id, ...args),
-            paint: () => { this.#paint(); }, redraw: () => { this.#redrawSketches(); }, raise: sketches => { this.#options.onSketchesChanged?.(sketches); },
-            focusPlots: () => { this.#reader.focus({ preventScroll: true }); }, activeElement: () => this.#activeElement(), keyboardDropped: () => this.#keyboardDropped(),
-        });
 
         const unlisten: (() => void)[] = [];
         const listen = <K extends keyof HTMLElementEventMap>(type: K, handle: (event: HTMLElementEventMap[K]) => void): void => {
@@ -637,14 +633,14 @@ export class ChartElement {
         listen('dblclick', e => { this.#onDoubleClick(e); });
         listen('keydown', e => { this.#onKey(e); });
         listen('focusin', e => {
-            this.#pad.onFocusIn(e.target);
+            this.#pad?.onFocusIn(e.target);
             if (e.target === this.#reader) {
                 this.#onReaderFocus();
             }
             this.#onEntryFocus(e.target);
         });
         listen('focusout', e => {
-            this.#pad.onFocusOut(e.target, e.relatedTarget);
+            this.#pad?.onFocusOut(e.target, e.relatedTarget);
             if (e.target === this.#reader && this.#heldBy === 'keys') {
                 this.#letGo();
             }
@@ -672,6 +668,7 @@ export class ChartElement {
         this.#take(this.#options);
         this.#builtFrom = this.#inputs();
         this.#built = this.#layout();
+        this.#layPad();
         this.#see();
         this.#version = 1;
         this.#openFirst();
@@ -683,6 +680,7 @@ export class ChartElement {
             this.destroy();
             throw error;
         }
+        this.#askForParts();
         this.#hearRoom();
     }
 
@@ -716,12 +714,18 @@ export class ChartElement {
         const moved = carried !== this.#selected;
         this.#selected = carried;
         this.#rebuild(press);
-        if (definition !== this.#options.definition && this.#hasDrawn) {
+        this.#layPad();
+        // One that did not come, and that the chart has no use for now, is no longer spoken of.
+        this.#failed = this.#failed !== null && this.#partsNeeded.includes(this.#failed.part) ? this.#failed : null;
+        if (this.#isWaiting) {
+            this.#mover.stop();
+        } else if (definition !== this.#options.definition && this.#hasDrawn) {
             this.#mover.change(definition, this.#options.definition, this.#options.motion, this.#scene.panels.some(p => [p.left, p.right].some(axis => axis?.logarithmic === true)));
         }
         this.#openFirst();
         this.#takeSync();
         this.#paint();
+        this.#askForParts();
         // The strip went from under the pointer that held it: what it came to is told.
         if (this.#frameDrag !== null && this.#navigator === null) {
             this.#frameDrag = null;
@@ -775,7 +779,7 @@ export class ChartElement {
         }
         this.#stopRoom?.();
         this.#hearEscape(false);
-        this.#pad.destroy();
+        this.#pad?.destroy();
         this.#setHeldBy('pointer');
         // The Chrome's contents go before the elements they stand in.
         this.#toolbarSlot?.hide();
@@ -795,29 +799,39 @@ export class ChartElement {
      * and once the chart is destroyed.
      */
     async download(format: ChartFileFormat): Promise<boolean> {
-        // Taken now: the file is the drawing on screen at the click, whatever is drawn meanwhile.
-        const { definition } = this.#options;
-        const scene = this.#scene;
-        const metrics = this.#metrics;
-        const view = this.#view;
         if (this.#destroyed || (format === 'csv' && this.#thinnedAtSource)) {
             return false;
         }
-        const name = fileName(this.#options.fileName, this.#titled(' - ', ' - '), format);
+        // A chart that is not drawn whole yet is saved once it is.
+        const missing = this.#partsNeeded.filter(({ held }) => held === undefined);
+        if (missing.length > 0) {
+            await Promise.all(missing.map(part => this.#load(part)));
+            this.#redraw();
+        }
+        return await this.#saveAs(format);
+    }
+
+    async #saveAs(format: ChartFileFormat): Promise<boolean> {
+        // Taken now: the file is the drawing on screen at the click, whatever is drawn meanwhile.
+        const { definition, metrics, view, own, scene, fontSize, lineHeight } = this.#built;
+        const { fileName: named, sanitizeFormulas = false } = this.#options;
+        const [title, width, height, summary, over] = [this.#titled(' - ', ' - '), this.#width, this.#height, this.#summaryNow, this.#pad === null ? '' : this.#pad.fileMarkup()];
+        const notes = [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...this.#notesNow];
+        const { chartCsvWide, fileName, mediaType, paintPng, save, screenTheme, svgFile } = savers.held ?? await this.#load(savers);
+        if (this.#destroyed) {
+            return false;
+        }
+        const name = fileName(named, title, format);
         if (format === 'csv') {
-            save(name, mediaType(format), chartCsvWide(definition, metrics, view, { sanitizeFormulas: this.#options.sanitizeFormulas === true }));
+            save(name, mediaType(format), chartCsvWide(definition, metrics, view, { sanitizeFormulas }));
             return true;
         }
-        const svg = svgFile({
-            scene, notes: [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...this.#notesNow],
-            width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
-            summary: this.#summaryNow, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth, over: this.#pad.fileMarkup(),
-        });
+        const svg = svgFile({ scene, own, notes, width, height, fontSize, lineHeight, summary, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth, over });
         if (format === 'svg') {
             save(name, mediaType(format), svg.text);
             return true;
         }
-        save(name, mediaType(format), await paintPng(svg.text, this.#width, svg.height));
+        save(name, mediaType(format), await paintPng(svg.text, width, svg.height));
         return true;
     }
 
@@ -889,7 +903,7 @@ export class ChartElement {
     // the same option. True where a selection was taken.
     #take(options: ChartOptions): boolean {
         const { selected = [], sketches = [], onSketchesChanged } = options;
-        this.#pad.take(sketches, onSketchesChanged !== undefined);
+        this.#pad?.take(sketches, onSketchesChanged !== undefined);
         const hidden = setOf(options.hiddenSeries);
         const range = options.range === undefined ? null : options.range;
         const taken = this.#taken;
@@ -998,21 +1012,103 @@ export class ChartElement {
 
     // The summary with how much the user has drawn on it (ADR-0942), and the Notes with how much of that is not shown.
     get #summaryNow(): string {
-        const count = this.#pad.list.length;
+        const { sketches = [] } = this.#options;
+        const count = (this.#pad === null ? sketches : this.#pad.list).length;
         return count === 0 ? this.#summary : `${this.#summary} ${count === 1 ? this.#word(chartWordIds.oneDrawing) : this.#word(chartWordIds.drawings, String(count))}`;
     }
 
     get #notesNow(): readonly string[] {
-        const { missing } = this.#pad;
+        const missing = this.#pad === null ? 0 : this.#pad.missing;
+        const failed = this.#failed;
         const { notes } = this.#scene;
-        return missing === 0 ? notes : [...notes, missing === 1 ? this.#word(chartWordIds.oneDrawingMissing) : this.#word(chartWordIds.drawingsMissing, String(missing))];
+        return missing === 0 && failed === null ? notes : [
+            ...notes, ...(missing === 0 ? [] : [missing === 1 ? this.#word(chartWordIds.oneDrawingMissing) : this.#word(chartWordIds.drawingsMissing, String(missing))]),
+            ...(failed === null ? [] : [this.#word(chartWordIds.partNotLoaded, failed.reason)]),
+        ];
     }
 
-    get #spaceOfSketches(): SketchSpace {
-        const own = this.#sketchSpace !== null && this.#sketchSpace.built === this.#built ? this.#sketchSpace
-            : { built: this.#built, space: sketchSpace(this.#options.definition, this.#scene, this.#metrics, this.#view) };
-        this.#sketchSpace = own;
-        return own.space;
+    // ---- The parts it is drawn with that come when they are asked for (ADR-1024) ----
+
+    // What lays out and draws a chart whose plot is its kind's own; `undefined` for any other.
+    #ownPartOf(definition: ChartDefinition): LatePart<OwnDrawing> | undefined {
+        const kind = plotKindOf(definition);
+        return kind === undefined ? undefined : ownDrawings[kind];
+    }
+
+    // Whether what lays the chart out has not come: until it has, nothing is drawn and nothing is read.
+    get #isWaiting(): boolean {
+        return this.#built.own === undefined && this.#ownPartOf(this.#options.definition) !== undefined;
+    }
+
+    // Whether the user may draw on it, the plots being ones a Sketch has a place on.
+    get #takesHand(): boolean {
+        return this.#options.onSketchesChanged !== undefined && plotKindOf(this.#options.definition) === undefined && takesSketches(this.#scene);
+    }
+
+    // The parts the chart is drawn with as it stands, whether they have come or not.
+    get #partsNeeded(): readonly LatePart<unknown>[] {
+        const { definition, sketches = [] } = this.#options;
+        const own = this.#ownPartOf(definition);
+        return [...(own === undefined ? [] : [own]), ...(sketches.length > 0 || this.#takesHand ? [sketchPads] : []), ...(this.#tableOpen && !this.#thinnedAtSource ? [savers] : [])];
+    }
+
+    // Asks for the parts that are needed and have not come. The chart is drawn again with each as it comes.
+    #askForParts(): void {
+        for (const part of this.#partsNeeded) {
+            if (part.held === undefined && !this.#asked.has(part)) {
+                void this.#drawWith(part);
+            }
+        }
+    }
+
+    async #drawWith(part: LatePart<unknown>): Promise<void> {
+        this.#asked.add(part);
+        try {
+            await this.#load(part);
+        // oxlint-disable-next-line ex-grid/no-catch -- the user reads it in the Notes, and the page hears of it as of any error nobody caught
+        } catch (error) {
+            reportError(error);
+            return;
+        } finally {
+            this.#asked.delete(part);
+        }
+        this.#redraw();
+    }
+
+    // One part, once it has come. Where it does not, the Notes say why, and the next update asks again.
+    async #load<T>(part: LatePart<T>): Promise<T> {
+        try {
+            const loaded = await part.take();
+            this.#failed = this.#failed?.part === part ? null : this.#failed;
+            return loaded;
+        } catch (error) {
+            this.#failed = { part, reason: reasonOf(error) };
+            if (!this.#destroyed) {
+                this.#paint();
+            }
+            throw error;
+        }
+    }
+
+    // Draws the chart with what has come, its options as they were.
+    #redraw(): void {
+        if (!this.#destroyed) {
+            this.update(this.#options);
+        }
+    }
+
+    // Lays the pad the user's Sketches are on, once there are any or a hand to draw them.
+    #layPad(): void {
+        const { sketches = [], onSketchesChanged } = this.#options;
+        if (this.#pad !== null || sketchPads.held === undefined || (sketches.length === 0 && !this.#takesHand)) {
+            return;
+        }
+        this.#pad = new sketchPads.held.SketchPad({
+            stage: this.#stage, lineHeight: () => this.#lineHeight, chart: () => this.#built, word: (id, ...args) => this.#word(id, ...args),
+            paint: () => { this.#paint(); }, redraw: () => { this.#redrawSketches(); }, raise: list => { this.#options.onSketchesChanged?.(list); },
+            focusPlots: () => { this.#reader.focus({ preventScroll: true }); }, activeElement: () => this.#activeElement(), keyboardDropped: () => this.#keyboardDropped(),
+        });
+        this.#pad.take(sketches, onSketchesChanged !== undefined);
     }
 
     get #density(): GridDensity {
@@ -1028,7 +1124,7 @@ export class ChartElement {
     #inputsOf(definition: ChartDefinition): readonly unknown[] {
         const o = this.#options;
         return [definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
-            this.#hidden, this.#scale, o.yScale, o.title, o.description, this.#opened,
+            this.#hidden, this.#scale, o.yScale, o.title, o.description, this.#opened, this.#ownPartOf(definition)?.held,
             // The words, not the caller's function, which a render may make again: they take room in the drawing (ADR-0751).
             ...Object.values(this.#changeWords)];
     }
@@ -1048,7 +1144,7 @@ export class ChartElement {
         const previous = this.#scene;
         this.#built = this.#layout();
         this.#see();
-        this.#table = this.#tableOpen && !this.#thinnedAtSource ? chartTable(this.#options.definition, this.#metrics, this.#view) : null;
+        this.#table = null;
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
@@ -1106,21 +1202,26 @@ export class ChartElement {
             ...(range?.yTo === undefined ? {} : { yTo: range.yTo }),
             ...(o.yScale === undefined ? {} : { yScale: o.yScale }),
         };
-        const scene = this.#sceneOf(definition, metrics, view);
-        const summary = chartSummary(definition, scene, this.#titled(': '), o.description);
-        return { metrics, lineHeight, fontSize: font, view, scene, summary };
+        const part = this.#ownPartOf(definition);
+        const own = part?.held;
+        const built = { definition, metrics, lineHeight, fontSize: font, view, own };
+        if (part !== undefined && own === undefined) {
+            return { ...built, scene: waitingScene(definition, metrics), summary: '' };
+        }
+        const scene = this.#sceneOf(definition, metrics, view, own);
+        return { ...built, scene, summary: chartSummary(definition, scene, this.#titled(': '), o.description) };
     }
 
-    #sceneOf(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView, towards?: ChartScene): ChartScene {
+    #sceneOf(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView, own: OwnDrawing | undefined, towards?: ChartScene): ChartScene {
         const o = this.#options;
-        return buildScene(definition, metrics, {
+        return layScene(definition, metrics, {
             view,
             ...(o.axisStyle === undefined ? {} : { style: o.axisStyle }),
             ...(o.independentScales === undefined ? {} : { independentScales: o.independentScales }),
             ...(o.legend === undefined ? {} : { legend: o.legend }),
             changeWords: this.#changeWords,
             ...(towards === undefined ? {} : { towards: { definition: o.definition, scene: towards } }),
-        });
+        }, own?.scene);
     }
 
     // ---- On its way (ADR-0963) ----
@@ -1128,7 +1229,7 @@ export class ChartElement {
     // The first time the chart has something to draw, which `motion` may have uncovered.
     #openFirst(): void {
         const { definition, motion } = this.#options;
-        if (!this.#hasDrawn && !this.#isUntold && definition.series.some(s => s.points.length > 0 || s.sampler !== undefined)) {
+        if (!this.#hasDrawn && !this.#isUntold && !this.#isWaiting && definition.series.some(s => s.points.length > 0 || s.sampler !== undefined)) {
             this.#hasDrawn = true;
             this.#mover.open(motion);
         }
@@ -1146,10 +1247,10 @@ export class ChartElement {
         if (kept !== null && kept.built === built && kept.share === share) {
             return kept.parts;
         }
-        const { scene, metrics, view } = built;
+        const { scene, metrics, view, own } = built;
         const clip = `${this.#summaryId}-clip`;
         const now = way === 'opening' ? partsUncovered(parts, scene, share, clip, { width: this.#width, height: this.#height })
-            : partsBetween(parts, drawingParts(this.#sceneOf(this.#mover.shown(this.#options.definition), metrics, view, scene), this.#lineHeight), scene, clip, this.#lineHeight / 2);
+            : partsBetween(parts, drawingParts(this.#sceneOf(this.#mover.shown(this.#options.definition), metrics, view, own, scene), this.#lineHeight, own), scene, clip, this.#lineHeight / 2);
         this.#between = { built, share, parts: now };
         return now;
     }
@@ -1495,30 +1596,20 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const { profiles, parts: tree, flows, stages, nodes, gauge, polar, map, tasks, panels: [first] } = this.#scene;
-        const parts = new Map(points.size === 0 ? [] : tree !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: partsChosenMarkup(tree, first.series, points),
-        }] as const] : flows !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: flowsChosenMarkup(flows, first.series, points),
-        }] as const] : stages !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: stagesChosenMarkup(stages, first.series, points),
-        }] as const] : nodes !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: nodesChosenMarkup(nodes, first.series, points),
-        }] as const] : gauge !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: gaugeChosenMarkup(gauge, first.series, points),
-        }] as const] : polar !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: polarChosenMarkup(polar, first.series, points, this.#lineHeight),
-        }] as const] : map !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: mapChosenMarkup(map, points),
-        }] as const] : tasks !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: tasksChosenMarkup(tasks, first.series, points),
-        }] as const] : profiles !== null && first !== undefined ? [[first.name, {
-            key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
-        }] as const] : this.#scene.panels.map((p, i) => [p.name, {
+        const { own, scene } = this.#built;
+        // What is chosen of a kind's own plot is drawn as one, over the first of its panels.
+        const parts = new Map(points.size === 0 ? [] : own !== undefined ? scene.panels.slice(0, 1).map(({ name }) => [name, {
+            key: `selected:${name}`, markup: own.chosen(scene, points, this.#drawnAt),
+        }] as const) : this.#scene.panels.map((p, i) => [p.name, {
             key: `selected:${p.name}`, markup: selectionMarkup(this.#options.definition, this.#scene, i, points, this.#lineHeight, devicePixelRatio),
         }] as const));
         this.#chosenDrawn = { built: this.#built, points, parts };
         return parts;
+    }
+
+    // What a kind's own drawing is asked for beside its scene.
+    get #drawnAt(): DrawnAt {
+        return { definition: this.#options.definition, lineHeight: this.#lineHeight, devicePixelRatio: resolveMetrics(this.#metrics).devicePixelRatio };
     }
 
     // ---- Going into a position (ADR-0937) ----
@@ -1843,9 +1934,9 @@ export class ChartElement {
         this.#hold(place, 'keys');
         this.#paintPointer();
         this.#paintReader();
-        const at = this.#pad.isDrawing ? this.#placeRead(place) : undefined;
+        const at = this.#pad?.isDrawing === true ? this.#placeRead(place) : undefined;
         if (at !== undefined) {
-            this.#pad.onReading(at);
+            this.#pad?.onReading(at);
         }
     }
 
@@ -1866,13 +1957,13 @@ export class ChartElement {
     #onReaderKey(event: KeyboardEvent): void {
         const step = readerSteps.get(event.key);
         const chosen = event.key === 'Enter' || event.key === ' ';
-        const read = chosen && this.#pad.isDrawing && !event.repeat ? this.#standing : undefined;
+        const read = chosen && this.#pad?.isDrawing === true && !event.repeat ? this.#standing : undefined;
         const at = read === undefined ? undefined : this.#placeRead(read);
-        if (read !== undefined && at !== undefined && this.#pad.onEnter(read.panel, at)) {
+        if (read !== undefined && at !== undefined && this.#pad?.onEnter(read.panel, at) === true) {
             event.preventDefault();
             return;
         }
-        if (event.key === 'Escape' && event !== this.#escaped && !this.#pad.answered(event) && this.#chosen.size > 0 && this.#selectable) {
+        if (event.key === 'Escape' && event !== this.#escaped && this.#pad?.answered(event) !== true && this.#chosen.size > 0 && this.#selectable) {
             this.#select(noPoints);
             return;
         }
@@ -2157,11 +2248,11 @@ export class ChartElement {
             return;
         }
         const point = this.#locate(event);
-        if (this.#pad.onMove(event, point)) {
+        if (this.#pad?.onMove(event, point) === true) {
             return;
         }
         const pressed = this.#pressed;
-        this.#stage.classList.toggle('ex-chart-on-sketch', !pressed && this.#pad.isOn(point));
+        this.#stage.classList.toggle('ex-chart-on-sketch', !pressed && this.#pad?.isOn(point) === true);
         if (point === null) {
             if (!pressed) {
                 this.#leave();
@@ -2207,7 +2298,7 @@ export class ChartElement {
             return;
         }
         const at = this.#locate(event);
-        if (this.#pad.onDown(event, at)) {
+        if (this.#pad?.onDown(event, at) === true) {
             this.#dropReading();
             return;
         }
@@ -2268,7 +2359,7 @@ export class ChartElement {
     // The later clicks of a double click whose first went in are taken against bars nobody has seen, or against those gone from: they do nothing (ADR-0937).
     #onMouseDown(event: MouseEvent): void {
         // A press on a Sketch has put the keyboard on it, and a layer that takes none would have it from there (ADR-0942).
-        if (this.#pad.keepsKeyboard(event.target, this.#locate(event))) {
+        if (this.#pad?.keepsKeyboard(event.target, this.#locate(event)) === true) {
             event.preventDefault();
         }
         if (event.detail <= 1) {
@@ -2283,7 +2374,7 @@ export class ChartElement {
             return;
         }
         const point = this.#locate(event);
-        if (this.#pad.onUp(event, point)) {
+        if (this.#pad?.onUp(event, point) === true) {
             [this.#press, this.#pressAt, this.#box] = [null, null, null];
             this.#dropReading();
             return;
@@ -2356,7 +2447,7 @@ export class ChartElement {
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
     // nothing is narrowed or clicked by a pointer that did not let go here.
     #onCancel(event: PointerEvent): void {
-        if (this.#onAlongGone(event) || this.#onFrameGone(event) || this.#onFingerGone(event) || this.#pad.onCancel(event) || !this.#pressed) {
+        if (this.#onAlongGone(event) || this.#onFrameGone(event) || this.#onFingerGone(event) || this.#pad?.onCancel(event) === true || !this.#pressed) {
             return;
         }
         this.#box = null;
@@ -2761,13 +2852,13 @@ export class ChartElement {
     get #zoomAxes(): ZoomAxes | null {
         const o = this.#options;
         const seen = this.#seenHere;
-        const from = [o.definition, this.#hidden, this.#scale, o.yScale, this.#width, this.#height, this.#density, o.independentScales, seen?.from, seen?.to];
+        const from = [o.definition, this.#hidden, this.#scale, o.yScale, this.#width, this.#height, this.#density, o.independentScales, seen?.from, seen?.to, this.#built.own];
         const kept = this.#zoomAxesFrom;
         if (kept !== null && alikeIn(from, kept.from)) {
             return kept.axes;
         }
         const { view, scene: whole } = this.#unnarrowed;
-        const axes = zoomAxesOf(o.definition, view, whole, seen);
+        const axes = this.#isWaiting ? null : zoomAxesOf(o.definition, view, whole, seen);
         this.#zoomAxesFrom = { from, axes };
         return axes;
     }
@@ -3295,8 +3386,8 @@ export class ChartElement {
 
     #toggleTable(): void {
         this.#tableOpen = !this.#tableOpen;
-        this.#table = this.#tableOpen && !this.#thinnedAtSource ? chartTable(this.#options.definition, this.#metrics, this.#view) : null;
         this.#paint();
+        this.#askForParts();
     }
 
     // The range typed under Chart Filters (ADR-0273), in the axis' own values. A value that does not read as
@@ -3403,7 +3494,7 @@ export class ChartElement {
     }
 
     #onDoubleClick(event: MouseEvent): void {
-        if (this.#pad.onDoubleClick(this.#locate(event))) {
+        if (this.#pad?.onDoubleClick(this.#locate(event)) === true) {
             return;
         }
         const part = this.#navigator === null ? null : this.#navigator.partAt(event);
@@ -3421,7 +3512,7 @@ export class ChartElement {
             this.#onReaderKey(event);
             return;
         }
-        if (this.#pad.onKey(event)) {
+        if (this.#pad?.onKey(event) === true) {
             return;
         }
         const end = this.#navigator === null ? null : this.#navigator.partAt(event);
@@ -3473,7 +3564,7 @@ export class ChartElement {
         // The field a Sketch's text is written in has the browser's own menu.
         if (target.closest('.ex-chart-stage') !== null && target.closest('.ex-chart-sketch-field') === null) {
             event.preventDefault();
-            this.#pad.onContextMenu(this.#locate(event), event instanceof PointerEvent && event.pointerType === 'touch');
+            this.#pad?.onContextMenu(this.#locate(event), event instanceof PointerEvent && event.pointerType === 'touch');
             this.#menuOpener = this.#activeElement();
             this.#menu = { x: event.clientX, y: event.clientY };
             this.#paint();
@@ -3523,7 +3614,9 @@ export class ChartElement {
 
     // Whether there is a range to show less of: the columns of a chart of Profiles are read all together (ADR-0949), and Parts, Flows and Nodes stand along no axis (ADR-0950, ADR-0951, ADR-0954).
     get #isRanged(): boolean {
-        return this.#scene.profiles === null && !standsAlongNone(this.#scene);
+        // Read from the definition, which says it before what lays the chart out has come.
+        const kind = plotKindOf(this.#options.definition);
+        return kind === undefined || kind === 'tasks';
     }
 
     #toolbarCommands(): readonly Command[] {
@@ -3534,7 +3627,9 @@ export class ChartElement {
                 { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
             ]),
             ...this.#selectionCommands(chartWordIds.select),
-            ...this.#pad.commands(),
+            // Its place is kept while what draws has not come, so that no button moves from under a hand.
+            ...(this.#pad !== null ? this.#pad.commands() : !this.#takesHand ? []
+                : [{ id: chartWordIds.draw, label: this.#word(chartWordIds.draw), enabled: false, expanded: false, run: () => { this.#paint(); } }]),
             { id: chartWordIds.table, label: this.#word(chartWordIds.table), enabled: true, expanded: this.#tableOpen, run: () => { this.#toggleTable(); } },
             {
                 id: chartWordIds.downloadCsv, label: this.#word(chartWordIds.downloadCsv), enabled: !this.#thinnedAtSource,
@@ -3555,7 +3650,7 @@ export class ChartElement {
 
     #menuCommands(): readonly Command[] {
         return [
-            ...this.#pad.menu(),
+            ...(this.#pad === null ? [] : this.#pad.menu()),
             ...(!this.#isRanged ? [] : [{ id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } }]),
             ...this.#selectionCommands(this.#selecting ? chartWordIds.stopSelecting : chartWordIds.select),
             { id: chartWordIds.table, label: this.#word(this.#tableOpen ? chartWordIds.hideTable : chartWordIds.table), enabled: true, run: () => { this.#toggleTable(); } },
@@ -3851,8 +3946,16 @@ export class ChartElement {
         const stage = this.#stage;
         const width = this.#width;
         const height = this.#height;
-        if (this.#isUntold) {
-            stage.style.cssText = `height:${n(height)}px;visibility:hidden`;
+        const isWaiting = this.#isWaiting;
+        // Hidden, the plots lose the keyboard, which they are given again with their drawing.
+        this.#hadKeyboard ||= isWaiting && this.#holdsKeyboard(stage);
+        if (isWaiting && this.#failed === null) {
+            stage.setAttribute('aria-busy', 'true');
+        } else {
+            stage.removeAttribute('aria-busy');
+        }
+        if (this.#isUntold || isWaiting) {
+            stage.style.cssText = `${this.#isUntold ? '' : `width:${n(width)}px;`}height:${n(height)}px;visibility:hidden`;
             return;
         }
         stage.style.cssText = `width:${n(width)}px;height:${n(height)}px`;
@@ -3866,7 +3969,7 @@ export class ChartElement {
         const held = this.#heldEntry();
         const kept = new Map(this.#parts.map(p => [p.key, p]));
         const drawn = this.#drawn !== null && this.#drawn.built === this.#built
-            ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh) };
+            ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh, this.#built.own) };
         this.#drawn = drawn;
         this.#current = this.#currentNow();
         // Over each panel's marks and under what is written on them, its chosen points (ADR-0935). The others are paler while any is chosen.
@@ -3945,10 +4048,16 @@ export class ChartElement {
         }
         this.#paintAlong();
         // A finger draws the box whichever way it goes, so the page does not scroll from a plot while Select points is on.
-        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', (this.#selecting || this.#pad.isDrawing) && !round && !hit.classList.contains('ex-chart-hit-events')); });
-        this.#pad.layElements();
+        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', (this.#selecting || this.#pad?.isDrawing === true) && !round && !hit.classList.contains('ex-chart-hit-events')); });
+        this.#pad?.layElements();
         this.#paintReader();
         this.#paintTooltip();
+        if (this.#hadKeyboard) {
+            this.#hadKeyboard = false;
+            if (this.#keyboardDropped()) {
+                this.#reader.focus({ preventScroll: true });
+            }
+        }
     }
 
     // The legend entry that holds the keyboard, read before a paint rewrites any part.
@@ -4003,13 +4112,13 @@ export class ChartElement {
 
     // The user's Sketches (ADR-0942), over everything the chart draws itself and under the pointer's own marks.
     #sketchesPart(): DrawingPart {
-        return { key: 'sketches', markup: this.#pad.markup() };
+        return { key: 'sketches', markup: this.#pad === null ? '' : this.#pad.markup() };
     }
 
     // What the user's hand changes of them, and nothing else.
     #redrawSketches(): void {
         this.#swapPart(this.#sketchesPart());
-        this.#pad.layElements();
+        this.#pad?.layElements();
         this.#paintTooltip();
     }
 
@@ -4035,7 +4144,7 @@ export class ChartElement {
             this.#tooltipDismissedAt = null;
         }
         // What the pointer is over is not read out while it draws or moves a Sketch (ADR-0942).
-        const reading = this.#tooltipDismissedAt === null && !this.#pad.isBusy ? this.#reading : null;
+        const reading = this.#tooltipDismissedAt === null && this.#pad?.isBusy !== true ? this.#reading : null;
         const box = this.#box;
         // The pointer is a hand where its click goes in.
         const opens = this.#heldBy === 'pointer' && this.#hint !== null;
@@ -4122,38 +4231,13 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap, profiles, parts, flows, stages, nodes, gauge, polar, map, tasks } = this.#scene;
-        if (parts !== null) {
-            return { key: 'guide', markup: i === null ? '' : partGuideMarkup(parts, i) };
-        }
-        if (flows !== null) {
-            return { key: 'guide', markup: i === null ? '' : flowGuideMarkup(flows, i) };
-        }
-        if (stages !== null) {
-            return { key: 'guide', markup: i === null ? '' : stageGuideMarkup(stages, i) };
-        }
-        if (nodes !== null) {
-            return { key: 'guide', markup: i === null ? '' : nodeGuideMarkup(nodes, i) };
-        }
-        if (gauge !== null) {
-            return { key: 'guide', markup: i === null ? '' : gaugeGuideMarkup(gauge, i) };
-        }
-        if (polar !== null) {
-            return { key: 'guide', markup: i === null ? '' : polarGuideMarkup(polar, i, this.#lineHeight) };
-        }
-        if (map !== null) {
-            return { key: 'guide', markup: i === null ? '' : mapGuideMarkup(map, i) };
-        }
-        if (tasks !== null && this.#pointedStrip === null) {
-            return { key: 'guide', markup: i === null ? '' : taskGuideMarkup(tasks, i) };
+        const { round, circles, heatMap } = this.#scene;
+        const { own } = this.#built;
+        if (own !== undefined && this.#pointedStrip === null) {
+            return { key: 'guide', markup: i === null ? '' : own.guide(this.#scene, i, this.#drawnAt) };
         }
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };
-        }
-        if (profiles !== null) {
-            const mark = i === null ? undefined : elementAt(this.#scene.marks, i);
-            const s = mark === undefined ? undefined : defined(this.#options.definition.series.find(own => own.id === mark.seriesId), `the series ${mark.seriesId}`);
-            return { key: 'guide', markup: mark === undefined || s === undefined ? '' : rowGuideMarkup(this.#scene, profiles, s, mark.point, this.#lineHeight) };
         }
         if (round !== null) {
             const at = i === null ? undefined : pointedSlices(circles)[i];
@@ -4425,7 +4509,10 @@ export class ChartElement {
     }
 
     #paintTable(): void {
-        const shown: ChartTable | 'notice' | null = !this.#tableOpen ? null : this.#thinnedAtSource ? 'notice' : this.#table;
+        // Nothing stands for a table until what reads it has come (ADR-1024).
+        const tables = !this.#tableOpen || this.#thinnedAtSource || this.#isWaiting ? undefined : savers.held;
+        this.#table = tables === undefined ? null : this.#table ?? tables.chartTable(this.#options.definition, this.#metrics, this.#view);
+        const shown: ChartTable | 'notice' | null = this.#tableOpen && this.#thinnedAtSource ? 'notice' : this.#table;
         const titled = this.#titled(': ');
         const caption = titled === undefined || titled.trim() === '' ? this.#word(chartWordIds.chartData) : titled;
         // The notice's words matter only while it is shown: a table's cells are not walked for text they never hold.
@@ -4444,8 +4531,8 @@ export class ChartElement {
             setText(block, notice);
             return;
         }
-        if (block !== null && shown !== null && shown !== 'notice' && wasTable) {
-            drawTable(block, tableContent(shown, caption));
+        if (block !== null && tables !== undefined && shown !== null && shown !== 'notice' && wasTable) {
+            tables.drawTable(block, tableContent(shown, caption));
             return;
         }
         const held = block !== null && this.#holdsKeyboard(block);
@@ -4455,15 +4542,15 @@ export class ChartElement {
         if (shown === null) {
             return;
         }
-        if (shown === 'notice') {
+        if (shown === 'notice' || tables === undefined) {
             const p = this.#root.ownerDocument.createElement('p');
             p.className = 'ex-chart-table-notice';
             p.setAttribute('role', 'note');
             p.textContent = notice;
             this.#tableBlock = p;
         } else {
-            const wrap = tableBlock(this.#root.ownerDocument);
-            drawTable(wrap, tableContent(shown, caption));
+            const wrap = tables.tableBlock(this.#root.ownerDocument);
+            tables.drawTable(wrap, tableContent(shown, caption));
             this.#tableBlock = wrap;
         }
         this.#root.append(this.#tableBlock);

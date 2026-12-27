@@ -53,6 +53,10 @@ stay one file each too, because a browser loads them as they are, and a file per
 are. About 220 of ExChart's 712 kB, before gzip, belong to one kind of chart or another (an estimate, by the names of the modules). It is a decision of its
 own, the second step of #971, and so is what Blazor's scripts weigh, which this changes nothing of.
 
+*(2026-12-27: both are decided. A kind is loaded when a chart is first of it,
+[ADR-1024](1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md), and Blazor's scripts are divided by
+[ADR-1023](1023-the-shared-script-is-two-files-and-offers-only-what-a-product-takes.md) and by the same ADR-1024, which ships ExChart's in three files.)*
+
 ## Considered
 
 - **Leaving one file, and marking its statements for the bundlers** with `/* @__PURE__ */`. Each constant and each class with a static field would need the

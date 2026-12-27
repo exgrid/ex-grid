@@ -8,7 +8,7 @@ import type { ChartAxis, ChartSeries, ChartValue, PolarDrawing, ReferenceLine } 
 import { defined, elementAt } from './must';
 import { valuesSaid } from './names-said';
 import { sharedCode } from './tick-writing';
-import type { PlacedPolar } from './polar-layout';
+import type { PlacedPolar } from './placed-polar';
 import { labelName, toNumber } from './values';
 
 /** What a polar chart draws: Levels as shapes, each around the middle, or Amounts as bars, each away from it. */

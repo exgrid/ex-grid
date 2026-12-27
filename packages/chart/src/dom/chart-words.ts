@@ -209,6 +209,8 @@ export const chartWordIds = Object.freeze({
     moreEvents: 'exchart.tooltip.more-events',
     /** The notice of a stylesheet of another version (ADR-0123). */
     stylesheetNotice: 'exchart.notice.stylesheet',
+    /** Under a chart one of whose parts did not load (ADR-1024), `{0}` the browser's reason: `A part of this chart could not be loaded ({0}). …`. */
+    partNotLoaded: 'exchart.notice.part',
     /** A 3D surface's button that returns its view (ADR-0274): `Reset view`. */
     resetView: 'exchart.surface.reset-view',
     /** A 3D surface's button that shows it flat, and what its box is then announced as (ADR-0948): `Contour map`. */
@@ -346,6 +348,7 @@ const english: Readonly<Record<string, string>> = {
     'exchart.tooltip.one-more-event': 'and 1 more event',
     'exchart.tooltip.more-events': 'and {0} more events',
     'exchart.notice.stylesheet': 'This page holds another version\'s stylesheet. Reload the page.',
+    'exchart.notice.part': 'A part of this chart could not be loaded ({0}). Reload the page.',
     'exchart.surface.reset-view': 'Reset view',
     'exchart.surface.contour-map': 'Contour map',
     'exchart.surface.views': 'View',
@@ -470,6 +473,7 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.tooltip.one-more-event': 'ほか 1 件の出来事',
     'exchart.tooltip.more-events': 'ほか {0} 件の出来事',
     'exchart.notice.stylesheet': 'このページには別のバージョンのスタイルシートがあります。ページを再読み込みしてください。',
+    'exchart.notice.part': 'このグラフの一部を読み込めませんでした ({0})。ページを再読み込みしてください。',
     'exchart.surface.reset-view': '表示をリセット',
     'exchart.surface.contour-map': '等高線図',
     'exchart.surface.views': '向き',

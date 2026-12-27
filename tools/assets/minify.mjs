@@ -170,39 +170,44 @@ for (const [pkg, kinds] of shipped) {
 }
 
 // A Script Core's record of the stylesheet it draws against (ADR-0350 section 4, ADR-0370 section 1): the name and
-// stamp its notice is rendered with, as the C# component renders it, and whatever else that package reads of the
-// stylesheet. Each package's test/shipped-stylesheet.test.ts checks it against the source.
-function writeStylesheetRecord(product, file, drawer, extra = []) {
-    const { name, stamp } = shipped.get(product).Stylesheet;
+// stamp its notice is rendered with, as the C# component renders it. Each package's test/shipped-stylesheet.test.ts
+// checks it against the source.
+function writeRecord(product, file, lines) {
     const target = path.join(repo, file);
     fs.writeFileSync(target, [
         `// Written by tools/assets/minify.mjs (ADR-0123): do not edit. Edit dotnet/src/${product}/Assets/ and run it`,
         '// again, and commit what it writes. test/shipped-stylesheet.test.ts checks it against the source.',
         '',
+        ...lines,
+        '',
+    ].join('\n'));
+    console.log(`-> ${path.relative(repo, target)}`);
+}
+
+function writeStylesheetRecord(product, file, drawer) {
+    const { name, stamp } = shipped.get(product).Stylesheet;
+    writeRecord(product, file, [
         `/** The name of the stylesheet the ${drawer} draws against, by which its notice rules find the notice. */`,
         `export const stylesheetName = '${name}';`,
         '',
         '/** The SHA-256 of that stylesheet\'s source: the stamp its own notice rule hides the notice for. */',
         `export const stylesheetStamp = '${stamp}';`,
-        '',
-        ...extra,
-    ].join('\n'));
-    console.log(`-> ${path.relative(repo, target)}`);
+    ]);
 }
 
 // ExGrid's stylesheet is shared, so the core renders the same notice with the same stamp the C# core does.
 writeStylesheetRecord('ExGrid', 'packages/core/src/dom/shipped-stylesheet.ts', 'grid');
 writeStylesheetRecord('ExPivot', 'packages/pivot/src/shipped-stylesheet.ts', 'pivot');
 writeStylesheetRecord('ExSheet', 'packages/sheet/src/shipped-stylesheet.ts', 'sheet');
-// ExChart's also carries the minified text a saved SVG holds inside it, since a file has no page to take it from
-// (ADR-0282).
+writeStylesheetRecord('ExChart', 'packages/chart/src/dom/shipped-stylesheet.ts', 'chart');
+// ExChart also has the minified text a saved SVG holds inside it, since a file has no page to take it from (ADR-0282): in a
+// module of its own, which is loaded with what saves a chart (ADR-1024).
 {
     const minified = fs.readFileSync(path.join(repo, 'dotnet/src/ExChart/wwwroot/ex-chart.min.css'), 'utf8');
     const comment = minified.lastIndexOf('/*# sourceMappingURL=');
     const text = (comment < 0 ? minified : minified.slice(0, comment)).trimEnd();
-    writeStylesheetRecord('ExChart', 'packages/chart/src/dom/shipped-stylesheet.ts', 'chart', [
+    writeRecord('ExChart', 'packages/chart/src/dom/shipped-stylesheet-text.ts', [
         '/** The stylesheet as it ships, minified, without its source map comment: what a saved SVG carries. */',
         `export const stylesheetText = ${JSON.stringify(text)};`,
-        '',
     ]);
 }

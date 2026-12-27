@@ -3,10 +3,13 @@
 import { isInkTurned } from '../heat-map';
 import type { Box } from '../metrics';
 import { elementAt, present } from '../must';
-import type { PartText, PlacedPart, PlacedParts } from '../part-layout';
+import type { PartText, PlacedPart, PlacedParts } from '../placed-parts';
 import type { SeriesPiece } from '../scene';
+import { partScene } from '../scenes/parts';
 import type { ChosenPoints } from '../selected-points';
 import { arcOutline } from './arcs';
+import { colourKeyMarkup, legendMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
@@ -84,3 +87,19 @@ export function partsChosenMarkup(parts: PlacedParts, series: readonly SeriesPie
     }).join('');
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
 }
+
+/** Parts within one another (ADR-0950). */
+export const drawing: OwnDrawing = {
+    scene: partScene,
+    parts: (scene, lineHeight) => {
+        const tree = placedIn(scene, 'parts');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: partsMarkup(tree, piece, tree.nodes.filter(node => node.seriesId === piece.id)) })),
+            { key: `labels:${name}`, markup: partLabelsMarkup(tree, series) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
+        ]);
+    },
+    chosen: (scene, points) => partsChosenMarkup(placedIn(scene, 'parts'), seriesIn(scene), points),
+    guide: (scene, index) => partGuideMarkup(placedIn(scene, 'parts'), index),
+};

@@ -2,7 +2,7 @@
 // ADR-0952: stages something goes through. Whether a bar is as wide as its value whatever the values, and in a DOM emulation what the pointer, a click and the keys
 // do on a funnel. How it is laid out, and what the files say, is the shared cases' (tests/cases/chart/stages.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
@@ -10,8 +10,12 @@ import type { Box } from '../src/metrics';
 import type { ChartSeriesOptions, StageShape } from '../src/model';
 import { defined, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene } from '../src/scene';
-import type { PlacedStage, PlacedStages, StageText } from '../src/stage-layout';
+import { buildScene } from '../src/whole-scene';
+import type { PlacedStage, PlacedStages, StageText } from '../src/placed-stages';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

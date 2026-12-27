@@ -4,17 +4,21 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
-import { isInShape, nameAt, type PlacedMap } from '../src/map-layout';
+import { isInShape, nameAt, type PlacedMap } from '../src/placed-map';
 import { mapOutlines } from '../src/map-outlines';
 import type { Box } from '../src/metrics';
 import type { MapOutline } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

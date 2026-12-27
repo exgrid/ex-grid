@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Layer 2 (ADR-0942): what the hand and the keyboard do on a chart that is drawn on, what the page hears of it, and that nothing else of the chart answers the
 // same press. Where a Sketch stands is layer 1's, in sketches.test.ts.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions } from '../src/dom/chart-element';
 import { japaneseChartWords } from '../src/dom/chart-words';
@@ -9,6 +9,10 @@ import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { ChartPoint } from '../src/model';
 import { elementAt } from '../src/must';
 import type { Sketch, SketchKind } from '../src/sketches';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

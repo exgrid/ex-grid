@@ -4,9 +4,11 @@
 // text .NET sent and every other as the Script Core writes it, that a surface axis' writing reaches its ticks as C#
 // writes them, that a click carries back the Row Key and the definition it was taken on, and that nothing crosses
 // once the component has let go.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { takeAllParts } from '../../chart/test/taken-parts';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
 import { datePosition, interpolateNaturalCubicSpline, surfaceMesh } from '@ex-grid/chart';
+import { surfaces } from '@ex-grid/chart-later';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
 import {
     HeldTexts, readDefinition, readOutlines, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireOutline, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
@@ -83,7 +85,12 @@ function desksOf(labels: readonly string[]): WireDefinition {
 
 const roots: HTMLElement[] = [];
 
+// What the bridge does with a chart is told of one that is drawn at once; that its parts come later is chart/test/late-parts.test.ts'.
+beforeAll(takeAllParts);
+
 afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     roots.splice(0);
     document.body.replaceChildren();
 });
@@ -586,6 +593,32 @@ const surfaceWire = (circuit = false, side = 2) => ({
 const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify(surfaceWire(circuit, side));
 
 describe('the surface the component attached', () => {
+    it('ADR-1024, spine rule 1: where what draws a surface did not come, it is said in the surface\'s place, and the next definition asks for it again', async () => {
+        const reported: unknown[] = [];
+        vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });
+        const failure = new TypeError('Failed to fetch dynamically imported module: https://example.com/later.js');
+        const taken = vi.spyOn(surfaces, 'take').mockRejectedValueOnce(failure);
+        const element = root();
+        const surface = await attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        expect(element.textContent).toBe(`A part of this chart could not be loaded (${failure.message}). Reload the page.`);
+        expect([reported, surface.svgText(), await surface.download('svg')]).toEqual([[failure], null, false]);
+        await surface.update(surfaceJson(false));
+        expect(taken).toHaveBeenCalledTimes(2);
+        expect(surface.svgText()).toContain('<svg');
+        expect(element.textContent).not.toContain('could not be loaded');
+        surface.dispose();
+    });
+
+    it('ADR-1024: nothing is drawn, or said, for a component that let go while what draws its surface was coming', async () => {
+        const reported: unknown[] = [];
+        vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });
+        const element = root();
+        const surface = await attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        const again = surface.update(surfaceJson(false));
+        surface.dispose();
+        await again;
+        expect([element.childElementCount, reported]).toEqual([0, []]);
+    });
 
     it('ADR-0969, spine rule 6: slices cross whole and numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
         const dotnet = new FakeDotNet();

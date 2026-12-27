@@ -673,13 +673,16 @@ export async function stylesheetsLoaded(page) {
 // What the document outside a test's page is, as the index shows it: its markup, the rules in its
 // stylesheets, and the globals on window. Comments aside — they are Blazor's markers, which differ
 // between a prerendered render and an interactive one — and an empty style or class aside, which
-// is what removing the last property or class leaves. Read once the stylesheets it links have
+// is what removing the last property or class leaves — and aside from the hints Vite's loader leaves in
+// the head for a module that the app imports late (ADR-1024), which are the bundler's own and say only
+// what the browser has fetched. Read once the stylesheets it links have
 // loaded, so that both readings — at boot and after each test — see the same set.
 async function documentAtIndex(page) {
     await stylesheetsLoaded(page);
     return page.evaluate(() => ({
         markup: document.documentElement.outerHTML
             .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/<link rel="modulepreload"[^>]*>/g, '')
             .replace(/ (?:style|class)=""/g, ''),
         sheets: [...document.styleSheets].map((sheet) => {
             let rules;

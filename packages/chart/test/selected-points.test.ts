@@ -4,7 +4,8 @@ import { ChartDefinition } from '../src/definition';
 import { interpolateLinear } from '../src/interpolation';
 import type { AxisValues, ChartPoint, ChartSeriesOptions } from '../src/model';
 import { elementAt } from '../src/must';
-import { buildScene, type ChartScene, type PanelScene } from '../src/scene';
+import type { ChartScene, PanelScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 import {
     carriedPoints, carriedRows, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withoutPoints, withPoints,
     type ChosenPoints, type PointBox,

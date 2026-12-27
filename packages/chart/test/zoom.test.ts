@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { datePosition } from '../src/date-position';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartMetrics, ChartView } from '../src/metrics';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 import { rangeIn, runOf, sharesAt, windowIn, windowOn, zoomAxesOf, type Stretch, type ZoomAxes, type ZoomAxis } from '../src/zoom';
 
 const metrics: ChartMetrics = { width: 800, height: 400, devicePixelRatio: 2, lineHeight: 18, padding: 8, panelGap: 14, textWidth: s => s.length * 7 };
