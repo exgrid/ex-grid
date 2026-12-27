@@ -1,0 +1,256 @@
+path "/home/claude/ex-grid/dotnet" does not contain a 'flake.nix', searching up
+dotnet 11.0.101 (nix-managed)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net10.0/ExGrid.Release.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net11.0/ExGrid.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net11.0/ExGrid.Release.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net10.0/ExGrid.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net11.0/ExGrid.Tests.dll (net11.0|x64) passed [+1950/x0/?0] (26s 642ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net10.0/ExGrid.Tests.dll (net10.0|x64) passed [+1950/x0/?0] (26s 077ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net11.0/ExPivot.Chart.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net10.0/ExPivot.Chart.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net10.0/ExPivot.Chart.Tests.dll (net10.0|x64) passed [+54/x0/?0] (2s 566ms)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net11.0/ExPivot.Chart.Tests.dll (net11.0|x64) passed [+54/x0/?0] (2s 780ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net10.0/ExPivot.Components.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net11.0/ExPivot.Components.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net10.0/ExPivot.Components.Tests.dll (net10.0|x64) passed [+38/x0/?0] (2s 009ms)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net11.0/ExPivot.Components.Tests.dll (net11.0|x64) passed [+38/x0/?0] (2s 152ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Asking_a_million_records
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Building_the_snapshot_from_typed_declarations
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net10.0/ExGrid.Release.Tests.dll (net10.0|x64) passed [+227/x0/?0] (1m 03s 845ms)
+skipped ExPivot.Engine.Tests.Measurements.Building_the_snapshot_from_typed_declarations
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Laying_out_the_answer_held
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Folding_a_thousand_changes_into_a_million_records
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64)
+skipped ExPivot.Engine.Tests.Measurements.Asking_a_million_records
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net11.0/ExGrid.Release.Tests.dll (net11.0|x64) passed [+227/x0/?0] (1m 05s 532ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net10.0/ExPivot.MudBlazor.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net11.0/ExPivot.MudBlazor.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net10.0/ExPivot.MudBlazor.Tests.dll (net10.0|x64) passed [+11/x0/?0] (2s 477ms)
+/home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net11.0/ExPivot.MudBlazor.Tests.dll (net11.0|x64) passed [+11/x0/?0] (2s 020ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net10.0/ExPivot.Xlsx.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net11.0/ExPivot.Xlsx.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net10.0/ExPivot.Xlsx.Tests.dll (net10.0|x64) passed [+68/x0/?0] (3s 168ms)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net11.0/ExPivot.Xlsx.Tests.dll (net11.0|x64) passed [+68/x0/?0] (3s 174ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net10.0/ExSheet.Components.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net11.0/ExSheet.Components.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net10.0/ExSheet.Components.Tests.dll (net10.0|x64) passed [+52/x0/?0] (3s 965ms)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net11.0/ExSheet.Components.Tests.dll (net11.0|x64) passed [+52/x0/?0] (3s 907ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64) passed [+1204/x0/?4] (46s 711ms)
+skipped ExSheet.Engine.Tests.Measurements.SH19_a_full_recalculation
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64)
+skipped ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64)
+skipped ExSheet.Engine.Tests.Measurements.SH19_a_row_inserted_near_the_top
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64) passed [+1204/x0/?4] (47s 038ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net10.0/ExSheet.MudBlazor.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net11.0/ExSheet.MudBlazor.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net10.0/ExSheet.MudBlazor.Tests.dll (net10.0|x64) passed [+21/x0/?0] (2s 732ms)
+skipped ExSheet.Engine.Tests.Measurements.SH19_one_edits_propagation
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64)
+skipped ExSheet.Engine.Tests.Measurements.SH19_a_row_inserted_near_the_top
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64)
+skipped ExSheet.Engine.Tests.Measurements.SH19_a_full_recalculation
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net11.0/ExSheet.MudBlazor.Tests.dll (net11.0|x64) passed [+21/x0/?0] (2s 729ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net10.0/ExSheet.Xlsx.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net11.0/ExSheet.Xlsx.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net10.0/ExSheet.Xlsx.Tests.dll (net10.0|x64) passed [+838/x0/?0] (22s 559ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net10.0/ExBoard.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net11.0/ExSheet.Xlsx.Tests.dll (net11.0|x64) passed [+838/x0/?0] (26s 672ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net11.0/ExBoard.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net10.0/ExBoard.Tests.dll (net10.0|x64) passed [+1082/x0/?0] (11s 270ms)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64) passed [+8888/x0/?3] (45s 158ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net10.0/ExChart.Components.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net11.0/ExChart.Components.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net11.0/ExBoard.Tests.dll (net11.0|x64) passed [+1082/x0/?0] (10s 374ms)
+/home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64) passed [+8888/x0/?3] (47s 031ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net10.0/ExChart.Engine.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net11.0/ExChart.Engine.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net10.0/ExChart.Components.Tests.dll (net10.0|x64) passed [+146/x0/?0] (4s 152ms)
+/home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net11.0/ExChart.Components.Tests.dll (net11.0|x64) passed [+146/x0/?0] (4s 096ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net10.0/ExGrid.Components.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net11.0/ExGrid.Components.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net10.0/ExGrid.Components.dll (net10.0|x64) passed [+500/x0/?0] (5s 101ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net11.0/ExGrid.Components.dll (net11.0|x64) passed [+500/x0/?0] (4s 816ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net10.0/ExGrid.Data.Arrow.Tests.dll (net10.0|x64)
+skipped ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net10.0/ExGrid.Data.Arrow.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net11.0/ExGrid.Data.Arrow.Tests.dll (net11.0|x64)
+skipped ExGrid.Data.Arrow.Tests.MeasureTests.Measure_a_million_trades
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net11.0/ExGrid.Data.Arrow.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net10.0/ExGrid.Data.Arrow.Tests.dll (net10.0|x64) passed [+231/x0/?1] (2s 855ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net11.0/ExGrid.Data.Arrow.Tests.dll (net11.0|x64) passed [+231/x0/?1] (2s 652ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll (net11.0|x64)
+skipped ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll (net11.0|x64)
+skipped ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll (net11.0|x64)
+skipped ExGrid.Data.Tests.MeasureTests.DA17_a_million_rows_read_from_a_CSV
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll (net10.0|x64)
+skipped ExGrid.Data.Tests.MeasureTests.DA17_a_million_records_built_from_objects
+  Not run (due to explicit test filtering)
+  from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net10.0/ExChart.Engine.Tests.dll (net10.0|x64) passed [+4232/x0/?0] (28s 369ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll (net10.0|x64) passed [+1373/x0/?2] (16s 797ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net10.0/ExGrid.Data.Xlsx.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll (net11.0|x64) passed [+1373/x0/?2] (16s 513ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net11.0/ExGrid.Data.Xlsx.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net10.0/ExGrid.DemoApi.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net11.0/ExChart.Engine.Tests.dll (net11.0|x64) passed [+4232/x0/?0] (34s 609ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net11.0/ExGrid.DemoApi.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net10.0/ExGrid.Data.Xlsx.Tests.dll (net10.0|x64) passed [+381/x0/?0] (14s 219ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net11.0/ExGrid.Data.Xlsx.Tests.dll (net11.0|x64) passed [+381/x0/?0] (15s 323ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net10.0/ExGrid.Docs.Generator.Tests.dll (net10.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net11.0/ExGrid.Docs.Generator.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net10.0/ExGrid.Docs.Generator.Tests.dll (net10.0|x64) passed [+432/x0/?0] (11s 640ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net11.0/ExGrid.Docs.Generator.Tests.dll (net11.0|x64) passed [+432/x0/?0] (11s 800ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net11.0/ExGrid.Docs.Markdown.Tests.dll (net11.0|x64)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net10.0/ExGrid.Docs.Markdown.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net10.0/ExGrid.DemoApi.Tests.dll (net10.0|x64) passed [+160/x0/?0] (36s 101ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net10.0/ExGrid.Mcp.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net10.0/ExGrid.Mcp.Tests.dll (net10.0|x64) passed [+71/x0/?0] (2s 435ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net11.0/ExGrid.Mcp.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net11.0/ExGrid.Mcp.Tests.dll (net11.0|x64) passed [+71/x0/?0] (2s 152ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net10.0/ExGrid.MudBlazor.Tests.dll (net10.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net10.0/ExGrid.MudBlazor.Tests.dll (net10.0|x64) passed [+197/x0/?0] (4s 991ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net11.0/ExGrid.DemoApi.Tests.dll (net11.0|x64) passed [+160/x0/?0] (44s 805ms)
+Running tests from /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net11.0/ExGrid.MudBlazor.Tests.dll (net11.0|x64)
+/home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net11.0/ExGrid.MudBlazor.Tests.dll (net11.0|x64) passed [+197/x0/?0] (2s 838ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net11.0/ExGrid.Docs.Markdown.Tests.dll (net11.0|x64) passed [+40/x0/?0] (41s 712ms)
+/home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net10.0/ExGrid.Docs.Markdown.Tests.dll (net10.0|x64) passed [+40/x0/?0] (45s 710ms)
+
+  In process file artifacts produced:
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Chart.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Chart.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Components/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Components/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Release.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Release.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.MudBlazor.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.MudBlazor.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Xlsx.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Xlsx.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Components/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Components/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Engine.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExPivot.Engine.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.MudBlazor.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.MudBlazor.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Xlsx.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Xlsx.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExBoard.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Engine.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExBoard.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExSheet.Engine.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExChart.Components/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExChart.Components/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Components/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Components/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Arrow.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Arrow.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExChart.Engine.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExChart.Engine.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Xlsx.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Data.Xlsx.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Docs.Generator.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Docs.Generator.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.DemoApi.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Mcp.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Mcp.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.MudBlazor.Tests/net10.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.DemoApi.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.MudBlazor.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Docs.Markdown.Tests/net11.0_x64/results.trx
+    - /home/claude/ex-grid/dotnet/TestResults/ExGrid.Docs.Markdown.Tests/net10.0_x64/results.trx
+
+Test run summary: Passed!
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net10.0/ExGrid.Release.Tests.dll (net10.0|x64) passed [+227/x0/?0] (1m 03s 845ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net11.0/ExGrid.Tests.dll (net11.0|x64) passed [+1950/x0/?0] (26s 642ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net11.0/ExGrid.Release.Tests.dll (net11.0|x64) passed [+227/x0/?0] (1m 05s 532ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net10.0/ExGrid.Tests.dll (net10.0|x64) passed [+1950/x0/?0] (26s 077ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net11.0/ExPivot.Chart.Tests.dll (net11.0|x64) passed [+54/x0/?0] (2s 780ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net10.0/ExPivot.Chart.Tests.dll (net10.0|x64) passed [+54/x0/?0] (2s 566ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net10.0/ExPivot.Components.Tests.dll (net10.0|x64) passed [+38/x0/?0] (2s 009ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net11.0/ExPivot.Components.Tests.dll (net11.0|x64) passed [+38/x0/?0] (2s 152ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll (net11.0|x64) passed [+1204/x0/?4] (47s 038ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll (net10.0|x64) passed [+1204/x0/?4] (46s 711ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net10.0/ExPivot.MudBlazor.Tests.dll (net10.0|x64) passed [+11/x0/?0] (2s 477ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net11.0/ExPivot.MudBlazor.Tests.dll (net11.0|x64) passed [+11/x0/?0] (2s 020ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net10.0/ExPivot.Xlsx.Tests.dll (net10.0|x64) passed [+68/x0/?0] (3s 168ms)
+  /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net11.0/ExPivot.Xlsx.Tests.dll (net11.0|x64) passed [+68/x0/?0] (3s 174ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net10.0/ExSheet.Components.Tests.dll (net10.0|x64) passed [+52/x0/?0] (3s 965ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net11.0/ExSheet.Components.Tests.dll (net11.0|x64) passed [+52/x0/?0] (3s 907ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll (net10.0|x64) passed [+8888/x0/?3] (45s 158ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll (net11.0|x64) passed [+8888/x0/?3] (47s 031ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net10.0/ExSheet.MudBlazor.Tests.dll (net10.0|x64) passed [+21/x0/?0] (2s 732ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net11.0/ExSheet.MudBlazor.Tests.dll (net11.0|x64) passed [+21/x0/?0] (2s 729ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net10.0/ExSheet.Xlsx.Tests.dll (net10.0|x64) passed [+838/x0/?0] (22s 559ms)
+  /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net11.0/ExSheet.Xlsx.Tests.dll (net11.0|x64) passed [+838/x0/?0] (26s 672ms)
+  /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net10.0/ExBoard.Tests.dll (net10.0|x64) passed [+1082/x0/?0] (11s 270ms)
+  /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net11.0/ExBoard.Tests.dll (net11.0|x64) passed [+1082/x0/?0] (10s 374ms)
+  /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net10.0/ExChart.Components.Tests.dll (net10.0|x64) passed [+146/x0/?0] (4s 152ms)
+  /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net11.0/ExChart.Components.Tests.dll (net11.0|x64) passed [+146/x0/?0] (4s 096ms)
+  /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net10.0/ExChart.Engine.Tests.dll (net10.0|x64) passed [+4232/x0/?0] (28s 369ms)
+  /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net11.0/ExChart.Engine.Tests.dll (net11.0|x64) passed [+4232/x0/?0] (34s 609ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net10.0/ExGrid.Components.dll (net10.0|x64) passed [+500/x0/?0] (5s 101ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net11.0/ExGrid.Components.dll (net11.0|x64) passed [+500/x0/?0] (4s 816ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net10.0/ExGrid.Data.Arrow.Tests.dll (net10.0|x64) passed [+231/x0/?1] (2s 855ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net11.0/ExGrid.Data.Arrow.Tests.dll (net11.0|x64) passed [+231/x0/?1] (2s 652ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll (net10.0|x64) passed [+1373/x0/?2] (16s 797ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll (net11.0|x64) passed [+1373/x0/?2] (16s 513ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net10.0/ExGrid.Data.Xlsx.Tests.dll (net10.0|x64) passed [+381/x0/?0] (14s 219ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net11.0/ExGrid.Data.Xlsx.Tests.dll (net11.0|x64) passed [+381/x0/?0] (15s 323ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net10.0/ExGrid.DemoApi.Tests.dll (net10.0|x64) passed [+160/x0/?0] (36s 101ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net11.0/ExGrid.DemoApi.Tests.dll (net11.0|x64) passed [+160/x0/?0] (44s 805ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net10.0/ExGrid.Docs.Generator.Tests.dll (net10.0|x64) passed [+432/x0/?0] (11s 640ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net11.0/ExGrid.Docs.Generator.Tests.dll (net11.0|x64) passed [+432/x0/?0] (11s 800ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net11.0/ExGrid.Docs.Markdown.Tests.dll (net11.0|x64) passed [+40/x0/?0] (41s 712ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net10.0/ExGrid.Docs.Markdown.Tests.dll (net10.0|x64) passed [+40/x0/?0] (45s 710ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net10.0/ExGrid.Mcp.Tests.dll (net10.0|x64) passed [+71/x0/?0] (2s 435ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net11.0/ExGrid.Mcp.Tests.dll (net11.0|x64) passed [+71/x0/?0] (2s 152ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net10.0/ExGrid.MudBlazor.Tests.dll (net10.0|x64) passed [+197/x0/?0] (4s 991ms)
+  /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net11.0/ExGrid.MudBlazor.Tests.dll (net11.0|x64) passed [+197/x0/?0] (2s 838ms)
+
+  total: 44412
+  failed: 0
+  succeeded: 44392
+  skipped: 20
+  duration: 3m 54s 415ms
