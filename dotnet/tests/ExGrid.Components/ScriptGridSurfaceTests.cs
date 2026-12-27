@@ -350,6 +350,19 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.Equal("Copy cells", Assert.Single(updated.EnumerateObject()).Value.GetString());
     }
 
+    [Fact] // ADR-1021: a Viewport as tall as its rows crosses as the most it comes to, which the Script Core works the rows out against; a width that asks for it is refused by name
+    public void ADR1021_a_viewport_as_tall_as_its_rows_crosses_as_the_most_it_comes_to()
+    {
+        var cut = Grid(ps => ps.Add(g => g.ViewportHeight, ViewportSize.Rows));
+        Assert.Equal("""{"rowsUpTo":600}""", Attached().GetProperty("options").GetProperty("viewportHeight").GetRawText());
+
+        cut.Render(ps => ps.Add(g => g.ViewportHeight, ViewportSize.RowsUpTo(420.5)));
+        Assert.Equal("""{"rowsUpTo":420.5}""", Parsed(_grid.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("viewportHeight").GetRawText());
+
+        var refused = Assert.ThrowsAny<InvalidOperationException>(() => cut.Render(ps => ps.Add(g => g.ViewportWidth, ViewportSize.Rows)));
+        Assert.Contains("ExGrid's ViewportHeight alone takes it (ADR-1021)", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact] // ADR-0043 / ADR-0440: a source that keeps marks sends none for a grid with no Mark Column
     public void ADR0440_rows_cross_without_marks_where_no_mark_column_shows_them()
     {

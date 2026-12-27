@@ -1253,6 +1253,30 @@ describe('a chart .NET sends what came alone (ADR-0938)', () => {
         vi.unstubAllGlobals();
     });
 
+    it('ADR-1022: a chart as wide as its parent draws what it is told, and a refusal in its place is as wide', async () => {
+        let report: ((width: number) => void) | undefined;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(tell: ResizeObserverCallback) {
+                report = width => { tell([{ contentBoxSize: [{ inlineSize: width, blockSize: 400 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver); };
+            }
+
+            observe(): void { /* the test reports */ }
+            disconnect(): void { report = undefined; }
+        });
+        const element = root();
+        const stretched: WireChartOptions = { ...options, width: 'stretch' };
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options: stretched, definition: line(), generation: 1 } satisfies WireChart));
+        expect([element.style.width, element.querySelector('.ex-chart-svg')?.getAttribute('width')]).toEqual(['100%', null]);
+        report?.(510);
+        await vi.waitFor(() => { expect(element.querySelector('.ex-chart-svg')?.getAttribute('width')).toBe('510'); });
+        const refused = line({ formatScript: { module: '/no-such-module.js', export: 'write' } });
+        await chart.update(JSON.stringify({ circuit: false, options: stretched, definition: refused, generation: 2 } satisfies WireChart));
+        expect(element.querySelector<HTMLElement>('.ex-chart-source-refusal')?.parentElement?.style.width).toBe('100%');
+        expect(report).toBeUndefined();
+        chart.dispose();
+        vi.unstubAllGlobals();
+    });
+
     it('ADR-0938, ADR-0420: where a script was refused in the chart\'s place there is nothing to update, and .NET is told to send it whole', async () => {
         const dotnet = new FakeDotNet();
         const element = root();

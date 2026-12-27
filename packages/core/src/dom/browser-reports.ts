@@ -13,6 +13,7 @@ import {
     type WeightReading,
 } from '../columns/measured-font';
 import { systemClock, type GridClock } from '../source/grid-clock';
+import { toldAfterTheObservation } from '../../../shared/src/after-the-observation';
 import { nextTask } from '../../../shared/src/in-slices';
 import { itemAt } from '../must';
 
@@ -125,23 +126,6 @@ export interface BrowserReports {
     /** Hears `element`'s document's fonts load or fail to (ADR-0630 section 4), of whatever family; in Safari, which
      * says neither, that the text of one of `fonts` is laid out at another width than before (its note of 2026-12-25). */
     observeFontLoading(element: HTMLElement, fonts: readonly HeardFont[], tell: (report: FontLoadReport) => void): () => void;
-}
-
-/**
- * Tells from a task of its own, queued once however many notifications come before it runs and carrying
- * the latest values: a report told from inside a ResizeObserver's callback repaints in the observation that
- * caused it, and the browser reports the loop on `window` (CON-4).
- */
-function toldAfterTheObservation(tell: () => void): () => void {
-    let queued = false;
-    return () => {
-        if (queued) return;
-        queued = true;
-        setTimeout(() => {
-            queued = false;
-            tell();
-        }, 0);
-    };
 }
 
 /** The window `element` is in, which need not be the one this script runs in: a page may draw a grid in a window

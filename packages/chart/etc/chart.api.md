@@ -386,7 +386,7 @@ export interface ChartOptions {
     readonly sketches?: readonly Sketch[];
     readonly sync?: ChartSync;
     readonly title?: string;
-    readonly width?: number;
+    readonly width?: number | 'stretch';
     readonly yScale?: AxisScale;
     readonly zoom?: ChartZoom;
 }

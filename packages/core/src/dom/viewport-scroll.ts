@@ -12,9 +12,14 @@ import { ViewportBox } from '../viewport/viewport-box';
 import { PageGeometry } from '../viewport/page-geometry';
 import { GroupSpanIndex } from '../viewport/group-spans';
 import { EvenRows, type RowHeights, type RowPlacement } from '../viewport/row-heights';
-import { ViewportGeometry } from '../viewport/viewport-geometry';
+import { ViewportGeometry, type StackedRows } from '../viewport/viewport-geometry';
 import { settleDelayMs, type ViewportReport } from './browser-reports';
 import type { GridHost } from './grid-host';
+import type { ViewportSize } from './grid-options';
+
+// The room a Viewport as tall as its rows keeps where there are none, in rows (ADR-1021): what says so, and the button that
+// clears the filter that left none, stand in it (ADR-0859).
+const roomOfNoRows = 3;
 
 /** What the Viewport's scroll asks of the grid. */
 export type ViewportScrollHost<Row> = Pick<GridHost<Row>,
@@ -55,6 +60,9 @@ export class ViewportScroll<Row> {
     #cancelSettle: (() => void) | undefined;
     #visibleWidthPx = 0;
     #visibleHeightPx = 0;
+    // The Viewport's height as it is laid out, bands above the header included, and whether all the rows stand in it.
+    #outerHeightPx = 0;
+    #showsEveryRow = false;
     // Whether the Consumer has heard that a stretched height has no parent height (ADR-0028).
     #namedParentWithoutHeight = false;
     // The merges found to lie inside the rows and columns there were (ADR-0877).
@@ -116,6 +124,17 @@ export class ViewportScroll<Row> {
 
     get visibleHeightPx(): number {
         return this.#visibleHeightPx;
+    }
+
+    /** The Viewport's height as it is laid out: the declared one, or as tall as the rows need (ADR-1021). A stretched one
+     * is the browser's to say, and this is then 0. */
+    get outerHeightPx(): number {
+        return this.#outerHeightPx;
+    }
+
+    /** Whether the Viewport is as tall as its rows, so that nothing scrolls down in it (ADR-1021). */
+    get showsEveryRow(): boolean {
+        return this.#showsEveryRow;
     }
 
     /** The scroll the browser holds taken in, as it reports it or as a press finds it. */
@@ -252,11 +271,54 @@ export class ViewportScroll<Row> {
         this.#visibleWidthPx = width === 'stretch'
             ? Math.max(0, report?.contentWidthPx ?? 0) // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0028: a stretched axis is 0 until the browser reports it, and paints nothing
             : ViewportBox.visibleWidthOf(width, report?.gutterWidthPx ?? 0); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: the gutter is 0 until the browser reports otherwise
+        const gutterPx = report?.gutterHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: as the width
+        this.#layOutHeight(height, gutterPx);
         const visibleHeightPx = height === 'stretch'
             ? Math.max(0, report?.contentHeightPx ?? 0) // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0028: as the width
-            : ViewportBox.visibleHeightOf(height - this.#grid.barPx, report?.gutterHeightPx ?? 0); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: as the width
+            : ViewportBox.visibleHeightOf(this.#outerHeightPx - this.#grid.barPx, gutterPx);
         if (visibleHeightPx < this.#visibleHeightPx) this.#grid.popovers.boxShrunk(visibleHeightPx);
         this.#visibleHeightPx = visibleHeightPx;
+    }
+
+    // How tall the Viewport is laid out: as declared, or as tall as the rows need, up to what was declared (ADR-1021): the
+    // bands above them, the rows, and the strip a horizontal scrollbar takes. Worked out from what the source says of its rows,
+    // and never from the DOM.
+    #layOutHeight(declared: ViewportSize, gutterPx: number): void {
+        const { bandHeightPx, barPx, options, pager, popovers } = this.#grid;
+        this.#showsEveryRow = false;
+        if (declared === 'stretch') {
+            this.#outerHeightPx = 0;
+            return;
+        }
+        if (!options.heightFollowsRows) {
+            this.#outerHeightPx = declared;
+            return;
+        }
+        pager.keepInResult();
+        const { rowHeightPx } = options.metrics;
+        const rows = this.#stackedRows();
+        // The last page of several keeps the height of a full one, so that the pager stays under the pointer that turns it.
+        const leastRows = this.#grid.totalRows === 0 ? roomOfNoRows : Math.min(this.#grid.totalRows, options.pageSize ?? 0); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0015: a grid with no pager has no page to keep the height of
+        const neededPx = barPx + bandHeightPx + Math.max(ViewportGeometry.contentHeightOf(rows), leastRows * rowHeightPx) + gutterPx;
+        const heightPx = Math.min(neededPx, declared);
+        // A menu or a panel stands in the Viewport's room: while one does, a filter it applies takes none of that away.
+        this.#outerHeightPx = popovers.kind === undefined ? heightPx : Math.max(heightPx, Math.min(this.#outerHeightPx, declared));
+        this.#showsEveryRow = neededPx <= declared;
+    }
+
+    // The rows the scrollbar spans, the whole result or one page of it (ADR-0015), and the heights of those that have one of
+    // their own.
+    #stackedRows(): StackedRows {
+        const { metrics, pageSize } = this.#grid.options;
+        const { firstRow } = this.#grid.pager;
+        const total = this.#grid.totalRows;
+        return {
+            rowHeightPx: metrics.rowHeightPx,
+            totalRowCount: pageSize === undefined ? total : Math.min(Math.max(total - firstRow, 0), pageSize),
+            rowHeights: this.#grid.textFit.rowHeights(),
+            panelHeights: this.#grid.textFit.panelHeights(),
+            heightsFrom: pageSize === undefined ? 0 : firstRow,
+        };
     }
 
     // Nothing is in view. A declared height this small is the Consumer's defect, said by name; a reported zero is a
@@ -282,24 +344,21 @@ export class ViewportScroll<Row> {
     // page's edge is where a drag stops (ADR-0015).
     #resolveRows(): ViewportGeometry {
         const band = this.#grid.bandHeightPx;
-        const total = this.#grid.totalRows;
-        const { metrics, pageSize, pinnedRows } = this.#grid.options;
+        const { pageSize, pinnedRows } = this.#grid.options;
         this.#grid.pager.keepInResult();
         const { firstRow } = this.#grid.pager;
+        const { heightsFrom, ...stacked } = this.#stackedRows();
         const rows = {
-            rowHeightPx: metrics.rowHeightPx,
+            ...stacked,
             viewportHeightPx: this.#visibleHeightPx - band,
-            totalRowCount: pageSize === undefined ? total : Math.min(Math.max(total - firstRow, 0), pageSize),
             scrollRoomPx: Math.max(1, (this.#ceilingPx ?? ViewportGeometry.maxScrollHeightPx) - band),
             headerBandPx: band,
             leadingPinnedCount: pinnedRows.leading,
             trailingPinnedCount: pinnedRows.trailing,
             // Under a pager nothing is held, as no row is pinned there (ADR-0600 section 9, ADR-0711).
             groupSpans: pageSize === undefined ? this.#groupSpansNow() : undefined,
-            rowHeights: this.#grid.textFit.rowHeights(),
-            panelHeights: this.#grid.textFit.panelHeights(),
         };
-        const geometry = pageSize === undefined ? new ViewportGeometry(rows) : new PageGeometry(firstRow, rows);
+        const geometry = pageSize === undefined ? new ViewportGeometry(rows) : new PageGeometry(heightsFrom, rows);
         const kept = this.#topKeptOverCeiling;
         this.#topKeptOverCeiling = undefined;
         this.#ceilingUnpainted = false;

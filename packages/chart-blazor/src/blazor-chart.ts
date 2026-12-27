@@ -30,7 +30,7 @@ export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChan
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
 export interface WireChartOptions {
-    readonly width: number;
+    readonly width: number | 'stretch';
     readonly height: number;
     readonly density: GridDensity;
     readonly title: string | null;
@@ -356,9 +356,9 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
     });
 }
 
-/** The drawing's size, which the refusal said in its place takes. */
+/** The drawing's size, which the refusal said in its place takes: as wide as its parent under a Stretch width (ADR-1022). */
 interface Size {
-    readonly width: number;
+    readonly width: number | 'stretch';
     readonly height: number;
 }
 
@@ -493,7 +493,8 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
     }
 
     #sized(box: HTMLElement): void {
-        box.style.width = `${String(this.#size.width)}px`;
+        const { width } = this.#size;
+        box.style.width = width === 'stretch' ? '100%' : `${String(width)}px`;
         box.style.minHeight = `${String(this.#size.height)}px`;
     }
 }

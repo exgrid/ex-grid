@@ -1224,6 +1224,26 @@ public class ScriptChartTests : BunitContext
         Assert.Null(cut.Find("div").GetAttribute("aria-busy"));
     }
 
+    [Fact] // ADR-1022: a chart as wide as its parent crosses as that word, asks its source at one count of pixels whatever the browser says of the parent, and says a refusal as wide
+    public void ADR1022_a_chart_as_wide_as_its_parent_says_so_and_asks_its_source_at_one_width()
+    {
+        var source = new Gated(Ticks());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, TicksSpec).Add(c => c.Sources, h => h == "ticks" ? source : null).Add(c => c.Width, global::ExGrid.ViewportSize.Stretch));
+        Assert.Equal("stretch", Attached(_module, "attachChart").GetProperty("options").GetProperty("width").GetString());
+        Assert.Equal(3840, Assert.Single(source.Asks).Query.Pixels);
+
+        cut.Render(ps => ps.Add(c => c.Sources, _ => null));
+        cut.WaitForAssertion(() => Assert.Equal("width:100%;min-height:400px", cut.Find(".ex-chart-source-refusal").ParentElement!.GetAttribute("style")));
+
+        cut.Render(ps => ps.Add(c => c.Width, 640));
+        Assert.Equal("width:640px;min-height:400px", cut.Find(".ex-chart-source-refusal").ParentElement!.GetAttribute("style"));
+    }
+
+    [Fact] // ADR-1021: a chart has no rows to be as wide as
+    public void ADR1021_a_chart_as_wide_as_its_rows_is_refused_by_name() =>
+        Assert.Contains("ExGrid's ViewportHeight alone takes it (ADR-1021)", Assert.ThrowsAny<InvalidOperationException>(() =>
+            Render<ScriptChart>(ps => ps.Add(c => c.Definition, new ChartDefinition(ChartAxis.Numbers(), [])).Add(c => c.Width, global::ExGrid.ViewportSize.Rows))).Message, StringComparison.Ordinal);
+
     [Fact] // ADR-0344, spine rule 6: a range narrowed by the parameter or by the user is asked again; what crossed stays until the newest answer, and an overtaken one is dropped
     public async Task A_narrowed_range_is_asked_again_and_an_overtaken_answer_is_dropped()
     {

@@ -584,9 +584,10 @@ fits in here, not by the size of the data.
 _Avoid_: visible area, visible range, window
 
 **Stretch**:
-A Viewport axis taken from the parent's box instead of declared as a number. The browser reports
+A Viewport axis, or a chart's width, taken from the parent's box instead of declared as a number. The browser reports
 the size, and the parent must have a definite size on that axis
-([ADR-0028](./docs/adr/0028-geometry-is-resolved-once-density-is-only-a-preset.md)). Named
+([ADR-0028](./docs/adr/0028-geometry-is-resolved-once-density-is-only-a-preset.md),
+[ADR-1022](./docs/adr/1022-a-chart-may-be-as-wide-as-its-parent-and-is-told-that-width.md)). Named
 **Fill** until 2026-09-26, when that word went to Excel's gesture.
 _Avoid_: Fill (that is the editing gesture), auto (that is a column width), 100%, responsive
 (that is ADR-0045's "following the box")

@@ -49,6 +49,28 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="As tall as its rows">
+        <p>
+            Set <code>ViewportHeight="ViewportSize.Rows"</code>, or <code>viewportHeight="rows"</code> in React, and the grid ends
+            where its rows do: a search that finds four trades shows four, and what stands under the grid follows them.
+            It is that tall up to 600 pixels, the height a grid has when you give none, and scrolls past it, so a million rows cost what they
+            cost in any other grid. <code>ViewportSize.RowsUpTo(360)</code>, or <code>{ rowsUpTo: 360 }</code>, says another most.
+        </p>
+        <p>
+            The height is worked out from the header, the rows at <a href="exgrid/appearance#rows-of-their-own-height">their own heights</a> and the
+            scrollbars, never measured, and is right in the first paint. The status line and a pager stand under it, as they do under a declared height: the
+            empty strip under the last row below is the one kept for the <a href="exgrid/selection#status-bar-figures">Selection's figures</a>, and
+            <code>ShowSelectionSummary="false"</code> takes it away. A result with no rows keeps the room of three for the message that says so,
+            and a pager's last page the height of a full one. A column's menu opens inside the grid's own box and scrolls where that is low: a grid whose readers filter
+            down to a row or two is easier to use at a declared height. ExPivot and ExSheet take no such height.
+        </p>
+        <DocsExample Title="Three results of different lengths" Builtin="typeof(RowsHeight)" Mud="typeof(RowsHeightMud)"
+                     Files="@(["Examples/Data/Trade.cs"])">
+            Show three trades, then eight, then sixty: the grid ends with its last row until sixty take more than 360 pixels, and
+            then it scrolls.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A grid drawn in the browser">
         <p>
             Blazor's ExGrid is drawn by the same TypeScript core as React's, and only the rows, their order and what

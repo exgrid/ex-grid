@@ -48,8 +48,13 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// <summary>The Chart Source of each Data Handle <see cref="Spec"/> names, null for a handle the host does not know.</summary>
     [Parameter] public Func<string, IChartSource?>? Sources { get; set; }
 
-    /// <summary>The drawing's width in CSS pixels; geometry is a C# parameter, never only a stylesheet value (ADR-0027).</summary>
-    [Parameter] public double Width { get; set; } = 800;
+    /// <summary>
+    /// The drawing's width: a number of CSS pixels, since geometry is a C# parameter and never only a stylesheet value (ADR-0027), or
+    /// <see cref="ViewportSize.Stretch"/>, as wide as its parent and drawn again as that changes (ADR-1022). The browser tells
+    /// the chart that width, and until it first has, the chart keeps its height and draws nothing. A parent as wide as its
+    /// contents has none to give. A <see cref="Spec"/> is then asked of its sources at the pixels of a chart 1,920 wide.
+    /// </summary>
+    [Parameter] public ViewportSize Width { get; set; } = 800;
 
     /// <summary>The drawing's height in CSS pixels.</summary>
     [Parameter] public double Height { get; set; } = 400;
@@ -318,8 +323,12 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private static readonly ChartDefinition Unread = new(ChartAxis.Numbers(), []);
 
     // The device pixels a plot of the chart's width could have, at the two device pixels a CSS pixel ExChart counts in
-    // (ADR-0254): the source thins to them, and the plot thins on top if it is narrower.
-    private int SourcePixels => Math.Max(1, (int)Math.Ceiling(Width * 2));
+    // (ADR-0254): the source thins to them, and the plot thins on top if it is narrower. A Stretch width is the browser's to know, so what is
+    // asked never depends on when it was told (ADR-1022, spine rule 6).
+    private int SourcePixels => Math.Max(1, (int)Math.Ceiling((Width.IsStretch ? StretchSourceWidth : Width.Px) * 2));
+
+    // How wide a chart as wide as its parent is taken for as its sources are asked: a full high-definition screen.
+    private const double StretchSourceWidth = 1920;
 
     // Asked from OnParametersSet, which does not wait for the answer: what the answer throws fails the component, as a
     // handler's exception does.
@@ -505,7 +514,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private string OptionsJson() => ChartWire.Json(json =>
     {
         json.WriteStartObject();
-        json.WriteNumber("width", Width);
+        if (Width.IsStretch)
+            json.WriteString("width", "stretch");
+        else
+            json.WriteNumber("width", Width.Px);
         json.WriteNumber("height", Height);
         json.WriteString("density", ChartWire.Camel(Density));
         WriteText(json, "title", Title);

@@ -573,7 +573,8 @@
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and
-            <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width when
+            <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width (at
+            <a href="exchart#as-wide-as-its-parent"><code>ViewportSize.Stretch</code></a>, of a chart 1,920 wide) when
             it is first drawn, and again each time the range changes, by a drag, by a
             <a href="exchart/tooltip#zooming-and-moving">zoom</a> once it is over, under Chart Filters or through <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
             A <a href="exchart/tooltip#periods">period</a> that no one has yet said the beginning of is asked for in two steps: the whole, which says where the data end, and then the period.
