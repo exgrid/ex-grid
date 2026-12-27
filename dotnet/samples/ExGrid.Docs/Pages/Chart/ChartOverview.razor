@@ -201,10 +201,10 @@
         </p>
         <DocsExample Builtin="typeof(ScriptCoreScriptFunctions)" Files="@(["wwwroot/js/chart-formats.js"])" />
         <p>
-            The core under the chart is the Shared Script the ExGrid package ships,
-            <code>_content/ExGrid/ex-grid-script.min.js</code>, which every product over the core on the page shares,
-            so a page with a grid and a chart loads it once. A Content Security Policy that lists the packages' files
-            names it too.
+            What a chart takes of the grid's core is the first file of the Shared Script the ExGrid package ships,
+            <code>_content/ExGrid/ex-grid-base.min.js</code>, 43 kB gzipped. Every product on the page shares it, and a
+            page with a chart and no grid loads nothing more of the grid. A Content Security Policy that lists the
+            packages' files names it too.
         </p>
     </DocsSection>
 

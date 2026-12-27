@@ -7,8 +7,8 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "node ../../tools/scripts/build-blazor.mjs --name ex-chart-core",
-    "api": "node ../../tools/scripts/build-blazor.mjs --name ex-chart-core",
+    "build": "node ../../tools/scripts/build-blazor.mjs --name ex-chart-core --over-base",
+    "api": "node ../../tools/scripts/build-blazor.mjs --name ex-chart-core --over-base",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

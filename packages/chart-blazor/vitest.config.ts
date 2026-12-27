@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     resolve: {
         alias: {
-            '@ex-grid/blazor-shared': fileURLToPath(new URL('../blazor/src/shared.ts', import.meta.url)),
+            '@ex-grid/blazor-base': fileURLToPath(new URL('../blazor/src/base.ts', import.meta.url)),
             '@ex-grid/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
             '@ex-grid/data': fileURLToPath(new URL('../data/src/index.ts', import.meta.url)),
             '@ex-grid/chart': fileURLToPath(new URL('../chart/src/index.ts', import.meta.url)),

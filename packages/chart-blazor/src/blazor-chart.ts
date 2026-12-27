@@ -9,7 +9,7 @@ import {
     type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
-import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
+import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-base';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
 import { SyncHeld } from './syncs';

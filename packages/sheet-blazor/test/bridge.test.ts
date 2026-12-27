@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createGrid, gridCommandIds, type GridHandle, type GridPointedAt } from '@ex-grid/core';
 import { CellAddress, Culture, SheetDocument, SheetEdit, Workbook, WorkbookDocument } from '@ex-grid/sheet-engine';
-import { awaitPointingScope, inlineBytes, type WireHeld } from '@ex-grid/blazor-shared';
+import { awaitPointingScope, type WireHeld } from '@ex-grid/blazor-shared';
+import { inlineBytes } from '../../blazor/src/held-messages';
 import {
     attach, attachWithFunctions, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
 } from '../src/blazor-sheet';

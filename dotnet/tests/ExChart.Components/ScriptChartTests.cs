@@ -70,12 +70,13 @@ public class ScriptChartTests : BunitContext
         Assert.Contains($"\"{stamp}\"", shipped, StringComparison.Ordinal);
         Assert.Equal(ScriptCoreAsset.Version, ShippedFiles.Version("ExChart", module));
         Assert.Contains($"sourceMappingURL={module}.map", shipped, StringComparison.Ordinal);
-        // The grid core and the data come from the Shared Script ExGrid ships, at the address its stamp names, which the
-        // module expects (ADR-0411).
-        var shared = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(ShippedFiles.PathOf("ExGrid", "ex-grid-script.min.js")),
-            "^/\\*! ex-grid-script\\.js sha256:(?<stamp>[0-9a-f]{64}) ").Groups["stamp"].Value;
+        // What it takes of the grid core comes from the Shared Script ExGrid ships, at the address its stamp names, which the
+        // module expects (ADR-0411): from its first file alone, so a page with a chart and no grid loads no grid (ADR-1023).
+        var shared = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(ShippedFiles.PathOf("ExGrid", "ex-grid-base.min.js")),
+            "^/\\*! ex-grid-base\\.js sha256:(?<stamp>[0-9a-f]{64}) ").Groups["stamp"].Value;
         Assert.Matches("^[0-9a-f]{64}$", shared);
-        Assert.Contains($"from\"../ExGrid/ex-grid-script.min.js?v={shared[..12]}\"", shipped, StringComparison.Ordinal);
+        Assert.Contains($"from\"../ExGrid/ex-grid-base.min.js?v={shared[..12]}\"", shipped, StringComparison.Ordinal);
+        Assert.DoesNotContain("ex-grid-script", shipped, StringComparison.Ordinal);
         Assert.Contains($"\"{shared}\"", shipped, StringComparison.Ordinal);
     }
 

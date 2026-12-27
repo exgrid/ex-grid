@@ -41,8 +41,8 @@
   <!-- The Script Core's module for ExGrid.Components.ExGrid (ADR-0350 section 7): the bridge, bundled from its sources
        in packages/ as this project builds, never committed, so a change to the core is in the next build of every
        Blazor host with nothing to regenerate by hand; and the Shared Script beside it, @ex-grid/core and the data it
-       reads, which the bridge and every other product's Blazor module import by one address (ADR-0411). Both go to
-       wwwroot, where the package serves them; the bridge's version and stamp (ADR-0123) are compiled in as
+       reads, in two files (ADR-1023), which the bridge and every other product's Blazor module import, each by one
+       address (ADR-0411). All three go to wwwroot, where the package serves them; the bridge's version and stamp (ADR-0123) are compiled in as
        ScriptCoreAsset. The build needs Node, and the npm workspace's dependencies, which it installs once. -->
   <PropertyGroup>
     <ScriptCoreWorkspace>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..'))</ScriptCoreWorkspace>
@@ -52,8 +52,8 @@
 
   <ItemGroup>
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/**/*.ts" />
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)package-lock.json" />
-    <Content Remove="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)tools/scripts/shared-script.mjs;$(ScriptCoreWorkspace)package-lock.json" />
+    <Content Remove="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-base.min.js;wwwroot/ex-grid-base.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
   </ItemGroup>
 
   <!-- npm ci again whenever the lock file is newer than what it installed: a pull that moves a dependency
@@ -73,7 +73,7 @@
   </Target>
 
   <Target Name="BundleScriptCore" DependsOnTargets="InstallScriptCore"
-          Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(MSBuildThisFileDirectory)wwwroot/ex-grid-script.min.js;$(ScriptCoreConstants)">
+          Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(MSBuildThisFileDirectory)wwwroot/ex-grid-base.min.js;$(MSBuildThisFileDirectory)wwwroot/ex-grid-script.min.js;$(ScriptCoreConstants)">
     <Exec Command="node ../../tools/scripts/build-blazor.mjs --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-grid-core.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot; --ships-shared"
           WorkingDirectory="$(ScriptCoreWorkspace)packages/blazor" />
   </Target>
@@ -83,8 +83,8 @@
   <Target Name="IncludeScriptCore" DependsOnTargets="BuildScriptCore"
           BeforeTargets="BeforeBuild;CoreCompile;ResolveProjectStaticWebAssets;ResolveStaticWebAssetsConfiguration">
     <ItemGroup>
-      <Content Remove="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
-      <Content Include="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
+      <Content Remove="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-base.min.js;wwwroot/ex-grid-base.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
+      <Content Include="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-base.min.js;wwwroot/ex-grid-base.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
       <Compile Remove="$(ScriptCoreConstants)" />
       <Compile Include="$(ScriptCoreConstants)" />
     </ItemGroup>

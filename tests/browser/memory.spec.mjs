@@ -123,7 +123,7 @@ test('mounting and disposing the grid fifty times returns nodes and listeners to
 
 test('disposal takes the module\'s listeners off the root, and the count comes back (MEM-4) @blazor', async ({ page }) => {
     const grid = await lifecycle(page);
-    // The module is the Script Core's bundle (ex-grid-script) and the Blazor adapter over it (ex-grid-core).
+    // The module is the Script Core's bundle (ex-grid-base and ex-grid-script) and the Blazor adapter over it (ex-grid-core).
     const moduleScript = /@ex-grid(-[\w]+)?(\.[\w-]+)*\.js(\?v=[0-9a-f]{12})?$/;
     const fromModule = (t) => expect.stringMatching(new RegExp(`^${t.replace(/[()]/g, '\\$&')} ${moduleScript.source}`));
     const moduleOnDocument = async () => (await grid.listenersOn('document')).map(key)

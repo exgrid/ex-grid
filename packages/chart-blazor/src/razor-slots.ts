@@ -5,7 +5,7 @@
 // is saved inside the click that asked for it. ExChart has no Settled Mark and no Input Order, so no kind takes the
 // keyboard: the menu's frame is the chart's own, focused as it opens, and Escape on it is the chart's (ADR-0281).
 
-import { drawnVersionAttribute, RazorSlotHost, type DotNetCalls, type HostedSlotKind, type RazorSlotKind } from '@ex-grid/blazor-shared';
+import { drawnVersionAttribute, RazorSlotHost, type DotNetCalls, type HostedSlotKind, type RazorSlotKind } from '@ex-grid/blazor-base';
 import { chartWordIds, type AxisScale, type ChartChrome, type ChartCommand, type ChartMenuSlotContext, type ChartToolbarSlotContext } from '@ex-grid/chart';
 
 export { drawnVersionAttribute };

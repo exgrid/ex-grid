@@ -8,6 +8,7 @@ const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url
 export default defineConfig({
     resolve: {
         alias: {
+            '@ex-grid/blazor-base': at('../blazor/src/base.ts'),
             '@ex-grid/blazor-shared': at('../blazor/src/shared.ts'),
             '@ex-grid/board': at('../board/src/index.ts'),
             '@ex-grid/chart': at('../chart/src/index.ts'),

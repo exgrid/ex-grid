@@ -923,9 +923,10 @@ Distinct from a Wrapper, which adapts a design system, not a framework.
 _Avoid_: binding, wrapper, port
 
 **Shared Script**:
-The one module, shipped by the ExGrid package, that holds ExGrid's Script Core and the data it reads for
-every Blazor Framework Adapter on a page: each product's Blazor module imports them from it by one
-address, so a page loads them once and runs one core. A module refuses a Shared Script it was not built
+What the ExGrid package ships of ExGrid's Script Core and the data it reads for every Blazor Framework
+Adapter on a page: each product's Blazor module imports them from it, so a page loads them once and runs
+one core. It is two files, the first of which is all that a product drawing no grid loads
+([ADR-1023](./docs/adr/1023-the-shared-script-is-two-files-and-offers-only-what-a-product-takes.md)). A module refuses a Shared Script it was not built
 against ([ADR-0411](./docs/adr/0411-every-products-blazor-script-imports-the-core-from-one-shared-script-exgrid-ships.md)).
 _Avoid_: vendor bundle, common chunk, runtime
 

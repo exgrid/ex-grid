@@ -167,10 +167,10 @@
             (<a href="exsheet/linked-tables">Linked Tables</a>). The browser is sent the rows around the ones in view, a few
             screens either side, and asks for more as it scrolls, so a source that holds a million rows sends a
             few hundred. The script it runs is bundled into the package, at an address that changes with its
-            content, and the core under it is the Shared Script beside it,
-            <code>_content/ExGrid/ex-grid-script.min.js</code>, which every product over the core on the page
-            shares, so a page with a grid and a pivot loads it once. A Content Security Policy that lists the
-            package's files names it too.
+            content, and the core under it is the Shared Script beside it, in two files,
+            <code>_content/ExGrid/ex-grid-base.min.js</code> and <code>_content/ExGrid/ex-grid-script.min.js</code>,
+            which every product over the core on the page shares, so a page with a grid and a pivot loads them once.
+            A Content Security Policy that lists the package's files names both.
         </p>
         <p>
             A Formula editor of your own (one that writes References into its text as cells are pointed at) is helped by
