@@ -153,6 +153,7 @@ export class ViewportScroll<Row> {
         if (this.#placeholderMode) {
             // Any scrolling keeps it unsettled: the delay measures stillness.
             this.#cancelSettle?.();
+            // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a scroll heard after it brings the Placeholders back
             this.#cancelSettle = this.#grid.reports.clock.setTimer(this.#onSettle, settleDelayMs);
         }
         this.#grid.invalidate();

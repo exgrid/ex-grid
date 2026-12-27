@@ -40,6 +40,7 @@ export class PeriodTurns<Row> {
         }
         const now = new Date();
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- midnight, not a rest
         this.#cancelDayTurn = this.#grid.reports.clock.setTimer(() => { this.renew(); }, Math.min(dayTurnCheckMs, Math.max(1, midnight - now.getTime())));
         const next = mapFilterSpecs(filter, (name, spec) => {
             const declared = this.#grid.options.columns.find(({ column }) => column.name === name)?.column;

@@ -16,6 +16,7 @@ export interface GridClock {
 export const systemClock: GridClock = Object.freeze({
     now: () => performance.timeOrigin + performance.now(),
     setTimer: (callback: () => void, milliseconds: number) => {
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- the clock itself
         const handle = setTimeout(callback, milliseconds);
         return () => { clearTimeout(handle); };
     },

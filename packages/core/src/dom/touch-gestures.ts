@@ -32,7 +32,7 @@ export interface TouchFact {
  * and makes none. */
 export type TouchCandidate = { readonly kind: 'tap' | 'doubleTap' | 'longPress'; readonly pointerId: number };
 
-/** Starts a timer and answers how to stop it. */
+/** Starts the wait for a long press and answers how to stop it: one that is over only once the page has had time to hear what the finger did (onceRested). */
 export type TouchTimer = (ms: number, run: () => void) => () => void;
 
 interface Contact {
@@ -45,10 +45,13 @@ interface Contact {
     live: boolean;
 }
 
+/** Whether a contact still in place at `time` had been held for a long press, by the times the browser gave its events. */
+const heldLong = (contact: Contact, time: number): boolean => time - contact.time >= touchParameters.longPressMs;
+
 /**
  * One instance's recogniser. Fed `down`, `move`, `up` and `cancel` for touch pointers only; a long press is told to
- * `onLongPress` as its time runs out, and `up` answers a tap or a double tap. A second contact ends the candidate:
- * two fingers are a pinch, the browser's. A cancelled candidate does nothing when its timer runs out (ADR-0045).
+ * `onLongPress` as its time runs out, or as the lift, the movement or the second contact that came after it is heard first, and `up` answers a tap or a
+ * double tap. A second contact ends the candidate: two fingers are a pinch, the browser's. A cancelled candidate does nothing when its timer runs out (ADR-0045).
  */
 export class TouchGestures {
     readonly #timer: TouchTimer;
@@ -74,17 +77,14 @@ export class TouchGestures {
         const first = this.#contact;
         if (first !== undefined || this.#extra.size > 0) {
             this.#extra.add(fact.pointerId);
-            if (first !== undefined) this.#end(first);
+            if (first !== undefined) this.#endAt(first, fact.time);
             this.#lastTap = undefined;
             return;
         }
         const contact: Contact = { pointerId: fact.pointerId, x: fact.x, y: fact.y, time: fact.time, stopTimer: undefined, live: true };
         contact.stopTimer = this.#timer(touchParameters.longPressMs, () => {
             contact.stopTimer = undefined;
-            if (!contact.live || this.#contact !== contact) return;
-            contact.live = false;
-            this.#lastTap = undefined;
-            this.#onLongPress({ kind: 'longPress', pointerId: contact.pointerId });
+            if (contact.live && this.#contact === contact) this.#pressLong(contact);
         });
         this.#contact = contact;
     }
@@ -93,7 +93,7 @@ export class TouchGestures {
     move(fact: TouchFact): void {
         const contact = this.#contact;
         if (contact?.pointerId !== fact.pointerId || !contact.live) return;
-        if (Math.hypot(fact.x - contact.x, fact.y - contact.y) > touchParameters.slopPx) this.#end(contact);
+        if (Math.hypot(fact.x - contact.x, fact.y - contact.y) > touchParameters.slopPx) this.#endAt(contact, fact.time);
     }
 
     /** A contact lifted: a tap or a double tap where it was still a candidate. */
@@ -101,10 +101,11 @@ export class TouchGestures {
         if (this.#extra.delete(fact.pointerId)) return undefined;
         const contact = this.#contact;
         if (contact?.pointerId !== fact.pointerId) return undefined;
+        if (contact.live && Math.hypot(fact.x - contact.x, fact.y - contact.y) > touchParameters.slopPx) this.#end(contact);
+        const { live } = contact;
+        this.#endAt(contact, fact.time);
         this.#contact = undefined;
-        const live = contact.live && Math.hypot(fact.x - contact.x, fact.y - contact.y) <= touchParameters.slopPx;
-        this.#end(contact);
-        if (!live) return undefined;
+        if (!live || heldLong(contact, fact.time)) return undefined;
         const last = this.#lastTap;
         if (last !== undefined && contact.time - last.time <= touchParameters.doubleTapMs
             && Math.hypot(contact.x - last.x, contact.y - last.y) <= touchParameters.doubleTapPx) {
@@ -141,6 +142,18 @@ export class TouchGestures {
         this.#contact = undefined;
         this.#extra.clear();
         this.#lastTap = undefined;
+    }
+
+    // Something ended the contact at `time`: a long press where it had been held for one by then, whether or not the page was free to say so (spine rule 6).
+    #endAt(contact: Contact, time: number): void {
+        if (contact.live && heldLong(contact, time)) this.#pressLong(contact);
+        else this.#end(contact);
+    }
+
+    #pressLong(contact: Contact): void {
+        this.#end(contact);
+        this.#lastTap = undefined;
+        this.#onLongPress({ kind: 'longPress', pointerId: contact.pointerId });
     }
 
     #end(contact: Contact): void {

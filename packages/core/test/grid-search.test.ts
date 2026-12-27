@@ -57,7 +57,7 @@ describe('The Search Box (ADR-0852)', () => {
         await type(root, 'book');
         await type(root, 'book 1');
         expect([source.snapshot().filter?.search, settled(root)]).toEqual([undefined, false]);
-        told.clock.advance(250);
+        told.clock.pass(250);
         await painted();
         expect(source.snapshot().filter).toEqual({ ...own, search: { text: 'book 1', columns: ['Book', 'Notional'] } });
         expect([source.snapshot().totalCount, settled(root)]).toEqual([trades(200).filter(row => row.notional > 20_000 && (row.book.includes('1') || String(row.notional).includes('1'))).length, true]);
@@ -87,11 +87,11 @@ describe('The Search Box (ADR-0852)', () => {
         const composing = new Event('input', { bubbles: true });
         Object.defineProperty(composing, 'isComposing', { value: true });
         field(root).dispatchEvent(composing);
-        told.clock.advance(1000);
+        told.clock.pass(1000);
         expect(source.snapshot().filter).toBeUndefined();
         field(root).value = '部';
         field(root).dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-        told.clock.advance(250);
+        told.clock.pass(250);
         expect(source.snapshot().filter?.search?.text).toBe('部');
     });
 
@@ -105,7 +105,7 @@ describe('The Search Box (ADR-0852)', () => {
         await type(root, 'Book-3 ');
         source.setSorts([{ column: 'Book', direction: 'descending' }]);
         await painted();
-        told.clock.advance(250);
+        told.clock.pass(250);
         await painted();
         expect(field(root).value).toBe('Book-3 ');
         q(root, '.ex-search-clear').click();

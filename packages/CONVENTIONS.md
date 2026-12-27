@@ -100,6 +100,7 @@ own rules live in `lint/ex-grid.mjs`:
 | `ex-grid/no-catch` | A `catch` clause that does not end in `throw` or returns before it, every `.catch(…)`, and `.then(…, onRejected)` |
 | `ex-grid/disable-states-why` | A disable comment without ` -- <why>`, or one that covers more than a line |
 | `ex-grid/no-window-bound-instanceof` | In the grid's packages (`core`, `react`, `mantine`, `mui`): `instanceof` against a browser interface (`HTMLInputElement`, `Element`, `KeyboardEvent`, …), which asks the window the script runs in and is false for every element and event of a window the page opened. Ask the value with `isA` (`core/src/dom/any-window.ts`; ADR-0090's note of 2026-12-08) |
+| `ex-grid/no-timer-for-rest` | In what ships (`packages/*/src`): `setTimeout`, `setInterval` and a clock's `setTimer` with a delay, which run out before a busy page has heard what the user did meanwhile. What waits for the user to rest waits with `onceRested` (`shared/src/rest.ts`; ADR-0451, "A rest the page was too busy to disturb") |
 
 **The lint is held to its own fixtures first.** `lint/fixtures/` holds code that breaks each rule on
 purpose, each line marked with what it must draw. `lint/check.mjs` lints them before the workspace and

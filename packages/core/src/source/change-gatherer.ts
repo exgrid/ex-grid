@@ -78,6 +78,7 @@ export class ChangeGatherer {
         if (this.#armedFor === due) return;
         this.#cancel?.();
         this.#armedFor = due;
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a pace the data is asked at, not a rest
         this.#cancel = this.#clock.setTimer(this.#due, Math.min(wait, longestWait));
     }
 }

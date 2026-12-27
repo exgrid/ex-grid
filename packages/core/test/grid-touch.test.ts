@@ -94,9 +94,9 @@ describe('the touch path (ADR-0700)', () => {
         const { root, told, selection } = heard();
         await painted();
         touch(root, 'pointerdown', 150, rowY(4));
-        told.clock.advance(touchParameters.longPressMs - 1);
+        told.clock.pass(touchParameters.longPressMs - 1);
         expect(menu(root)).toBeNull();
-        told.clock.advance(1);
+        told.clock.pass(1);
         expect(menu(root)).not.toBeNull();
         await painted();
         expect([selection().ranges, selection().focus]).toEqual([[{ topRow: 4, leftColumn: 1, rowCount: 1, columnCount: 1 }], { row: 4, column: 1 }]);
@@ -106,16 +106,35 @@ describe('the touch path (ADR-0700)', () => {
         expect(touchEnd(root).defaultPrevented).toBe(true);
     });
 
+    it('RT-3, spine rule 6: a finger that only tapped opens nothing on a page too busy to hear it lifted, and one held for a long press opens the actions as it lifts', async () => {
+        expect.hasAssertions();
+        const { root, told } = heard();
+        await painted();
+        touch(root, 'pointerdown', 150, rowY(4));
+        told.clock.advance(2000);
+        time += 80;
+        touch(root, 'pointerup', 150, rowY(4));
+        expect(touchEnd(root).defaultPrevented).toBe(false);
+        told.clock.pass(2000);
+        expect(menu(root)).toBeNull();
+        time += 2000;
+        touch(root, 'pointerdown', 150, rowY(4));
+        told.clock.advance(2000);
+        time += touchParameters.longPressMs;
+        touch(root, 'pointerup', 150, rowY(4));
+        expect([menu(root) === null, touchEnd(root).defaultPrevented]).toEqual([false, true]);
+    });
+
     it('RT-3: a long-press candidate that becomes a scroll opens nothing when its time runs out (ADR-0045)', async () => {
         expect.hasAssertions();
         const { root, told } = heard();
         await painted();
         touch(root, 'pointerdown', 150, rowY(4));
         touch(root, 'pointermove', 150, rowY(4) + touchParameters.slopPx + 1);
-        told.clock.advance(touchParameters.longPressMs * 2);
+        told.clock.pass(touchParameters.longPressMs * 2);
         touch(root, 'pointerdown', 20, rowY(2), 2);
         touch(root, 'pointercancel', 20, rowY(2), 2);
-        told.clock.advance(touchParameters.longPressMs * 2);
+        told.clock.pass(touchParameters.longPressMs * 2);
         expect(menu(root)).toBeNull();
         expect(touchEnd(root).defaultPrevented).toBe(false);
     });
@@ -132,7 +151,7 @@ describe('the touch path (ADR-0700)', () => {
         expect(context.defaultPrevented).toBe(true);
         expect(menu(root)).not.toBeNull();
         const opened = menu(root);
-        told.clock.advance(touchParameters.longPressMs * 2);
+        told.clock.pass(touchParameters.longPressMs * 2);
         expect(menu(root)).toBe(opened);
     });
 
@@ -171,7 +190,7 @@ describe('the touch path (ADR-0700)', () => {
         await painted();
         told.readable = { text: 'X-1', html: '' };
         touch(root, 'pointerdown', 20, rowY(3));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         const paste = [...root.querySelectorAll<HTMLButtonElement>('.ex-popover button[role=menuitem]')].find(item => item.textContent === 'Paste');
         defined(paste, 'the Paste item').click();
         await settle();
@@ -186,7 +205,7 @@ describe('the touch path (ADR-0700)', () => {
         await painted();
         told.readable = undefined;
         touch(root, 'pointerdown', 20, rowY(3));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         const paste = [...root.querySelectorAll<HTMLButtonElement>('.ex-popover button[role=menuitem]')].find(item => item.textContent === 'Paste');
         defined(paste, 'the Paste item').click();
         await settle();
@@ -199,7 +218,7 @@ describe('the touch path (ADR-0700)', () => {
         const { root, told } = heard({}, false);
         await painted();
         touch(root, 'pointerdown', 20, rowY(3));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         expect(labels(root)).toEqual(['Copy', 'Copy with headers', 'Edit']);
     });
 
@@ -209,7 +228,7 @@ describe('the touch path (ADR-0700)', () => {
         await painted();
         // A phone's screen, 412 px wide: the finger at 380 would put a menu opened to its right past the edge.
         touch(root, 'pointerdown', 380, rowY(4));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         const shown = q(root, ':scope > .ex-popover[role=menu]');
         // Too little room right of the finger for the menu's least width (200): it opens to the finger's left, hanging
         // from it by its own width, at the finger's height.
@@ -230,7 +249,7 @@ describe('the touch path (ADR-0700)', () => {
         const { root, view, told } = mount<Trade>({ columns: editable, rows: trades(100), rowHeight: 24, viewportHeight: 320, viewportWidth: 720, onEdit: () => undefined });
         await painted();
         touch(root, 'pointerdown', 380, rowY(4));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         expect(menu(root)).not.toBeNull();
         expect(told.visualHeard).toBeDefined();
         view.destroy();

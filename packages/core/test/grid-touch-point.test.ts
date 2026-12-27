@@ -214,7 +214,7 @@ describe('choosing a Reference by touch (ADR-0700 section 12)', () => {
         button(root, 'Select cells').click();
         time += 1000;
         touch(root, 'pointerdown', columnX(1), rowY(4));
-        told.clock.advance(touchParameters.longPressMs);
+        told.clock.pass(touchParameters.longPressMs);
         time += 600;
         touch(root, 'pointerup', columnX(1), rowY(4));
         await painted();

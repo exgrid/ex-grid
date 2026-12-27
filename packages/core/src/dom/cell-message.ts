@@ -205,6 +205,7 @@ export class CellMessage<Row> {
         this.#cancelDelay?.();
         this.#cancelDelay = undefined;
         if (this.#grid.options.cellMessage === undefined || target === undefined) return;
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a move heard after it closes the message
         this.#cancelDelay = this.#grid.reports.clock.setTimer(() => { this.#onDelayed(target); }, popoverDelayMs);
     }
 
@@ -344,6 +345,7 @@ export class CellMessage<Row> {
             if (header !== undefined && resting !== undefined && 'header' in resting && resting.header === header) return;
             this.dropRest();
             if (header !== undefined && !this.#grid.options.hideFullText) {
+                // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a move heard after it closes the text
                 this.#cancelRest = this.#grid.reports.clock.setTimer(() => {
                     this.#cancelRest = undefined;
                     if (!this.#grid.destroyed) this.#restOn({ header });
@@ -358,6 +360,7 @@ export class CellMessage<Row> {
         }
         if (this.#restAt === undefined) this.#dropRestTimer();
         this.#restAt = { offsetX: event.offsetX, offsetY: event.offsetY, movedAt: this.#grid.reports.clock.now() };
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a move heard after it closes the text
         this.#cancelRest ??= this.#grid.reports.clock.setTimer(this.#onRestWaited, popoverDelayMs);
     };
 
@@ -367,6 +370,7 @@ export class CellMessage<Row> {
         if (at === undefined || this.#grid.destroyed) return;
         const still = this.#grid.reports.clock.now() - at.movedAt;
         if (still < popoverDelayMs) {
+            // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a move heard after it closes the text
             this.#cancelRest = this.#grid.reports.clock.setTimer(this.#onRestWaited, popoverDelayMs - still);
             return;
         }
