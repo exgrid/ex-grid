@@ -11,7 +11,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
 | Data | 96.8% | 89.4% | 94.5% | 89.9% |
-| **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
+| **Total** | **95.4%** | **87.6%** | **90.5%** | **85.9%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
@@ -37,7 +37,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-mantine` | ExPivot | 72.9% | 63.3% | 185 |
 | `packages/pivot-mui` | ExPivot | 76.9% | 64.6% | 195 |
 | `packages/pivot-blazor` | ExPivot | 70.5% | 55.5% | 709 |
-| `packages/chart` | ExChart | 95.9% | 91.1% | 23671 |
+| `packages/chart` | ExChart | 95.9% | 91.1% | 23673 |
 | `packages/chart-react` | ExChart | 93.5% | 75.7% | 155 |
 | `packages/chart-mantine` | ExChart | 95.3% | 85.9% | 43 |
 | `packages/chart-mui` | ExChart | 94.2% | 83% | 52 |
@@ -56,19 +56,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/27/2026 - 10:22:00 |
+| Generated on: | 12/27/2026 - 12:41:48 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
 | Files: | 826 |
-| **Line coverage:** | 90.5% (126875 of 140177) |
-| Covered lines: | 126875 |
-| Uncovered lines: | 13302 |
-| Coverable lines: | 140177 |
-| Total lines: | 195457 |
-| **Branch coverage:** | 86% (96709 of 112451) |
-| Covered branches: | 96709 |
-| Total branches: | 112451 |
+| **Line coverage:** | 90.5% (126876 of 140179) |
+| Covered lines: | 126876 |
+| Uncovered lines: | 13303 |
+| Coverable lines: | 140179 |
+| Total lines: | 195468 |
+| **Branch coverage:** | 85.9% (96712 of 112457) |
+| Covered branches: | 96712 |
+| Total branches: | 112457 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|100%||
-|ExBoard.BoardDiff|98.1%|92.2%|
+|ExBoard.BoardDiff|98.1%|92.1%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|82.8%|78.5%|
 |ExBoard.BoardEnteredRow|88.8%|50%|
@@ -1327,7 +1327,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|82%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|81.4%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.StandardInfo|100%||
@@ -1693,7 +1693,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|73%|80%|
 |ExPivot.Engine.PivotLevelWindow|94.7%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
+|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
 |ExPivot.Engine.PivotNumber|90.9%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
