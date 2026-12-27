@@ -52,6 +52,13 @@ import type { GridEditorReference, ReferenceKeyColour } from '../cells/reference
 export type ViewportSize = number | 'stretch';
 
 /**
+ * How tall the Viewport is: a {@link ViewportSize}, or as tall as the rows (ADR-1021). `'rows'` follows them up to 600
+ * pixels and `{ rowsUpTo: 400 }` up to 400: a result that needs more scrolls in a Viewport of that height, so the rows in
+ * the DOM never grow with the data. A result of no rows has the room of three, where the grid says so.
+ */
+export type ViewportHeight = ViewportSize | 'rows' | { readonly rowsUpTo: number };
+
+/**
  * A declared key, pressed (ADR-0050, item 14): the key as it was declared, whether an edit was open, and the
  * Selection as the grid holds it at the key, with the Row Sequence Version it is written in. Raised and not
  * interpreted: the grid moves nothing, opens nothing, and leaves an open edit as it was, its text and caret
@@ -147,8 +154,9 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly headerHeight?: number;
     /** The Viewport's width: 800 pixels unless given, or `'stretch'` for the parent's (ADR-0028). */
     readonly viewportWidth?: ViewportSize;
-    /** The Viewport's height, header and scrollbar included: 600 pixels unless given, or `'stretch'`. */
-    readonly viewportHeight?: ViewportSize;
+    /** The Viewport's height, header and scrollbar included: 600 pixels unless given, `'stretch'` for the parent's, or
+     * `'rows'` for as tall as the rows (ADR-0028, ADR-1021). The status line and the pager stand under it. */
+    readonly viewportHeight?: ViewportHeight;
     /** How many columns from the left stay in place while the rest scroll (ADR-0004); none unless given. */
     readonly pinnedColumnCount?: number;
     /** How many of the last columns stay at the right edge while the rest scroll (ADR-0857); none unless given. View State,

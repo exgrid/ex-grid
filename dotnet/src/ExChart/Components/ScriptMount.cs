@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ExChart.Engine;
+using global::ExGrid;
 using global::ExGrid.Chrome;
 using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
@@ -72,13 +73,14 @@ internal sealed class ScriptMount(
     /// attached, the root is Busy whatever is awaited and says that it is mounting (A11Y-20's note of 2026-12-26).
     /// </summary>
     public void Render(RenderTreeBuilder builder, Action<ElementReference> capture, string? refusal = null, bool busy = false,
-        double width = 0, double height = 0)
+        ViewportSize width = default, double height = 0)
     {
         if (refusal is not null && !Refused)
         {
             builder.OpenElement(0, "div");
             builder.AddAttribute(1, "class", "ex-chart");
-            builder.AddAttribute(2, "style", string.Create(CultureInfo.InvariantCulture, $"width:{width}px;min-height:{height}px"));
+            var across = width.IsStretch ? "100%" : string.Create(CultureInfo.InvariantCulture, $"{width.Px}px");
+            builder.AddAttribute(2, "style", string.Create(CultureInfo.InvariantCulture, $"width:{across};min-height:{height}px"));
             builder.OpenElement(3, "p");
             builder.AddAttribute(4, "class", "ex-chart-source-refusal");
             builder.AddAttribute(5, "role", "alert");

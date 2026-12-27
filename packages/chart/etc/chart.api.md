@@ -372,6 +372,7 @@ export interface ChartOptions {
     readonly motion?: ChartMotion;
     readonly onFollowedSeriesChanged?: (series: string | null) => void;
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
+    readonly onParentWithoutWidth?: () => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
     readonly onScaleChanged?: (scale: AxisScale) => void;
@@ -386,7 +387,7 @@ export interface ChartOptions {
     readonly sketches?: readonly Sketch[];
     readonly sync?: ChartSync;
     readonly title?: string;
-    readonly width?: number;
+    readonly width?: number | 'stretch';
     readonly yScale?: AxisScale;
     readonly zoom?: ChartZoom;
 }

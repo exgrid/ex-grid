@@ -6,6 +6,9 @@ using ExChart.Components;
 using ExGrid.Components.Tests.Support;
 using ExGrid.Testing;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using Xunit;
 using ScriptChart = ExChart.Components.ExChart;
@@ -1223,6 +1226,62 @@ public class ScriptChartTests : BunitContext
         Assert.NotEqual(0, series.GetProperty("thinned").GetArrayLength()); // the chart offers no CSV of points it does not hold
         Assert.Null(cut.Find("div").GetAttribute("aria-busy"));
     }
+
+    [Fact] // ADR-1022: a chart as wide as its parent crosses as that word, asks its source at one count of pixels whatever the browser says of the parent, and says a refusal as wide
+    public void ADR1022_a_chart_as_wide_as_its_parent_says_so_and_asks_its_source_at_one_width()
+    {
+        var source = new Gated(Ticks());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, TicksSpec).Add(c => c.Sources, h => h == "ticks" ? source : null).Add(c => c.Width, global::ExGrid.ViewportSize.Stretch));
+        Assert.Equal("stretch", Attached(_module, "attachChart").GetProperty("options").GetProperty("width").GetString());
+        Assert.Equal(3840, Assert.Single(source.Asks).Query.Pixels);
+
+        cut.Render(ps => ps.Add(c => c.Sources, _ => null));
+        cut.WaitForAssertion(() => Assert.Equal("width:100%;min-height:400px", cut.Find(".ex-chart-source-refusal").ParentElement!.GetAttribute("style")));
+
+        cut.Render(ps => ps.Add(c => c.Width, 640));
+        Assert.Equal("width:640px;min-height:400px", cut.Find(".ex-chart-source-refusal").ParentElement!.GetAttribute("style"));
+    }
+
+    [Fact] // ADR-1022: a parent with no width to give is heard only by a chart as wide as its parent, and is named in the host's log
+    public async Task ADR1022_a_parent_with_no_width_to_give_is_named_in_the_log()
+    {
+        var log = new Warnings();
+        Services.AddLogging(logging => logging.AddProvider(log));
+        var definition = new ChartDefinition(ChartAxis.Numbers(), []);
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, definition).Add(c => c.Width, global::ExGrid.ViewportSize.Stretch));
+        Assert.Equal("""["parentWithoutWidth"]""", Attached(_module, "attachChart").GetProperty("options").GetProperty("hears").GetRawText());
+        await Bridge("attachChart").Value.Heard("parentWithoutWidth", Parsed("null"));
+        Assert.StartsWith("ExChart: Width is Stretch, but the chart's parent is only as wide as its contents", Assert.Single(log.Written), StringComparison.Ordinal);
+
+        cut.Render(ps => ps.Add(c => c.Width, 640));
+        Assert.Equal("[]", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("hears").GetRawText());
+    }
+
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        public List<string> Written { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => categoryName == typeof(ScriptChart).FullName ? this : NullLogger.Instance;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+                Written.Add(formatter(state, exception));
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact] // ADR-1021: a chart has no rows to be as wide as
+    public void ADR1021_a_chart_as_wide_as_its_rows_is_refused_by_name() =>
+        Assert.Contains("ExGrid's ViewportHeight alone takes it (ADR-1021)", Assert.ThrowsAny<InvalidOperationException>(() =>
+            Render<ScriptChart>(ps => ps.Add(c => c.Definition, new ChartDefinition(ChartAxis.Numbers(), [])).Add(c => c.Width, global::ExGrid.ViewportSize.Rows))).Message, StringComparison.Ordinal);
 
     [Fact] // ADR-0344, spine rule 6: a range narrowed by the parameter or by the user is asked again; what crossed stays until the newest answer, and an overtaken one is dropped
     public async Task A_narrowed_range_is_asked_again_and_an_overtaken_answer_is_dropped()

@@ -5,7 +5,7 @@ import type { GridHost } from './grid-host';
 
 /** What waiting for the browser's layout asks of the grid. */
 export type LayoutToldHost<Row> = Pick<GridHost<Row>,
-    'barPx' | 'options' | 'reports' | 'root' | 'settled' | 'spacer'>;
+    'barPx' | 'options' | 'reports' | 'root' | 'scroll' | 'settled' | 'spacer'>;
 
 /** Notices a pass that laid the grid out otherwise, and waits until the browser would have told another box for it. */
 export class LayoutTold<Row> {
@@ -63,10 +63,16 @@ export class LayoutTold<Row> {
         }
     }
 
-    /** The scroller's box as the options declare it, beside the bands above it (ADR-0013, ADR-0028). */
+    /** The scroller's box as the options declare it or its rows need it, beside the bands above it (ADR-0013, ADR-0028). One
+     * that shows every row scrolls none: until the strip of a horizontal scrollbar is told, the browser would put a vertical
+     * one beside it, over the last column (ADR-1021). */
     get scrollerStyle(): string {
+        return this.#boxStyle() + (this.#grid.scroll.showsEveryRow ? '; overflow-y: hidden' : '');
+    }
+
+    #boxStyle(): string {
         const width = this.#grid.options.width;
-        const height = this.#grid.options.height === 'stretch' ? 'stretch' : this.#grid.options.height - this.#grid.barPx;
+        const height = this.#grid.options.height === 'stretch' ? 'stretch' : this.#grid.scroll.outerHeightPx - this.#grid.barPx;
         if (width === 'stretch' && height === 'stretch') return 'flex: 1 1 auto; min-height: 0';
         if (width === 'stretch') return `height: ${height}px`;
         if (height === 'stretch') return `width: ${width}px; flex: 1 1 auto; min-height: 0`;

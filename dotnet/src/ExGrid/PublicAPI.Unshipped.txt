@@ -1,1 +1,4 @@
 #nullable enable
+ExGrid.ViewportSize.IsRows.get -> bool
+static ExGrid.ViewportSize.Rows.get -> ExGrid.ViewportSize
+static ExGrid.ViewportSize.RowsUpTo(double px) -> ExGrid.ViewportSize

@@ -22,6 +22,19 @@ public class ViewportSizeTests
         Assert.Throws<InvalidOperationException>(() => ViewportSize.Stretch.Px);
     }
 
+    [Fact] // ADR-1021: a height as tall as the rows is told from a declared one, and has no declared pixels to read
+    public void Rows_has_no_declared_pixels_and_says_who_takes_it()
+    {
+        Assert.True(ViewportSize.Rows.IsRows);
+        Assert.False(ViewportSize.Stretch.IsRows);
+        Assert.False(((ViewportSize)600).IsRows);
+        Assert.Equal(ViewportSize.RowsUpTo(600), ViewportSize.Rows);
+        Assert.NotEqual((ViewportSize)600, ViewportSize.Rows);
+        Assert.Contains("ExGrid's ViewportHeight alone", Assert.Throws<InvalidOperationException>(() => ViewportSize.Rows.Px).Message);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ViewportSize.RowsUpTo(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ViewportSize.RowsUpTo(double.PositiveInfinity));
+    }
+
     [Fact] // Value semantics: two declarations of the same size are the same size
     public void Sizes_compare_by_value()
     {

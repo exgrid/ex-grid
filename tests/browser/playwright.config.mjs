@@ -172,7 +172,7 @@ const apiServer = (lane) => {
 const webServer = lanes.flatMap((lane) => [...hostServers(lane), apiServer(lane)]);
 
 // The tests that judge the grid beside a scroll bar that occupies layout, which a headless Firefox does not show.
-const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
+const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|beside no scrollbar and above one|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
 
 // Firefox lets a script read the clipboard only behind a menu the user answers, which no test can, unless its own test
 // preference is set; and on Linux it lays its scroll bars over the page unless told not to. What the grid does is the same.

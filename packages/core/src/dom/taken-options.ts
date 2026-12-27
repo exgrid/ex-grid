@@ -25,7 +25,7 @@ import { checkedCompleteEditorText, type CompleteEditorText } from './completion
 import { pointOptions, type PointOptions } from './point-mode';
 import { GridPointedAt } from './pointed-at';
 import { referenceOutlineOptions, type ReferenceOutlineOptions } from './reference-outlines';
-import type { ViewportSize, GridOptions } from './grid-options';
+import type { ViewportHeight, ViewportSize, GridOptions } from './grid-options';
 import { checkedRowToggles, type RowToggles } from './row-toggles';
 import { sameItems } from '../same-items';
 import { frozenList } from '../frozen-list';
@@ -59,7 +59,10 @@ export interface TakenOptions<Row> extends AsGiven<Row> {
     /** The Auto width of each column as the options were taken, which the values painted grow from there (ADR-0016). */
     readonly autoWidths: readonly AutoWidth[];
     readonly width: ViewportSize;
+    /** The Viewport's height; under `heightFollowsRows`, the most it comes to. */
     readonly height: ViewportSize;
+    /** Whether the Viewport is as tall as the rows need, up to `height` (ADR-1021). */
+    readonly heightFollowsRows: boolean;
     readonly pinnedCount: number;
     readonly pinnedTrailingCount: number;
     readonly pinnedRows: PinnedRowCounts;
@@ -215,7 +218,7 @@ export function takenOptions<Row>(options: GridOptions<Row>, was: TakenOptions<R
     const lineFont = lineFontOf(options, columns, { metrics, fontKey, paintedFont }, grid);
     const { virtualiseColumns = true } = options;
     const width = sizeOf(options.viewportWidth, defaultViewportWidthPx, 'viewportWidth');
-    const height = sizeOf(options.viewportHeight, defaultViewportHeightPx, 'viewportHeight');
+    const { height, heightFollowsRows } = heightOf(options.viewportHeight);
     const pinned = pinnedColumnsOf(options);
     const declaredKeys = declaredKeysOf(options);
     checkErrorCount(options);
@@ -248,7 +251,7 @@ export function takenOptions<Row>(options: GridOptions<Row>, was: TakenOptions<R
     checkRoom(options, height, metrics, { headerLayout, formulaBar, grouping });
     return {
         source, own, rows: options.rows, metrics, declared: frozenList([...options.columns]), columns, autoWidths,
-        width, height, pinnedCount: pinned.leading, pinnedTrailingCount: pinned.trailing, pinnedRows: checkedPinnedRows(options, source),
+        width, height, heightFollowsRows, pinnedCount: pinned.leading, pinnedTrailingCount: pinned.trailing, pinnedRows: checkedPinnedRows(options, source),
         virtualiseColumns, headerGroups, headerLayout, marks, culture, temporal: options.temporal, rowToggle, declaredKeys,
         headerDisplay, fontKey, paintedFont, measuredFont, lineFont, formulaBar, grouping,
         onSummarize: summary.onSummarize, showSelectionSummary: summary.showSelectionSummary, summaryFigures: summary.summaryFigures,
@@ -390,14 +393,27 @@ function lineFontOf<Row>(
 const defaultViewportWidthPx = 800;
 const defaultViewportHeightPx = 600;
 
-function sizeOf(size: ViewportSize | undefined, fallback: number, name: string): ViewportSize {
+function sizeOf(size: ViewportSize | undefined, fallback: number, name: string, words = "'stretch'"): ViewportSize {
     if (size === undefined) return fallback;
     if (size === 'stretch') return size;
     if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
-        throw new RangeError(`${name} is a finite, positive number of pixels or 'stretch', not ${String(size)} (ADR-0028).`);
+        throw new RangeError(`${name} is a finite, positive number of pixels or ${words}, not ${String(size)} (ADR-0028).`);
     }
     return size;
 }
+
+function heightOf(given: ViewportHeight | undefined): Pick<TakenOptions<never>, 'height' | 'heightFollowsRows'> {
+    if (given === 'rows') return { height: defaultViewportHeightPx, heightFollowsRows: true };
+    if (!isRowsUpTo(given)) return { height: sizeOf(given, defaultViewportHeightPx, 'viewportHeight', "'stretch' or 'rows'"), heightFollowsRows: false };
+    const { rowsUpTo: most } = given;
+    if (typeof most !== 'number' || !Number.isFinite(most) || most <= 0) {
+        throw new RangeError(`viewportHeight's rowsUpTo is the most pixels the rows may take, a finite, positive number, not ${String(most)} (ADR-1021).`);
+    }
+    return { height: most, heightFollowsRows: true };
+}
+
+// A page in plain JavaScript may hand null, which is no object to read.
+const isRowsUpTo = (given: ViewportHeight | null | undefined): given is { readonly rowsUpTo: number } => typeof given === 'object' && given !== null;
 
 // How many columns are pinned at each edge.
 function pinnedColumnsOf<Row>({ pinnedColumnCount: leading = 0, pinnedTrailingColumnCount: trailing = 0, columns }: GridOptions<Row>): { readonly leading: number; readonly trailing: number } {

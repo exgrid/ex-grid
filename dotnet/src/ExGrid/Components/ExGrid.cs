@@ -66,7 +66,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>The header band's height in CSS pixels; the density's unless set.</summary>
     [Parameter] public double? HeaderHeight { get; set; }
 
-    /// <summary>The Viewport's height: pixels, or <see cref="ViewportSize.Stretch"/> to fill the parent (ADR-0028); the core's unless set.</summary>
+    /// <summary>The Viewport's height: pixels, <see cref="ViewportSize.Stretch"/> to fill the parent (ADR-0028), or
+    /// <see cref="ViewportSize.Rows"/> to be as tall as the rows (ADR-1021); the core's unless set.</summary>
     [Parameter] public ViewportSize? ViewportHeight { get; set; }
 
     /// <summary>The Viewport's width: pixels, or <see cref="ViewportSize.Stretch"/>; the core's unless set.</summary>
@@ -1417,7 +1418,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (HeaderHeight is { } headerHeight)
             json.WriteNumber("headerHeight", headerHeight);
         if (ViewportHeight is { } height)
-            WriteSize(json, "viewportHeight", height);
+            WriteHeight(json, "viewportHeight", height);
         if (ViewportWidth is { } width)
             WriteSize(json, "viewportWidth", width);
         json.WriteNumber("pinnedColumnCount", PinnedColumnCount);
@@ -1651,6 +1652,18 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("referenceKeyColoursChanged", OnReferenceKeyColoursChanged.HasDelegate);
         foreach (var heard in SurfaceHears())
             yield return heard;
+    }
+
+    private static void WriteHeight(Utf8JsonWriter json, string name, ViewportSize size)
+    {
+        if (!size.IsRows)
+        {
+            WriteSize(json, name, size);
+            return;
+        }
+        json.WriteStartObject(name);
+        json.WriteNumber("rowsUpTo", size.RowsMostPx);
+        json.WriteEndObject();
     }
 
     private static void WriteSize(Utf8JsonWriter json, string name, ViewportSize size)

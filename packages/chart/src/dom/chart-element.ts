@@ -77,6 +77,7 @@ import { updateMarkup } from './update-drawing';
 import { ChartMover, partsBetween, partsUncovered } from './chart-motion';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableContent } from './table-block';
+import { observeWidth } from './told-width';
 
 /**
  * The range of the horizontal axis the user narrowed the chart to (ADR-0273), in the axis' own values — a
@@ -121,8 +122,13 @@ export interface ChartPointClick {
 export interface ChartOptions {
     /** The chart, in the data's terms. */
     readonly definition: ChartDefinition;
-    /** The drawing's width in CSS pixels; geometry is an option, never only a stylesheet value (ADR-0027). 800 unless given. */
-    readonly width?: number;
+    /**
+     * The drawing's width in CSS pixels; geometry is an option, never only a stylesheet value (ADR-0027). 800 unless given.
+     * `'stretch'` draws it as wide as its parent and again as that changes (ADR-1022): the browser tells the chart that
+     * width, and until it first has, the chart keeps its height and draws nothing. A parent as wide as its contents has none to
+     * give, which `onParentWithoutWidth` hears.
+     */
+    readonly width?: number | 'stretch';
     /** The drawing's height in CSS pixels; 400 unless given. */
     readonly height?: number;
     /** The density whose font size and glyph widths lay out the labels, as a grid's (ADR-0016, ADR-0028); `standard` unless given. */
@@ -141,6 +147,13 @@ export interface ChartOptions {
     readonly colourSlots?: number;
     /** The keys of the series hidden, taken back from `onSeriesVisibilityChanged`. */
     readonly hiddenSeries?: ReadonlySet<string> | readonly string[];
+    /**
+     * Hears that a `'stretch'` width has a parent that gives it none (ADR-1022): one as wide as its contents, such as an inline
+     * block, in which a chart that was never told a width draws nothing. Heard once each time the width is set to `'stretch'`, until the
+     * chart is told one, and never thrown, because a layout can pass through this state; a hidden tab is not this. The chart says nothing
+     * itself: the Consumer, or its adapter, names the parent.
+     */
+    readonly onParentWithoutWidth?: () => void;
     /** Hears the user hide or show a series from the legend. */
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
     /** The range shown, taken back from `onRangeChanged`; absent or `null` for the whole range. */
@@ -232,6 +245,9 @@ const onLine = 0.6;
 
 // What stands between two names of the Trail where it is written as one text (ADR-0937).
 const trailBetween = ' › ';
+
+// The width drawn at where none is given, and laid out at while a Stretch width is not told yet (ADR-1022).
+const defaultWidth = 800;
 
 // The lattice, in CSS pixels, a drag across a scatter is followed on (ADR-0290).
 const dragCell = 4;
@@ -526,7 +542,12 @@ export class ChartElement {
     readonly #title: SVGTitleElement;
     #filters: HTMLDivElement | null = null;
     readonly #notice: HTMLDivElement;
-    // The root's own properties the chart sets, so destroy() takes back only those.
+    // Under a Stretch width (ADR-1022): the width its parent gives it, none until the browser first says it, and what stops hearing it.
+    #room: number | undefined;
+    #stopRoom: (() => void) | null = null;
+    // Whether the root's `contain` is the chart's, which it is only as wide as its parent: another time it is the Consumer's.
+    #contains = false;
+    // The root's own properties the chart sets, so destroy() takes back only those, and `contain` where it is the chart's.
     static readonly #rootProperties = ['width', 'font-size', '--ex-chart-line-height'] as const;
     // The SVG parts of the scene last drawn, kept while the scene is the same.
     #drawn: { readonly built: Built; readonly parts: readonly DrawingPart[] } | null = null;
@@ -662,6 +683,7 @@ export class ChartElement {
             this.destroy();
             throw error;
         }
+        this.#hearRoom();
     }
 
     // What stays selected when one definition gives way to another: positions by their names, and rows on columns, Parts, Flows and Nodes as what they are (ADR-0949, ADR-0950, ADR-0951, ADR-0954).
@@ -683,7 +705,10 @@ export class ChartElement {
         if (next.definition !== definition) {
             this.#updated = updates === undefined ? noneUpdated : updatedPoints(definition.series, next.definition.series, updates);
         }
+        // A chart of a declared width keeps it until its parent's is told.
+        this.#room = next.width === 'stretch' ? this.#room ?? this.#declaredWidth : undefined;
         this.#options = next;
+        this.#hearRoom();
         const handed = this.#take(this.#options);
         this.#standAfter(left);
         // Names move as their values do, and a selection goes with its names (ADR-0935); one handed with the definition is in its terms already.
@@ -748,6 +773,7 @@ export class ChartElement {
         for (const stop of this.#unlisten) {
             stop();
         }
+        this.#stopRoom?.();
         this.#hearEscape(false);
         this.#pad.destroy();
         this.#setHeldBy('pointer');
@@ -759,6 +785,7 @@ export class ChartElement {
         for (const property of ChartElement.#rootProperties) {
             this.#root.style.removeProperty(property);
         }
+        this.#contain(false);
     }
 
     /**
@@ -798,9 +825,9 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
+        const { definition, width, height, onParentWithoutWidth, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
             followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates, motion, sketches, onSketchesChanged }: {
-            readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
+            readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onParentWithoutWidth?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
             readonly zoom?: unknown; readonly range?: unknown; readonly followsSeries?: unknown; readonly followedSeries?: unknown; readonly onFollowedSeriesChanged?: unknown;
@@ -810,12 +837,12 @@ export class ChartElement {
         if (!(definition instanceof ChartDefinition)) {
             throw new TypeError('An ExChart is given its definition, a ChartDefinition.');
         }
-        for (const [name, value] of [['width', width], ['height', height]] as const) {
+        for (const [name, value, words] of [['width', width === 'stretch' ? undefined : width, ', or \'stretch\' (ADR-1022)'], ['height', height, '']] as const) {
             if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) {
-                throw new RangeError(`An ExChart's ${name} is a finite, positive number of CSS pixels. (${name}: ${typeof value === 'number' ? String(value) : `a ${typeof value}`})`);
+                throw new RangeError(`An ExChart's ${name} is a finite, positive number of CSS pixels${words}. (${name}: ${typeof value === 'number' ? String(value) : `a ${typeof value}`})`);
             }
         }
-        for (const [name, value] of [['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
+        for (const [name, value] of [['onParentWithoutWidth', onParentWithoutWidth], ['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
             ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['onOpenedChanged', onOpenedChanged],
             ['onFollowedSeriesChanged', onFollowedSeriesChanged], ['onSketchesChanged', onSketchesChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
@@ -895,8 +922,37 @@ export class ChartElement {
     }
 
     get #width(): number {
-        const { width = 800 } = this.#options;
-        return width;
+        return this.#declaredWidth ?? this.#room ?? defaultWidth;
+    }
+
+    get #declaredWidth(): number | undefined {
+        const { width = defaultWidth } = this.#options;
+        return width === 'stretch' ? undefined : width;
+    }
+
+    // Whether the browser has yet to say how wide the chart is (ADR-1022): what is laid out until then is drawn nowhere.
+    get #isUntold(): boolean {
+        return this.#declaredWidth === undefined && this.#room === undefined;
+    }
+
+    // Hears its parent's width while it is asked to be as wide, and takes each as an update that says another width.
+    #hearRoom(): void {
+        if (this.#declaredWidth !== undefined) {
+            this.#stopRoom?.();
+            this.#stopRoom = null;
+        } else {
+            this.#stopRoom ??= observeWidth(this.#root, width => {
+                this.#room = width;
+                this.update(this.#options);
+            }, () => { this.#options.onParentWithoutWidth?.(); });
+        }
+    }
+
+    // As wide as its parent, what is drawn in the root counts for nothing in that width, or a flex or grid track would never narrow again (ADR-1022).
+    #contain(contains: boolean): void {
+        if (contains) this.#root.style.setProperty('contain', 'inline-size');
+        else if (this.#contains) this.#root.style.removeProperty('contain');
+        this.#contains = contains;
     }
 
     get #height(): number {
@@ -1072,7 +1128,7 @@ export class ChartElement {
     // The first time the chart has something to draw, which `motion` may have uncovered.
     #openFirst(): void {
         const { definition, motion } = this.#options;
-        if (!this.#hasDrawn && definition.series.some(s => s.points.length > 0 || s.sampler !== undefined)) {
+        if (!this.#hasDrawn && !this.#isUntold && definition.series.some(s => s.points.length > 0 || s.sampler !== undefined)) {
             this.#hasDrawn = true;
             this.#mover.open(motion);
         }
@@ -3519,7 +3575,8 @@ export class ChartElement {
     #paint(): void {
         const root = this.#root;
         // Only the chart's own properties, so a style the Consumer gave the element stays.
-        root.style.setProperty('width', `${n(this.#width)}px`);
+        root.style.setProperty('width', this.#declaredWidth === undefined ? '100%' : `${n(this.#width)}px`);
+        this.#contain(this.#declaredWidth === undefined);
         root.style.setProperty('font-size', `${n(this.#fontSize)}px`);
         root.style.setProperty('--ex-chart-line-height', `${n(this.#lineHeight)}px`);
         setText(this.#notice, this.#word(chartWordIds.stylesheetNotice));
@@ -3794,6 +3851,10 @@ export class ChartElement {
         const stage = this.#stage;
         const width = this.#width;
         const height = this.#height;
+        if (this.#isUntold) {
+            stage.style.cssText = `height:${n(height)}px;visibility:hidden`;
+            return;
+        }
         stage.style.cssText = `width:${n(width)}px;height:${n(height)}px`;
         const svg = this.#svg;
         svg.setAttribute('width', n(width));

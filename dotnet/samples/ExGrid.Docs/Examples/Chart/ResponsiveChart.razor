@@ -1,0 +1,12 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<button type="button" @onclick="() => _narrow = !_narrow">@(_narrow ? "Widen container" : "Narrow container")</button>
+<div style="@($"margin-top: 12px; width: {(_narrow ? "340px" : "100%")}; max-width: 100%")">
+    <ExChart Definition="Definition" Title="Exposure profile" Width="ViewportSize.Stretch" Height="320" />
+</div>
+
+@code {
+    private bool _narrow;
+    private static readonly ChartDefinition Definition = new(ChartAxis.Dates("Date"), ChartData.Exposure().Take(2).ToList());
+}

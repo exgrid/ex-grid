@@ -3,6 +3,23 @@ import type { GroupSpanIndex } from './group-spans';
 import { EvenRows, RowHeights, rowOffsetsOf, rowOffsetsWithPanels, type RowOffsets, type RowPlacement } from './row-heights';
 import { rowRange, type RowRange } from './row-range';
 
+/** The rows a height is worked out from: how many, at which height, and the heights of those that have one of their own,
+ * the first of the rows being the one at `heightsFrom`. */
+export interface StackedRows {
+    readonly rowHeightPx: number;
+    readonly totalRowCount: number;
+    readonly rowHeights: RowHeights | undefined;
+    readonly panelHeights: RowHeights | undefined;
+    readonly heightsFrom: number;
+}
+
+// Where the rows stand, or none while every one of them is at the grid's height: heights named for no row of these leave
+// ADR-0013's arithmetic as it is, bit for bit.
+function offsetsOf({ rowHeightPx, totalRowCount, rowHeights, panelHeights, heightsFrom }: StackedRows): RowOffsets | undefined {
+    if (panelHeights !== undefined) return rowOffsetsWithPanels(rowHeights, panelHeights, heightsFrom, totalRowCount, rowHeightPx);
+    return rowHeights === undefined ? undefined : rowOffsetsOf(rowHeights, heightsFrom, totalRowCount, rowHeightPx);
+}
+
 /**
  * The vertical arithmetic of the Viewport: how tall the scrollable area is, which rows a scroll offset
  * puts on screen, and where those rows sit inside it. With every row at the grid's height each of these is one
@@ -127,9 +144,7 @@ export class ViewportGeometry {
         wholeAtLeast(leadingPinnedCount, 0, 'leadingPinnedCount');
         wholeAtLeast(trailingPinnedCount, 0, 'trailingPinnedCount');
         wholeAtLeast(heightsFrom, 0, 'heightsFrom');
-        // Heights named for no row of these leave ADR-0013's arithmetic as it is, bit for bit.
-        const offsets = panelHeights !== undefined ? rowOffsetsWithPanels(rowHeights, panelHeights, heightsFrom, totalRowCount, rowHeightPx)
-            : rowHeights === undefined ? undefined : rowOffsetsOf(rowHeights, heightsFrom, totalRowCount, rowHeightPx);
+        const offsets = offsetsOf({ rowHeightPx, totalRowCount, rowHeights, panelHeights, heightsFrom });
         this.#offsets = offsets;
         this.#rows = offsets ?? new EvenRows(rowHeightPx);
         const contentHeightPx = offsets === undefined ? totalRowCount * rowHeightPx : offsets.contentHeightPx;
@@ -192,6 +207,12 @@ export class ViewportGeometry {
         this.#scrollReachPx = spacer - viewportHeightPx - ViewportGeometry.endSlackPx;
         this.compression = (contentHeightPx - viewportHeightPx) / this.#scrollReachPx;
         this.isCompressed = true;
+    }
+
+    /** How tall these rows are together, their panels included: what a Viewport as high as its rows is made from, before
+     * there is one to lay them out in (ADR-1021). */
+    static contentHeightOf(rows: StackedRows): number {
+        return offsetsOf(rows)?.contentHeightPx ?? rows.totalRowCount * rows.rowHeightPx;
     }
 
     /** Where the rows stand from one another, by position in the result: what is laid over the painted rows is placed

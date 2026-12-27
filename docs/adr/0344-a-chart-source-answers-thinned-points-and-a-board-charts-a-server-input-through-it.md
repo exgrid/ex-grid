@@ -83,3 +83,5 @@ was built.
   whose handles are on a server reads with `ReadAsync`.
 
 *Note of 2026-12-26, [ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md):* a Board's 3D surface stands on every row of its grid, so one over an input held on a server is refused by its path, as `ChartSpec.ReadAsync` refuses one.
+
+*Note of 2026-12-27, [ADR-1022](1022-a-chart-may-be-as-wide-as-its-parent-and-is-told-that-width.md):* a chart in .NET whose width is its parent's asks for 3,840 pixels, those of a chart 1,920 wide, whatever the parent's width is, because .NET is not told it.
