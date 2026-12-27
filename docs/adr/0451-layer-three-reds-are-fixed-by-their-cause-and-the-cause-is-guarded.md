@@ -628,6 +628,18 @@ the hold reaches every part a chart loads, because a hold that reached none woul
 
 *Option rejected: have the test wait until the table is there.* It is right, and it is a length of time the machine must keep: a slow one, transforming the part as it is asked for, is red again.
 
+## The browser's own words, pinned to one browser: the engines' run of 2026-12-27
+
+Run 52115156741, "Browser engines" by hand on 66d4aa5ab, 0.8.0-rc.1's commit. 3,820 tests in WebKit, Firefox and Firefox's window; three red, all in `late-parts.spec.mjs`, new since the run before, and all the
+tests' own. The mended tests are green in both engines (run 52119191644, over the same code).
+
+**A reason read in Chromium's words** (CH-170's 3D surface, in WebKit and in Firefox). The chart gives the browser's own reason for a part that did not come (ADR-1024 section 3), and the test asked for "Failed to
+fetch dynamically imported module". WebKit says "Importing a module script failed.", and Firefox "error loading dynamically imported module", with nothing in its console of the file. The test now holds a table of the
+words of each engine, and asks for the running one's. The map's test of the same criterion had skipped itself outside Chromium for this reason alone; it runs in all three now, and shows what no test had: WebKit
+and Firefox, as Chrome does, ask the server again at the next update, and the map is drawn.
+
+**A length compared to the last digit** (CH-169's map, in Firefox): 560.00003 for a room of 560. The two lengths are now compared to a hundredth of a pixel.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

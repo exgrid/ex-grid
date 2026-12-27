@@ -13,6 +13,16 @@ const latePart = /\/assets\/((?:profile|part|flow|gauge|polar|map|stage|node|tas
 /** The later script of ExChart's Blazor package, which holds every one of them. */
 const laterScript = /\/_content\/ExChart\/ex-chart-core-(later)-[A-Z0-9]{8}\.min[^/]*\.js$/;
 
+/**
+ * What each engine says of a module it could not have, and what its console says of the file besides. The reason a chart gives is the browser's own words, and only
+ * Chromium's and Firefox's name the file.
+ */
+const NOT_HAD = {
+    chromium: { reason: 'Failed to fetch dynamically imported module: .+', console: [/Failed to load resource/] },
+    webkit: { reason: 'Importing a module script failed\\.', console: [/Failed to load resource/] },
+    firefox: { reason: 'error loading dynamically imported module: .+', console: [] },
+};
+
 /** The late files `page` asks for from now on, in order, by the name `pattern` reads. */
 function askedFor(page, pattern) {
     const asked = [];
@@ -58,7 +68,9 @@ test('ADR-1024, CH-169: a map holds the room it is drawn in, unseen and busy, un
     await expect(stage).toHaveAttribute('aria-busy', 'true');
     await expect(stage.locator('.ex-chart-svg').first()).toBeHidden();
     const room = await stage.boundingBox();
-    expect(room).toMatchObject({ width: 900, height: 560 });
+    // Firefox gives a box in the figures it lays out by, 560.00003 for 560.
+    expect(room.width).toBeCloseTo(900, 2);
+    expect(room.height).toBeCloseTo(560, 2);
 
     answer();
     await expect(chart.locator('.ex-chart-map-region').first()).toBeVisible();
@@ -70,14 +82,16 @@ test('ADR-1024, CH-169: a map holds the room it is drawn in, unseen and busy, un
 });
 
 test.describe('where a file is not to be had', () => {
-    test.use({ expectedErrors: [/Failed to load resource/], expectedPageErrors: [/Failed to fetch dynamically imported module/] });
+    test.use({
+        expectedErrors: async ({ browserName }, use) => use(NOT_HAD[browserName].console),
+        expectedPageErrors: async ({ browserName }, use) => use([new RegExp(NOT_HAD[browserName].reason)]),
+    });
 
     test('ADR-1024, CH-170, spine rule 1: a map whose drawing did not come says so under the room it would have taken, draws nothing, and is drawn with the next update once it can be had @behaviour', async ({ page, browserName }) => {
-        test.skip(browserName !== 'chromium', 'the reason said is the browser\'s own words, and these are Chromium\'s');
         await page.route(latePart, (route) => route.fulfill({ status: 404, body: '' }));
         await page.goto('/chart-map');
         const chart = page.locator('.ex-chart');
-        await expect(chart.locator('.ex-chart-notes')).toContainText(/A part of this chart could not be loaded \(Failed to fetch dynamically imported module: .+\)\. Reload the page\./);
+        await expect(chart.locator('.ex-chart-notes')).toContainText(new RegExp(`A part of this chart could not be loaded \\(${NOT_HAD[browserName].reason}\\)\\. Reload the page\\.`));
         const stage = chart.locator('.ex-chart-stage');
         await expect(stage).not.toHaveAttribute('aria-busy', 'true');
         await expect(stage.locator('.ex-chart-svg').first()).toBeHidden();
@@ -89,11 +103,11 @@ test.describe('where a file is not to be had', () => {
         await expect(chart).not.toContainText('could not be loaded');
     });
 
-    test('ADR-1024, CH-170, spine rule 1: a 3D surface whose script did not come says so in its place @blazor', async ({ page }) => {
+    test('ADR-1024, CH-170, spine rule 1: a 3D surface whose script did not come says so in its place @blazor', async ({ page, browserName }) => {
         await page.route(laterScript, (route) => route.fulfill({ status: 404, body: '' }));
         await page.goto('/surface');
         const said = page.locator('#vol .ex-chart-source-refusal');
-        await expect(said).toHaveText(/^A part of this chart could not be loaded \(Failed to fetch dynamically imported module: .+\)\. Reload the page\.$/);
+        await expect(said).toHaveText(new RegExp(`^A part of this chart could not be loaded \\(${NOT_HAD[browserName].reason}\\)\\. Reload the page\\.$`));
         await expect(page.locator('.ex-chart-surface')).toHaveCount(0);
         // In the chart's own text colour, whatever the page gives its paragraphs (ADR-1010).
         await alterPage(page, () => {
