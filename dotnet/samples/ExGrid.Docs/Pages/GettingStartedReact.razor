@@ -58,6 +58,12 @@
         </p>
         <CodeBlock Path="Examples/Setup/install-react.sh" />
         <p>
+            <strong>Your bundler takes only the modules your application reaches.</strong> Each package ships them as files of
+            their own and says that loading one does nothing by itself, so a page that draws a chart and no grid leaves
+            most of the grid's script out. Import from the package's name: where a module stands inside the package is not
+            part of the public surface, and an import of a file in its <code>dist</code> is refused.
+        </p>
+        <p>
             <code>npm install</code> without a version takes the latest version without a suffix, the one that was
             signed off. A beta and a release candidate are published under npm's <code>next</code> tag, and never
             move <code>latest</code>: take one by its version or by <code>@@next</code>. A stable version moves

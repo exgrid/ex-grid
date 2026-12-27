@@ -21,9 +21,7 @@
     "./styles.css": "./ex-grid.min.css"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/index.d.ts",
+    "dist",
     "ex-grid.min.css",
     "ex-grid.min.css.map"
   ],

@@ -100,6 +100,11 @@ export function filesUnder(directory) {
         .toSorted();
 }
 
+/** Every file a member's `files` names, the ones under a directory it names one by one. */
+export function filesNamed({ dir, manifest }) {
+    return manifest.files.flatMap(file => (fs.statSync(path.join(dir, file)).isDirectory() ? filesUnder(path.join(dir, file)).map(inner => `${file}/${inner}`) : [file]));
+}
+
 /** The names of the family's packages a manifest depends on. */
 export function familyDependencies(manifest) {
     // oxlint-disable-next-line ex-grid/no-stand-in-default -- npm: a manifest without the field has none
@@ -132,8 +137,8 @@ export function publishedManifest(manifest, version) {
 
 /**
  * Packs every published library and Starter at `version` into `out`, which is emptied first. Returns the tarballs, in
- * order, each with its `kind`, `'package'` or `'starter'`. A Starter's `files` may name a directory, its template,
- * which is carried whole.
+ * order, each with its `kind`, `'package'` or `'starter'`. A directory a manifest's `files` names is carried whole: a
+ * package's dist/, whose every module check.mjs follows from its entry point (ADR-1020), and a Starter's template.
  */
 export function packAll(version, out) {
     fs.rmSync(out, { recursive: true, force: true });
@@ -161,12 +166,12 @@ function packInto(members, version, out) {
         for (const file of ['README.md', ...manifest.files]) {
             const from = path.join(dir, file);
             if (!fs.existsSync(from)) {
-                throw new Error(`${manifest.name} has no ${file}${file.startsWith('dist/') || file.endsWith('.min.css') || file.endsWith('.min.css.map') ? ': build the workspace first (npm run build)' : ''}.`);
+                throw new Error(`${manifest.name} has no ${file}${file === 'dist' || file.startsWith('dist/') || file.endsWith('.min.css') || file.endsWith('.min.css.map') ? ': build the workspace first (npm run build)' : ''}.`);
             }
             fs.mkdirSync(path.dirname(path.join(stage, file)), { recursive: true });
             if (fs.statSync(from).isDirectory()) {
-                if (kind !== 'starter') {
-                    throw new Error(`${manifest.name} names the directory ${file} in its files, where a package names each file it ships.`);
+                if (kind !== 'starter' && file !== 'dist') {
+                    throw new Error(`${manifest.name} names the directory ${file} in its files, where a package names dist, which its build writes whole, and each other file it ships.`);
                 }
                 fs.cpSync(from, path.join(stage, file), { recursive: true });
             } else {

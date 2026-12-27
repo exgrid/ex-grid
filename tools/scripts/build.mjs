@@ -1,7 +1,8 @@
 // Builds one package of the workspace (ADR-0350, section 13), run from the package's directory:
 //
 //   1. tsc writes the declarations of src/ into temp/types;
-//   2. esbuild bundles src/index.ts into dist/index.js, an ES module with its source map;
+//   2. esbuild writes each module src/index.ts reaches into dist/, a file of its own with its source map, so that
+//      a Consumer's bundler leaves out the ones an application does not use (modules.mjs, ADR-1020);
 //   3. API Extractor rolls the declarations up into dist/index.d.ts and compares the package's public
 //      surface with its report, etc/<name>.api.md;
 //   4. a package that carries its product's stylesheet (stylesheets.mjs) takes a copy of it, and of its source
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { Extractor, ExtractorConfig } from '@microsoft/api-extractor';
+import { buildModules } from './modules.mjs';
 import { stylesheets } from './stylesheets.mjs';
 
 const local = process.argv.includes('--local');
@@ -62,23 +64,13 @@ execFileSync(process.execPath, [tsc, '-p', 'tsconfig.build.json'], {
     stdio: 'inherit',
 });
 
-await build({
-    entryPoints: [path.join(packageDir, 'src/index.ts')],
-    outfile: path.join(packageDir, 'dist/index.js'),
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    target: 'es2022',
-    sourcemap: true,
-    // A package's dependencies stay imports of their own; only its own sources are bundled.
-    external: [
-        // oxlint-disable-next-line ex-grid/no-stand-in-default -- npm: a manifest without the field has none
-        ...Object.keys(manifest.dependencies ?? {}),
-        // oxlint-disable-next-line ex-grid/no-stand-in-default -- npm: a manifest without the field has none
-        ...Object.keys(manifest.peerDependencies ?? {}),
-    ],
-    logLevel: 'warning',
-});
+// A package's dependencies stay imports of their own; only its own sources are written.
+await buildModules(packageDir, [
+    // oxlint-disable-next-line ex-grid/no-stand-in-default -- npm: a manifest without the field has none
+    ...Object.keys(manifest.dependencies ?? {}),
+    // oxlint-disable-next-line ex-grid/no-stand-in-default -- npm: a manifest without the field has none
+    ...Object.keys(manifest.peerDependencies ?? {}),
+]);
 
 if (local) {
     fs.mkdirSync(path.join(packageDir, 'etc'), { recursive: true });
