@@ -8,8 +8,11 @@ namespace ExGrid.Data.Arrow.Tests;
 
 /// <summary>
 /// Measures writing and reading a million trades (ADR-0065). Never gated (AGENTS.md): it runs only
-/// when asked for, in Release, and prints what it measured —
-/// <c>dotnet test dotnet/tests/ExGrid.Data.Arrow.Tests -c Release -- --explicit only</c>.
+/// when asked for, in a Release build, and prints what it measured:
+/// <code>
+/// dotnet build dotnet/tests/ExGrid.Data.Arrow.Tests -c Release
+/// dotnet dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Release/net10.0/ExGrid.Data.Arrow.Tests.dll -explicit only -showLiveOutput
+/// </code>
 /// </summary>
 public class MeasureTests
 {

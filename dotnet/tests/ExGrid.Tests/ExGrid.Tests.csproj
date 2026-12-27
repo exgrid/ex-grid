@@ -8,11 +8,6 @@
          through the nix store's symlinks and misses the combined runtime. -->
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- Lets `dotnet test` drive the executable instead of VSTest's testhost. -->
-    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-    <!-- A failed test's name and message in `dotnet test`'s output, where CI's log shows them;
-         the summary alone names only the assembly. -->
-    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
     <!-- No native apphost. The one the SDK emitted for net8.0 came from a NuGet
          template stamped with the host ELF interpreter, so it starts under the host
          loader and then dlopens the nix runtime's libcoreclr.so — two glibcs in one
@@ -30,13 +25,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="2.0.3" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
     <!-- A clock a test drives: the live sources gather on one (ADR-0141). -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="9.10.0" />
-    <!-- Coverage for CI (ADR-0041), on the same Microsoft.Testing.Platform 1.6 line
-         xunit.v3 2.0 runs on; the 18.x extensions move to platform 2. Inert unless
-         the coverage switch is passed. -->
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+    <!-- Coverage for CI (ADR-0041), on the major of Microsoft.Testing.Platform that xunit.v3
+         runs on, 2 for both: the two packages move together. Inert unless the coverage
+         switch is passed. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
   </ItemGroup>
 
   <ItemGroup>

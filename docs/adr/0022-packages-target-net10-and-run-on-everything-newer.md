@@ -67,6 +67,11 @@ circuit logs. What stays on `net10.0`: the samples, the tools (`ExGrid.Mcp` amon
 oversight. The user's answer to it, 2026-12-11: the samples stay on the LTS .NET, which is 10 until 12 takes
 over, rather than follow every release. A target leaves when its .NET leaves support, and one is added with its CI, as ADR-0560 section 4 says.)*
 
+*(2026-12-26. **The SDK is the released one.** `global.json` names `11.0.100` and allows no prerelease, and the flake
+carries 11.0.101 with 10.0.405, so a local run executes on the runtimes CI installs, 11.0.1 and 10.0.16, where it had
+11.0.0-rc.1 and 10.0.12. The two SDKs come from an input of their own, `nixpkgs-dotnet`: Node stays where `.node-version`
+holds it, and moves by its own rule.)*
+
 The shipped NuGet packages (`ExGrid`, the integration packages, later `ExSheet`) target
 **`net10.0`, single-target** *(two targets since 2026-12-11, the note above)*. A `net10.0` Razor class library loads into net10 and every newer
 application unchanged — NuGet unifies `Microsoft.AspNetCore.Components.*` to the

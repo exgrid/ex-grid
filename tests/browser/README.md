@@ -252,7 +252,9 @@ doing the scaling. From a WSL2 checkout, only the runner and the browsers need t
 Windows. The DemoHost can stay in WSL: Windows reaches `localhost:5299` through WSL's
 localhost forwarding, and `reuseExistingServer` takes the running host.
 
-1. In WSL: `nix develop -c bash -c 'cd dotnet && dotnet run --project samples/ExGrid.DemoHost --urls http://localhost:5299'`
+1. In WSL: `nix develop -c bash -c 'cd dotnet && dotnet run --property:EnableHotReloadInRuntimeConfigDevFile=false --project samples/ExGrid.DemoHost --urls http://localhost:5299'`
+   (the switch is the config's own, and every host started by hand for this suite needs it: without it the page of a
+   Debug build asks for hot reload settings, and the 404 it gets fails every test by CON-1)
 2. Copy this directory to `<dir>\tests\browser` on a Windows path, and the repository root's
    `node_modules`, where the npm workspace installs this suite's dependencies, to
    `<dir>\node_modules`, without `node_modules/.bin`. Playwright is plain JavaScript, so the

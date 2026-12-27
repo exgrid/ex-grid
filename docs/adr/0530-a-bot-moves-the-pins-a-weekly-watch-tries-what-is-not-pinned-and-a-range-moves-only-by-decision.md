@@ -273,6 +273,11 @@ seen on the hosts, which CI does not run on it.
   does not run under `dotnet test` until `global.json` opts in to it, and `dotnet test` is then called otherwise. **It
   does not reach `dotnet/starters`**, which the solution leaves out, so the Blazor template's MudBlazor moves by hand,
   with the samples'.)*
+  *(2026-12-26. **That group's first major was finished in a pull request of its own**, which takes the place of the
+  bot's (#921): the two versions, the opt-in in `global.json`, and what the new runner does otherwise, CI's coverage and
+  the sign-off's Step 1 ([ADR-0041](./0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s note of that day).
+  The flake's released SDK came with it, because the release candidate's `dotnet test` could not build a project named
+  by a relative path, so `global.json` names a release again, `11.0.100`.)*
 - A new family of npm packages with a peer of its own (a third design system) adds its upstream to
   `upstream.mjs` and its ranges to `check.mjs`; a package that declares a peer no upstream there names
   refuses the package check.

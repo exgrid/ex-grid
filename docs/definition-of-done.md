@@ -1184,21 +1184,29 @@ on `main` that day with `dotnet/tests/ExGrid.Docs.Generator.Tests`, and fourteen
 
 ```sh
 cd dotnet
-rm -rf tests/*/bin/Debug/net10.0/TestResults
-nix develop -c dotnet test ExGrid.slnx \
-  -p:TestingPlatformCommandLineArguments="--report-xunit-trx --report-xunit-trx-filename results.trx --timeout 5m" \
+rm -rf TestResults
+nix develop -c dotnet test --solution ExGrid.slnx \
+  --results-directory-layout per-module --report-xunit-trx --report-xunit-trx-filename results.trx \
+  -- --timeout 5m \
   2>&1 | tee ../verification/<date>/layers-1-2.log
-for trx in tests/*/bin/Debug/net10.0/TestResults/results.trx; do
-  project=${trx#tests/}; cp "$trx" "../verification/<date>/${project%%/*}.trx"
+for trx in TestResults/*/net10.0_*/results.trx; do
+  project=${trx#TestResults/}; cp "$trx" "../verification/<date>/${project%%/*}.trx"
 done
 cd ..
 ```
 
-The suites run on Microsoft.Testing.Platform (xUnit v3 with `TestingPlatformDotnetTestSupport`), so
-VSTest's `--logger trx` does not reach them. The xUnit runner's own TRX report does: its options go
-through `TestingPlatformCommandLineArguments`, as CI passes its coverage options, and each project
-writes `results.trx` into its own `bin/Debug/net10.0/TestResults/`, which the loop copies out under
-the project's name. `--timeout 5m` is ASY-6's bound for each project.
+The suites run on Microsoft.Testing.Platform, which `dotnet test` drives itself (`test.runner` in
+`dotnet/global.json`), so VSTest's `--logger trx` does not reach them. The xUnit runner's own TRX report
+does: with `--results-directory-layout per-module` each project's target writes `results.trx` into a folder of
+its own, `dotnet/TestResults/<project>/<target>_<architecture>/`, and the loop copies `net10.0`'s out under the
+project's name. Without that switch they all write the one `dotnet/TestResults/results.trx`, and one
+project's results are what is left. `--timeout 5m` is ASY-6's bound for each project, and stands after the
+`--`, which hands it to each: before it, it would bound the whole run.
+
+*(2026-12-26: the commands and the paragraph above are xUnit v3 4's, whose runner `dotnet test` no longer drives
+through VSTest's mode
+([ADR-0041](adr/0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s note of that day). What the step asks
+is unchanged.)*
 
 Discharges the Layer 1 and Layer 2 rows of every section — for ExGrid, the Layer 1 rows of FN, FL,
 SR, SL, KB, CP, ERR, ASY, ST-4, and VZ, RR, MEM-1/3/4, ASY, ST-1/2 and the other Layer 2 rows; for the
@@ -1248,9 +1256,10 @@ be that reason. It refuses a test project of `ExGrid.slnx` with no `.trx`, a `.t
 project, and a `.trx` it cannot read whole. The list it holds the run to is written in its code as this
 step names the tests, and a layer-1 test holds the two together and to the tests in the source. It names
 `CsvClockTests`' skip with its reason; the `.trx` does not say the machine, so whoever signs off confirms
-from the run that it was one where `TZ` cannot move the zone. Nor does it read CON-7's count of unobserved
-exceptions, which is read from `layers-1-2.log`. The release workflow does not run Step 1, so it does not read
-the run: the sign-off does.
+from the run that it was one where `TZ` cannot move the zone. *(Since 2026-12-26 it refuses CON-7's unobserved
+exceptions too, whose count was read from `layers-1-2.log` until then: xUnit v3 4 counts what failed outside every
+test in the `.trx`, which is how CON-7's watch fails a suite, and the tool refuses a run that counts any. What each
+was is in the log.)* The release workflow does not run Step 1, so it does not read the run: the sign-off does.
 
 ### Step 3 — Static inspection
 

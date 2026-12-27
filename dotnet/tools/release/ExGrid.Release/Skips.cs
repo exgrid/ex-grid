@@ -37,10 +37,12 @@ public sealed record TrxFile(string Project, string Path, string? Text);
 /// tool's choice). How a TRX shows each was read from a real run of Step 1's command on 2026-10-12: an explicit
 /// test not asked for is <c>outcome="NotRunnable"</c> with no output; a test that skips itself is
 /// <c>outcome="NotExecuted"</c>, its reason in <c>Output/StdOut</c>; a test that ran is <c>Passed</c> or
-/// <c>Failed</c>, and the summary reads <c>Completed</c> whether a test failed or not. Any other outcome is refused, as is a skip whose reason is not the one its test gives.</para>
+/// <c>Failed</c>. Any other outcome is refused, as is a skip whose reason is not the one its test gives. The summary was
+/// read again on 2026-12-26, from xUnit v3 4: it reads <c>Failed</c> where a test failed or something did outside every
+/// test, which it counts as an error, and <c>Completed</c> where neither did.</para>
 /// <para>Never passing silently: a test project of <c>ExGrid.slnx</c> with no <c>.trx</c>, a <c>.trx</c> of no test
-/// project, a file that is not a TRX, one with no result summary, and one whose counters disagree with its
-/// results each refuse the run.</para>
+/// project, a file that is not a TRX, one with no result summary, one whose counters disagree with its results, and
+/// one that counts an error outside its tests, each refuse the run.</para>
 /// <para>Run by the person making the sign-off, as Step 2 (<c>skips --trx verification/&lt;date&gt;</c>). The release
 /// workflow does not call it: it runs no Step 1, and CI's run of layers 1 and 2 writes coverage, not these files.</para>
 /// </summary>
@@ -186,7 +188,7 @@ public static class Skips
                     : "")
                 + " (The Definition of Done's §22 Step 2.)");
         if (report.Admitted)
-            report.Notice($"Step 2: {testCount} tests in {projects.Count} test projects, every one passed or allowed (the Definition of Done's §22 Step 2). CON-7's count of unobserved exceptions is not in the .trx, and is read from layers-1-2.log.");
+            report.Notice($"Step 2: {testCount} tests in {projects.Count} test projects, every one passed or allowed, and no error outside them, where CON-7's watch would show an unobserved exception (the Definition of Done's §22 Step 2).");
     }
 
     // A TRX's results, as (testName, outcome, the output's StdOut); null, refused, when the file cannot be read as
@@ -216,13 +218,15 @@ public static class Skips
         }
         var summary = root.Element(Trx + "ResultSummary");
         var counters = summary?.Element(Trx + "Counters");
-        if (summary is null || counters is null || !int.TryParse((string?)counters.Attribute("total"), out var total))
+        if (summary is null || counters is null
+            || !int.TryParse((string?)counters.Attribute("total"), out var total)
+            || !int.TryParse((string?)counters.Attribute("error"), out var errors))
         {
-            report.Refuse($"{file.Path} has no result summary with its count of tests, so it may have been cut short: a run stopped by its timeout, or a file copied while it was written.", file.Path);
+            report.Refuse($"{file.Path} has no result summary with its counts of tests and of errors, so it may have been cut short: a run stopped by its timeout, or a file copied while it was written.", file.Path);
             return null;
         }
         var results = root.Elements(Trx + "Results").Elements(Trx + "UnitTestResult")
-            .Select(r => ((string?)r.Attribute("testName") ?? "", (string?)r.Attribute("outcome") ?? "", (string?)r.Element(Trx + "Output")?.Element(Trx + "StdOut")))
+            .Select(r => (Test: (string?)r.Attribute("testName") ?? "", Outcome: (string?)r.Attribute("outcome") ?? "", Output: (string?)r.Element(Trx + "Output")?.Element(Trx + "StdOut")))
             .ToList();
         if (results.Count != total)
         {
@@ -234,8 +238,12 @@ public static class Skips
             report.Refuse($"{file.Path} holds no test, and every test project of {Solution} has tests.", file.Path);
             return null;
         }
-        // A run that completed reads Completed, failures or not: a failed test is its own result's outcome.
-        if ((string?)summary.Attribute("outcome") is var outcome && outcome != "Completed")
+        // An error is what failed outside every test: a fixture that threw as its suite ended, which is how CON-7's watch
+        // (UnobservedTaskWatch) fails a suite. Nothing in the results says so.
+        if (errors != 0)
+            report.Refuse($"{file.Path}'s run counts {errors} error{(errors == 1 ? "" : "s")} outside its tests, which is how CON-7's watch fails a suite that left an exception unobserved. layers-1-2.log says what each was (the Definition of Done's §22 Step 2).", file.Path);
+        // A run that reads Failed for a test of its own is a whole run: that test is refused by its name.
+        else if ((string?)summary.Attribute("outcome") is var outcome && outcome != "Completed" && !(outcome == "Failed" && results.Any(r => r.Outcome == "Failed")))
             report.Refuse($"{file.Path}'s run reads '{outcome}', not Completed, so it is not read as a whole run (the Definition of Done's §22 Step 2).", file.Path);
         return results;
     }

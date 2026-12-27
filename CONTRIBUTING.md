@@ -165,7 +165,7 @@ watch the trend in `spikes/render-bench/results/` instead):
 
 ```sh
 nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run compat && npm run build && npm test'
-nix develop -c bash -c 'cd dotnet && dotnet test ExGrid.slnx'
+nix develop -c bash -c 'cd dotnet && dotnet test --solution ExGrid.slnx'
 ```
 
 **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml),

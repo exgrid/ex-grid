@@ -183,7 +183,7 @@ jobs:
 
       - name: Layers 1 and 2
         working-directory: dotnet
-        run: dotnet test ExGrid.slnx --no-build
+        run: dotnet test --solution ExGrid.slnx --no-build
 
       # What each test ran on, read back from what was built, never assumed: its framework and its ASP.NET
       # Core. A project that takes ASP.NET Core as a framework runs the installed runtime's, whatever packages
