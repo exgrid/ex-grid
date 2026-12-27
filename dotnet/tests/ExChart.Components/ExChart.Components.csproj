@@ -28,4 +28,10 @@
     <Compile Include="..\ExGrid.Components\Support\FakeJSStream.cs" Link="Support\FakeJSStream.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The shared cases of a Snapshot read as a Chart Spec's table (ADR-0322): run here against
+         SnapshotChartData and by Vitest against @ex-grid/chart. tests/cases/README.md says what the file holds. -->
+    <None Include="..\..\..\tests\cases\chart-snapshot\**\*" Link="cases\chart-snapshot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

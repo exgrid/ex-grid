@@ -1,0 +1,387 @@
+{
+  "about": "A Snapshot read as a Chart Spec's table (ADR-0322): what ExChart's SnapshotChartData and @ex-grid/chart's snapshotChartData hand out of a file read under a Schema, by the columns' names, or what the tool answers for a spec over it. A date and time is written as a CSV writes one, a decimal and a whole number as text, and a missing value as null. The answers are ExChart's.",
+  "kind": "chartSnapshot",
+  "cases": [
+    {
+      "name": "ADR-0322: a Snapshot of every column kind is read by its columns' names, each value as the chart takes it and a Blank as missing",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-25,APAC,1.30,-4,0.625,false\n2026-12-28,,,,,\n",
+      "table": {
+        "version": "0",
+        "columns": [
+          "Day",
+          "Desk",
+          "Rate",
+          "Deals",
+          "Vol",
+          "Final"
+        ],
+        "rows": 3,
+        "values": {
+          "Day": [
+            "2026-12-24",
+            "2026-12-25",
+            "2026-12-28"
+          ],
+          "Desk": [
+            "EMEA",
+            "APAC",
+            null
+          ],
+          "Rate": [
+            "1.25",
+            "1.3",
+            null
+          ],
+          "Deals": [
+            "3",
+            "-4",
+            null
+          ],
+          "Vol": [
+            0.5,
+            0.625,
+            null
+          ],
+          "Final": [
+            true,
+            false,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0322: decimals over dates are drawn from a file read as it is",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-25,APAC,1.30,-4,0.625,false\n2026-12-28,,,,,\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Rate\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Day\",\"y\":\"Rate\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "Date, 2026-12-24 to 2026-12-28. Left axis, 0 to 1.5. Rate: maximum 1.3 at 2026-12-25. Laid out at 800 by 400 pixels, where no pixel holds more than one point. 1 point is missing, drawn as a gap."
+      }
+    },
+    {
+      "name": "ADR-0322: whole numbers over dates",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-25,APAC,1.30,-4,0.625,false\n2026-12-28,,,,,\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Deals\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Day\",\"y\":\"Deals\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "Date, 2026-12-24 to 2026-12-28. Left axis, -4 to 4. Deals: maximum 3 at 2026-12-24. Laid out at 800 by 400 pixels, where no pixel holds more than one point. 1 point is missing, drawn as a gap."
+      }
+    },
+    {
+      "name": "ADR-0322: doubles over dates",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-25,APAC,1.30,-4,0.625,false\n2026-12-28,,,,,\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Vol\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Day\",\"y\":\"Vol\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "Date, 2026-12-24 to 2026-12-28. Left axis, 0 to 0.8. Vol: maximum 0.625 at 2026-12-25. Laid out at 800 by 400 pixels, where no pixel holds more than one point. 1 point is missing, drawn as a gap."
+      }
+    },
+    {
+      "name": "ADR-0816: a date with a time of day stands at its time",
+      "schema": {
+        "columns": [
+          {
+            "name": "At",
+            "kind": "date"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "csv": "At,Rate\n2026-12-24T09:30:00,1.25\n2026-12-24T16:00:00,1.5\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Rate\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"At\",\"y\":\"Rate\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "Date, 2026-12-24 09:30 to 2026-12-24 16:00. Left axis, 0 to 1.5. Rate: maximum 1.5 at 2026-12-24 16:00. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
+      }
+    },
+    {
+      "name": "ADR-0322: a column of text gives an axis its names",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-24,APAC,1.30,-4,0.625,false\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"labels\"},\"series\":[{\"id\":\"s\",\"name\":\"Deals\",\"kind\":\"amount\",\"data\":\"rates\",\"x\":\"Desk\",\"y\":\"Deals\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "X, EMEA to APAC. Left axis, -4 to 4. Deals: maximum 3 at EMEA, minimum -4 at APAC. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
+      }
+    },
+    {
+      "name": "ADR-0751: a column of true and false says which bars are totals",
+      "schema": {
+        "columns": [
+          {
+            "name": "Step",
+            "kind": "text"
+          },
+          {
+            "name": "Pnl",
+            "kind": "decimal"
+          },
+          {
+            "name": "Total",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Step,Pnl,Total\nOpen,10.5,true\nRates,2.25,false\nClose,12.75,true\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"labels\"},\"series\":[{\"id\":\"s\",\"name\":\"P&L\",\"kind\":\"change\",\"data\":\"rates\",\"x\":\"Step\",\"y\":\"Pnl\",\"total\":\"Total\"}]}",
+      "answer": {
+        "accepted": true,
+        "text": "X, Open to Close. Left axis, 0 to 15. P&L: from 10.5 at Open to 12.75 at Close, largest rise 2.25 at Rates. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
+      }
+    },
+    {
+      "name": "ADR-0320: a column of another kind than the axis is refused by its path, never read as one",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Rate\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Desk\",\"y\":\"Rate\"}]}",
+      "answer": {
+        "accepted": false,
+        "text": "series[0].x: row 1 of \"rates\" holds \"EMEA\", but the axis is dates and needs a date."
+      }
+    },
+    {
+      "name": "ADR-0320: a date where a number is asked for is refused, its ticks never drawn as one",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"numbers\"},\"series\":[{\"id\":\"s\",\"name\":\"Rate\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Day\",\"y\":\"Rate\"}]}",
+      "answer": {
+        "accepted": false,
+        "text": "series[0].x: row 1 of \"rates\" holds \"12/24/2026 00:00:00\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0320: a column the Snapshot does not have is refused by its path",
+      "schema": {
+        "columns": [
+          {
+            "name": "Day",
+            "kind": "date"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          },
+          {
+            "name": "Deals",
+            "kind": "integer"
+          },
+          {
+            "name": "Vol",
+            "kind": "double"
+          },
+          {
+            "name": "Final",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "csv": "Day,Desk,Rate,Deals,Vol,Final\n2026-12-24,EMEA,1.250,3,0.5,true\n2026-12-25,APAC,1.30,-4,0.625,false\n2026-12-28,,,,,\n",
+      "spec": "{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"s\",\"name\":\"Spread\",\"kind\":\"level\",\"data\":\"rates\",\"x\":\"Day\",\"y\":\"Spread\"}]}",
+      "answer": {
+        "accepted": false,
+        "text": "series[0].y: \"rates\" has no column \"Spread\"; its columns are Day, Desk, Rate, Deals, Vol, Final."
+      }
+    }
+  ]
+}

@@ -72,6 +72,8 @@ export type {
 export { surfaceFigures, surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
 export { chartDataOf } from './chart-data';
 export type { ChartData } from './chart-data';
+export { snapshotChartData } from './snapshot-chart-data';
+export type { SnapshotChartData } from './snapshot-chart-data';
 export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, checkChartSpec, readChartSpec, readChartSpecThrough } from './spec';
 export type { ChartPointRows, ChartSourceReading, ChartSpecReadingOptions, ReadChartSpecOptions } from './spec';
 export { chartSourceOver, thinChartData } from './chart-source';
