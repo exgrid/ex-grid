@@ -15,6 +15,8 @@
 #   Layers 1 and 2, then layer 3's Blazor specs on both Blazor hosts. On a .NET the packages target,
 #   CI already runs layers 1 and 2 on every push, and what is new here is the hosts; on a .NET above
 #   every target, a preview, all of it is.
+# - Node's security releases (tools/scripts/node-security.mjs). Node is moved by hand, when one lands, and this is what
+#   says that one has. Nothing is installed or tried.
 #
 # A trial there is nothing to try for is not run, and the plan's summary says why: a family whose
 # newest is what the workspace pins already, an upstream that tags nothing ahead.
@@ -36,6 +38,7 @@ on:
       - .github/workflows/upstream.yml
       - tools/scripts/upstream.mjs
       - tools/scripts/dotnet-trial.mjs
+      - tools/scripts/node-security.mjs
       - tools/scripts/read-json.mjs
 
 permissions:
@@ -51,6 +54,20 @@ env:
   DOTNET_FEED: https://builds.dotnet.microsoft.com/dotnet
 
 jobs:
+  # A job of its own: red beside the trials, it would keep them from being planned.
+  node:
+    name: Node, against its lines' last security releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: node tools/scripts/node-security.mjs
+
   plan:
     name: The trials there are today
     runs-on: ubuntu-24.04

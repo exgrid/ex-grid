@@ -3,16 +3,16 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  # Node from a later nixpkgs than the .NET SDK's: the first with Node 26.12.1, the security release
-  # of 2026-10-21 (CVE-2026-111497 and others), which .node-version names for CI. Its own input, so
-  # moving Node on does not move the SDK with it.
+  # Node, at the version .node-version names for CI: 26.15.1, which carries the security release of 2026-12-07
+  # (26.15.0, seventeen CVEs) and the one before it (26.13.1). Its own input, so moving Node on does not move
+  # the SDK with it.
   inputs.nixpkgs-node = {
-    url = "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1100280.3ec636362e18/nixexprs.tar.xz";
+    url = "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1151249.cdaea047fcab/nixexprs.tar.xz";
     flake = false;
   };
 
-  # The .NET SDKs from a later nixpkgs still, the first pinned here that has SDK 11 as it was released (11.0.101).
-  # Its own input too, so moving the SDK does not move Node, which .node-version names for CI.
+  # The .NET SDKs, from the first nixpkgs pinned here that has SDK 11 as it was released (11.0.101). Its own input
+  # too, so moving the SDK does not move Node: the two name the same nixpkgs today, and each moves alone.
   inputs.nixpkgs-dotnet = {
     url = "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1151249.cdaea047fcab/nixexprs.tar.xz";
     flake = false;
