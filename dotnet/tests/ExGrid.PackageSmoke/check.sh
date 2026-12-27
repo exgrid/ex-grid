@@ -128,6 +128,15 @@ grep -qxF 'staticwebassets/ex-sheet.min.js.map' <<<"$(entries ExSheet)" || fail 
 # ExChart's, bundled as ExChart builds (ADR-0370 section 1).
 grep -qxF 'staticwebassets/ex-chart-core.min.js' <<<"$(entries ExChart)" || fail "ExChart ships no Script Core module"
 grep -qxF 'staticwebassets/ex-chart-core.min.js.map' <<<"$(entries ExChart)" || fail "ExChart ships no source map for its Script Core module"
+# And beside it the script with what a page asks for later and the one both read, each named by the hash of what it holds
+# (ADR-1024): exactly those the scripts name, so that none is missing and none is left of an earlier build.
+chartscript() { unzip -p "$(nupkg ExChart)" "staticwebassets/$1.min.js"; }
+chartnamed() { grep -oE "ex-chart-core-$1-[A-Z0-9]{8}" | sort -u; }
+chartchunk=$(chartscript ex-chart-core | chartnamed chunk)
+chartlater=$(chartscript "$chartchunk" | chartnamed later)
+chartassets=$(grep -E '^staticwebassets/ex-chart-core' <<<"$(entries ExChart)" | sort)
+[ "$chartassets" = "$(printf 'staticwebassets/%s\n' {ex-chart-core,"$chartchunk","$chartlater"}.min.js{,.map} | sort)" ] \
+  || fail "ExChart's scripts are not exactly its Script Core module, the two it loads beside it and their source maps: $chartassets"
 
 # The Wrapper still takes no ExSheet package: the direction is one-way (SH-47).
 if grep -q '<dependency id="ExSheet' <<<"$(group ExGrid.MudBlazor)"; then fail "ExGrid.MudBlazor depends on an ExSheet package"; fi
@@ -227,7 +236,8 @@ sizes=$(
   echo "| A page with | Scripts |"
   echo "|---|---:|"
   loads "a grid" $((gridcore + $(zipped ExGrid ex-grid-core)))
-  loads "a chart" $((base + $(zipped ExChart ex-chart-core)))
+  loads "a chart" $((base + $(zipped ExChart ex-chart-core) + $(zipped ExChart "$chartchunk")))
+  loads "what a chart of a later kind, a drawing tool, a saved file or a surface adds, once" $(zipped ExChart "$chartlater")
   loads "a pivot table" $((gridcore + $(zipped ExPivot ex-pivot)))
   loads "a sheet" $((gridcore + $(zipped ExSheet ex-sheet)))
   loads "a board without a sheet" $((gridcore + $(zipped ExBoard ex-board)))
@@ -285,7 +295,7 @@ utf16() { LC_ALL=C tr -d '\000'; }
 for pair in ExGrid:ex-grid.min.css ExGrid:ex-grid-core.min.js ExGrid.MudBlazor:mud-ex-grid.min.css \
             ExSheet:ex-sheet.min.css ExSheet.MudBlazor:mud-ex-sheet.min.css \
             ExPivot:ex-pivot.min.css ExPivot.MudBlazor:mud-ex-pivot.min.css \
-            ExChart:ex-chart.min.css ExChart.MudBlazor:mud-ex-chart.min.css; do
+            ExChart:ex-chart.min.css ExChart:ex-chart-core.min.js ExChart.MudBlazor:mud-ex-chart.min.css; do
   id=${pair%%:*}; f=${pair#*:}
   packed=$(unzip -p "$feed/$id.$version.nupkg" "staticwebassets/$f" | sha256sum | cut -c1-64)
   served="$app/wwwroot/_content/$id/$f"

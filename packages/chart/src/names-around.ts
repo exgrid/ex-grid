@@ -3,7 +3,7 @@
 import type { Box } from './metrics';
 import { elementAt } from './must';
 import { greatest } from './numbers';
-import type { StageCorner } from './stage-layout';
+import type { StageCorner } from './placed-stages';
 import { wholeWords } from './wrapped-text';
 
 /** How many lines a name takes at most: four would reach the circle. */

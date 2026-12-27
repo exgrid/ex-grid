@@ -580,7 +580,8 @@ nobody had asked for. What that means when writing a test:
   `document` counts as much as one on `Document.prototype` — must be the ones the app booted
   with. Both readings are taken once every stylesheet the document links has loaded — on
   WebAssembly the packages' stylesheets are rendered into the head after the app boots, and a
-  `<link>` joins `document.styleSheets` only when its file has arrived. A difference fails the
+  `<link>` joins `document.styleSheets` only when its file has arrived. The `modulepreload` links
+  that Vite's loader leaves for a module imported late (ADR-1024) are not compared. A difference fails the
   test by name: "nothing left outside the test's own page". What it
   cannot see — a listener on `window` or `document`, a timer or an observer left running, a
   native outside the list — is held by the rule alone.

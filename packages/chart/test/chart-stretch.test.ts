@@ -2,11 +2,15 @@
 // ADR-1022: a chart as wide as its parent. In a DOM emulation the test says what the browser would: when the chart is told a width, what stands
 // until then, that what it then draws is what a chart of that declared width draws, and what a width of nothing comes to. Whether the browser says
 // it, and whether a track narrows again, is layer 3's.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions, ChartRange } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import { defined, elementAt, present } from '../src/must';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 class Observed {
     static readonly all: Observed[] = [];

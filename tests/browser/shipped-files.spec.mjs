@@ -257,8 +257,9 @@ test('ADR-1023: a page with a chart and no grid asks for the first file of the S
     await page.goto('/chart-candles');
     await expect(page.locator('.ex-chart svg').first()).toBeVisible();
 
-    const scripts = asked.map((path) => /^\/_content\/Ex\w+\/(ex-[a-z-]+)\.min[^/]*\.js$/.exec(path)?.[1]).filter((name) => name !== undefined);
-    expect(scripts.sort()).toEqual(['ex-chart-core', 'ex-grid-base']);
+    // The chart's own module is in two files, and a line asks for none of what comes later (ADR-1024).
+    const scripts = asked.map((path) => /^\/_content\/Ex\w+\/(ex-[a-z-]+)(?:-[A-Z0-9]{8})?\.min[^/]*\.js$/.exec(path)?.[1]).filter((name) => name !== undefined);
+    expect(scripts.sort()).toEqual(['ex-chart-core', 'ex-chart-core-chunk', 'ex-grid-base']);
 });
 
 test.describe('ERR-11: each product\'s stylesheet notice', () => {

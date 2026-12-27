@@ -66,8 +66,8 @@ dotnet/src/ExPivot/wwwroot/ex-pivot.min.js.map
 # ExSheet's, bundled from packages/ as ExSheet builds (ADR-0370 section 1)
 dotnet/src/ExSheet/wwwroot/ex-sheet.min.js
 dotnet/src/ExSheet/wwwroot/ex-sheet.min.js.map
-dotnet/src/ExChart/wwwroot/ex-chart-core.min.js
-dotnet/src/ExChart/wwwroot/ex-chart-core.min.js.map
+dotnet/src/ExChart/wwwroot/ex-chart-core*.min.js
+dotnet/src/ExChart/wwwroot/ex-chart-core*.min.js.map
 # ExBoard's, bundled from packages/ as ExBoard builds (ADR-0370 section 1)
 dotnet/src/ExBoard/wwwroot/ex-board.min.js
 dotnet/src/ExBoard/wwwroot/ex-board.min.js.map

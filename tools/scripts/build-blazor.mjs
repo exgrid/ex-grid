@@ -23,9 +23,14 @@
 // module, later-sheet.ts stands in place of the two packages. The module's stamp covers the second script's, and it checks
 // the second's before it uses it.
 //
+// ExChart ships two more files (--later-script, ADR-1024): `ex-chart-core-later-<hash>`, with the parts its Script Core loads
+// when one is first asked for (later-script.mjs), and `ex-chart-core-chunk-<hash>`, which that and the module both read. A name
+// carries the hash of what the file holds, so under it the browser is handed what this build wrote or nothing, and neither needs
+// a stamp. `<name>.files.txt`, beside the stamp, names both and their maps, which the product's build adds to the package.
+//
 // Run from the adapter's workspace, as its `npm run build`, or by the product's build:
 //
-//   node ../../tools/scripts/build-blazor.mjs [--name <module>] [--out <directory>] [--stamp <file>] [--cs <file>] [--namespace <C# namespace>] [--ships-shared] [--over-base] [--later-sheet]
+//   node ../../tools/scripts/build-blazor.mjs [--name <module>] [--out <directory>] [--stamp <file>] [--cs <file>] [--namespace <C# namespace>] [--ships-shared] [--over-base] [--later-sheet] [--later-script]
 //
 // The module and its map go to --out, dist/ unless given; the stamp to --stamp, beside them unless given. The ExGrid
 // build puts the stamp and the constants outside what the package serves.
@@ -34,6 +39,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inOneLaterScript } from './later-script.mjs';
 import { baseName, blazorBuild, scriptName, sharedBundles, sharedCovers, sharedSettings, sharing, takesOnlyListed } from './shared-script.mjs';
 
 const here = process.cwd();
@@ -52,6 +58,7 @@ const csFile = cs === null ? null : path.resolve(cs);
 const shipsShared = process.argv.includes('--ships-shared');
 const overBase = process.argv.includes('--over-base');
 const laterSheet = process.argv.includes('--later-sheet');
+const laterScript = process.argv.includes('--later-script');
 
 /** Where a product's module finds the Shared Script: beside ExGrid's bridge, or in ExGrid's folder of `_content/` from any
  * other package's. */
@@ -65,9 +72,9 @@ const { alias } = common;
 /** The SHA-256 of every source a build reads, in an order that never depends on the file system, by path relative
  * to the workspace and content, after what else the stamp is to cover. */
 async function stampOf(settings, define, covered) {
-    const probe = await build({ ...settings, write: false, metafile: true, define });
+    const probe = await build({ ...settings, splitting: false, write: false, metafile: true, define });
     const inputs = Object.keys(probe.metafile.inputs)
-        .filter(input => !input.startsWith('shared:'))
+        .filter(input => !/^(shared|later):/.test(input))
         .map(input => path.resolve(process.cwd(), input))
         .map(file => [path.relative(workspace, file).split(path.sep).join('/'), file])
         .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -75,12 +82,18 @@ async function stampOf(settings, define, covered) {
     return { stamp: hashOf([...covered, ...sources].join('\n')), count: inputs.length };
 }
 
+/** What the build wrote beside a module it split, by where each file is, and its text. */
+const beside = new Map();
+
 /** Builds one module into `outfile`, its map beside it naming each source by its place in the workspace; answers the
  * shipped text, which must answer `stamp`. */
 async function bundle(settings, outfile, label, stamp, define) {
-    await build({
+    const place = settings.splitting === true
+        ? { outdir: path.dirname(outfile), entryNames: path.basename(outfile, '.js'), chunkNames: `${label}-[name]-[hash].min` } : { outfile };
+    const { metafile } = await build({
         ...settings,
-        outfile,
+        ...place,
+        metafile: true,
         minify: true,
         charset: 'utf8',
         sourcemap: 'linked',
@@ -88,12 +101,17 @@ async function bundle(settings, outfile, label, stamp, define) {
         banner: { js: `/*! ${label}.js sha256:${stamp} - built by tools/scripts/build-blazor.mjs (ADR-0123) from the Script Core's sources */` },
         define,
     });
-    const mapFile = `${outfile}.map`;
-    const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'));
-    map.sources = map.sources.map(source => path.relative(workspace, path.resolve(path.dirname(mapFile), source)).split(path.sep).join('/'));
-    fs.writeFileSync(mapFile, `${JSON.stringify(map)}\n`);
+    for (const output of Object.keys(metafile.outputs).filter(file => file.endsWith('.map'))) {
+        const mapFile = path.resolve(output);
+        const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'));
+        map.sources = map.sources.map(source => path.relative(workspace, path.resolve(path.dirname(mapFile), source)).split(path.sep).join('/'));
+        fs.writeFileSync(mapFile, `${JSON.stringify(map)}\n`);
+        const file = mapFile.slice(0, -'.map'.length);
+        const text = fs.readFileSync(file, 'utf8');
+        takesOnlyListed(text, file, overBase);
+        if (file !== outfile) beside.set(file, text);
+    }
     const shipped = fs.readFileSync(outfile, 'utf8');
-    takesOnlyListed(shipped, outfile, overBase);
     if (!shipped.includes(`"${stamp}"`)) throw new Error(`${outfile} does not answer its stamp; see ADR-0123`);
     return shipped;
 }
@@ -136,18 +154,28 @@ async function sheetScript() {
 }
 
 const sheet = laterSheet ? await sheetScript() : null;
-const settings = { ...common, entryPoints: [path.join(here, 'src/index.ts')], alias: sheet === null ? alias : sheet.alias, plugins: [fromShared, ...(sheet === null ? [] : sheet.plugins)] };
+const settings = { ...common, entryPoints: [path.join(here, 'src/index.ts')], alias: sheet === null ? alias : sheet.alias, plugins: [fromShared, ...(sheet === null ? [] : sheet.plugins), ...(laterScript ? [inOneLaterScript(workspace)] : [])], splitting: laterScript };
 const expected = { EX_SHARED_EXPECTED_SHA256: JSON.stringify(shared.stamp), ...(sheet === null ? {} : sheet.define) };
 const { stamp, count } = await stampOf(settings, { EX_SOURCE_SHA256: '""', ...expected }, [covered, ...(sheet === null ? [] : sheet.covered)]);
 const outfile = path.join(out, `${name}.min.js`);
 const shipped = await bundle(settings, outfile, name, stamp, { EX_SOURCE_SHA256: JSON.stringify(stamp), ...expected });
-const takes = Object.fromEntries(Object.entries(sharedAddresses).map(([part, address]) => [part, shipped.includes(address)]));
+const everything = [shipped, ...beside.values()].join('\n');
+const takes = Object.fromEntries(Object.entries(sharedAddresses).map(([part, address]) => [part, everything.includes(address)]));
 if (!takes.base || takes.script === overBase) throw new Error(`${outfile} takes ${overBase ? 'only the first file' : 'both files'} of the Shared Script, and what was built does not; see ADR-1023`);
 // One that takes the second file and never asks for its stamp would run over another build's.
 if (takes.script && !/\bsharedStamp\b/.test(shipped)) throw new Error(`${outfile} does not ask ${scriptName} for its stamp; see ADR-0411`);
 if (sheet !== null && !shipped.includes(sheet.address)) throw new Error(`${outfile} does not import the script for sheets at ${sheet.address}; see ADR-0803`);
 const version = hashOf(shipped).slice(0, 12);
 fs.mkdirSync(path.dirname(stampFile), { recursive: true });
+if (laterScript) {
+    if (beside.size !== 2) throw new Error(`${outfile} was built with ${[...beside.keys()].join(', ')} beside it, and not with one later script and one file that both read; see ADR-1024`);
+    // What the last build wrote under names that this one gives nothing: its own files, by its own list.
+    const listFile = stampFile.replace(/(\.stamp)?\.json$/, '.files.txt');
+    const written = [...beside.keys()].flatMap(file => [path.basename(file), `${path.basename(file)}.map`]);
+    const last = fs.existsSync(listFile) ? fs.readFileSync(listFile, 'utf8').split('\n') : [];
+    for (const old of last.filter(file => file.startsWith(`${name}-`) && !written.includes(file))) fs.rmSync(path.join(out, path.basename(old)), { force: true });
+    fs.writeFileSync(listFile, `${written.join('\n')}\n`);
+}
 fs.writeFileSync(stampFile, `${JSON.stringify({ stamp, version, shared: { stamp: shared.stamp, version: shared.stamp.slice(0, 12) } })}\n`);
 if (csFile !== null) {
     fs.mkdirSync(path.dirname(csFile), { recursive: true });
@@ -168,5 +196,6 @@ if (csFile !== null) {
     ].join('\n'));
 }
 console.log(`${path.relative(process.cwd(), outfile)}: ${shipped.length} bytes from ${count} sources, version ${version}`);
+for (const [file, text] of beside) console.log(`${path.relative(process.cwd(), file)}: ${text.length} bytes`);
 if (sheet !== null) console.log(sheet.said);
 for (const said of sharedSaid) console.log(said);

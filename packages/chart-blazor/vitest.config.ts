@@ -10,6 +10,7 @@ export default defineConfig({
             '@ex-grid/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
             '@ex-grid/data': fileURLToPath(new URL('../data/src/index.ts', import.meta.url)),
             '@ex-grid/chart': fileURLToPath(new URL('../chart/src/index.ts', import.meta.url)),
+            '@ex-grid/chart-later': fileURLToPath(new URL('../chart/src/dom/late-surface.ts', import.meta.url)),
         },
     },
 });

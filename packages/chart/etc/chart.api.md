@@ -857,6 +857,8 @@ export const chartWordIds: Readonly<{
     oneMoreEvent: "exchart.tooltip.one-more-event";
     moreEvents: "exchart.tooltip.more-events";
     stylesheetNotice: "exchart.notice.stylesheet";
+    partNotLoaded: "exchart.notice.part";
+    notDrawn: "exchart.notice.drawing";
     resetView: "exchart.surface.reset-view";
     contourMap: "exchart.surface.contour-map";
     views: "exchart.surface.views";

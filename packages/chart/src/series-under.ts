@@ -1,6 +1,6 @@
 // Which series a pointer is on, and not merely nearest to (ADR-0931).
 import { elementAt } from './must';
-import { awayFromPiece, type PlacedPolar } from './polar-layout';
+import { awayFromPiece, type PlacedPolar } from './placed-polar';
 import { isInArea, standingIn, type PanelScene, type SeriesPiece } from './scene';
 import type { DrawnPoint } from './series-drawing';
 

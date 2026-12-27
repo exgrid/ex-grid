@@ -140,7 +140,7 @@
             <code>MudChartChrome.Default</code> fills both: MudBlazor's components render in your page's tree, under
             your theme, and the chart places them in the toolbar and in its menu's frame. What a control does runs in
             the browser, so a command, a range typed in Chart Filters and applied, and the axis switch never wait on
-            the circuit, and a file is saved inside the click that asked for it. The downloads are a button group
+            the circuit, and one click saves a file, as the chart stood at the click. The downloads are a button group
             beside the other commands, and Chart Filters' ends are typed in the axis' own writing, a date as
             <code>yyyy-MM-dd</code>, with its time as <code>yyyy-MM-dd HH:mm</code> where the chart has times, or chosen from a list of the categories on a category axis; what the chart cannot
             read is said under them. A Chrome of your own implements <code>ScriptSlots</code> and the
@@ -200,11 +200,42 @@
             place, by name. The component drawing in .NET cannot call it, and refuses such a definition.
         </p>
         <DocsExample Builtin="typeof(ScriptCoreScriptFunctions)" Files="@(["wwwroot/js/chart-formats.js"])" />
+    </DocsSection>
+
+    <DocsSection Title="What a page loads">
         <p>
-            What a chart takes of the grid's core is the first file of the Shared Script the ExGrid package ships,
-            <code>_content/ExGrid/ex-grid-base.min.js</code>, 43 kB gzipped. Every product on the page shares it, and a
-            page with a chart and no grid loads nothing more of the grid. A Content Security Policy that lists the
-            packages' files names it too.
+            <strong>A page loads what its charts need, and nothing has to be declared for it.</strong> What draws every
+            chart along an axis, a pie and a heat map comes with the first chart. What draws a chart with a plot of its own comes when the page
+            first draws one: a map, a gauge, a chart around a middle, a treemap or a sunburst, a Sankey or a chord diagram, a funnel, a
+            tree or a network, a Gantt chart, and Profiles. So do the tools the <a href="exchart/tooltip#drawing-on-the-chart">user draws on a chart</a> with, when a
+            chart first has Sketches or lets the user make them, and what saves a file or shows a table, when one is first asked for.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th>A page with a chart and no grid</th><th>0.7.0</th><th>Loads first</th><th>Loads later, at the most</th></tr></thead>
+            <tbody>
+                <tr><td>React, <code>ExChart</code> from <code>@@ex-grid/chart-react</code></td><td>351 kB</td><td>216 kB</td><td>78 kB, a part of 3 to 13 kB at a time</td></tr>
+                <tr><td>Blazor</td><td>677 kB</td><td>243 kB</td><td>86 kB, once</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            Gzipped. React's are bundled with esbuild and leave React out; Vite, webpack, Rollup and Next.js put the later parts in files
+            of their own without being asked, and a bundler told to write one file puts them all in it. Blazor's are the
+            family's scripts: <code>ex-chart-core.min.js</code> and the two beside it, and the first file of the Shared Script the
+            ExGrid package ships, <code>_content/ExGrid/ex-grid-base.min.js</code>, 43 kB, which every product on the page shares. A 3D surface
+            is one of the later parts there, and in React comes with <code>ExSurface</code> where the page names it.
+        </p>
+        <p>
+            <strong>While its drawing is on the way a chart holds its room.</strong> It is empty and its
+            <code>.ex-chart-stage</code> is marked <code>aria-busy="true"</code>, so a test or a macro waits for that to go before it reads a
+            map. The notes under it come with it. Where a part cannot be loaded, because the server is out of reach or the page
+            was left open while you published a new version, the chart says so under its room with the browser's reason, and asks
+            again with its next update. It says so too when a <code>format</code> of yours fails as such a chart is drawn once its part has
+            come. The page hears of either as an error nobody caught, and the charts of a <code>ChartSync</code> beside it go on.
+        </p>
+        <p>
+            <strong>A Content Security Policy or a proxy that lists the packages' files</strong> names the folder
+            <code>_content/ExChart/</code>, with its closing slash, beside <code>_content/ExGrid/ex-grid-base.min.js</code>: two of ExChart's scripts
+            are named by what they hold, and change their names with it. <code>script-src 'self'</code> covers them all.
         </p>
     </DocsSection>
 

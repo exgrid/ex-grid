@@ -2,7 +2,7 @@
 // ADR-0963: a chart on its way from the values it had to those it has. Whether every frame is a chart of values between the two on the scales of the one it goes to, whatever
 // the chart, and in a DOM emulation with a clock the test holds what is written, when it is over, and who never sees it.
 import { densityText } from '@ex-grid/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { datePosition } from '../src/date-position';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import { drawingParts, type DrawingPart } from '../src/dom/chart-drawing';
@@ -14,7 +14,12 @@ import type { ChartSeriesOptions } from '../src/model';
 import { passage, type ChartMotion } from '../src/motion';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene, yOf, type ChartScene } from '../src/scene';
+import { yOf, type ChartScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
+import { ownDrawingOf, takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const measured = densityText('standard');
 const lineHeight = Math.ceil(measured.fontSizePx * 1.4);
@@ -114,7 +119,7 @@ describe.each(Object.entries(charts))('%s', (_name, { make, view = {} }) => {
                 expect(between.panels.map(p => p.plot)).toEqual(scene.panels.map(p => p.plot));
                 expect(between.panels.map(p => [p.left, p.right])).toEqual(scene.panels.map(p => [p.left, p.right]));
                 expect(between.circles.map(c => [c.x, c.y, c.radius, c.hole])).toEqual(scene.circles.map(c => [c.x, c.y, c.radius, c.hole]));
-                const [own, last] = [between, scene].map(s => drawingParts(s, lineHeight));
+                const [own, last] = [between, scene].map(s => drawingParts(s, lineHeight, ownDrawingOf(to)));
                 const isOnAxes = scene.panels.some(p => p.left !== null);
                 const [clip, ...shown] = [...(isOnAxes ? [] : [null]), ...partsBetween(defined(last, 'the parts of the chart'), defined(own, 'the parts between'), scene, 'own', lineHeight / 2)];
                 expect(shown.map(p => p?.key)).toEqual(last?.map(p => p.key));
@@ -134,7 +139,7 @@ describe.each(Object.entries(charts))('%s', (_name, { make, view = {} }) => {
         const [from, to] = pairOf(make, 2);
         const scene = sceneOf(to, { view });
         const way = present(passage(from, to, view.yScale === 'logarithmic'), 'the way');
-        const at = (share: number): readonly (readonly number[])[] => marksOf(drawingParts(sceneOf(way(share), { view, towards: { definition: to, scene } }), lineHeight)).map(p => placesIn(p.markup));
+        const at = (share: number): readonly (readonly number[])[] => marksOf(drawingParts(sceneOf(way(share), { view, towards: { definition: to, scene } }), lineHeight, ownDrawingOf(to))).map(p => placesIn(p.markup));
         const [near, nearer] = [at(0.4), at(0.4001)];
         // A path of as many places is the same marks; one that crosses zero or the plot's edge has others, and is judged by its picture (layer 3).
         near.forEach((places, i) => {
@@ -224,8 +229,9 @@ describe('what moves', () => {
 describe('the first drawing', () => {
     it('ADR-0963: is uncovered along the axis, every mark in its place, and the frame it stands on is there at once', () => {
         const uncovered = (make: Made, share: number): { readonly outline: string; readonly parts: readonly DrawingPart[]; readonly last: readonly DrawingPart[] } => {
-            const scene = sceneOf(elementAt(pairOf(make, 3), 1));
-            const last = drawingParts(scene, lineHeight);
+            const definition = elementAt(pairOf(make, 3), 1);
+            const scene = sceneOf(definition);
+            const last = drawingParts(scene, lineHeight, ownDrawingOf(definition));
             const [clip, ...parts] = partsUncovered(last, scene, share, 'own', { width: 700, height: 360 });
             return { outline: elementAt(present(/ d="([^"]*)"/.exec(defined(clip, 'the clip').markup), 'its outline'), 1), parts, last };
         };
@@ -335,7 +341,7 @@ describe('the element', () => {
         chart.update({ ...size, definition: third, motion: { duration: 100 } });
         const from = present(passage(first, second, false), 'the way')(0.5);
         const scene = sceneOf(third);
-        const between = drawingParts(sceneOf(present(passage(from, third, false), 'the way on')(0), { towards: { definition: third, scene } }), lineHeight);
+        const between = drawingParts(sceneOf(present(passage(from, third, false), 'the way on')(0), { towards: { definition: third, scene } }), lineHeight, undefined);
         expect(defined(between.find(p => p.key === 'series:a'), 'the bars').markup).toContain(barsIn(root));
         frameAt(200);
         expect(isMoving(root)).toBe(true);
@@ -364,7 +370,7 @@ describe('the element', () => {
         const wide = { width: 900, height: 360 };
         chart.update({ ...wide, definition: second, motion: { duration: 100 } });
         const scene = sceneOf(second, wide);
-        const half = drawingParts(sceneOf(present(passage(first, second, false), 'the way')(0.5), { ...wide, towards: { definition: second, scene } }), lineHeight);
+        const half = drawingParts(sceneOf(present(passage(first, second, false), 'the way')(0.5), { ...wide, towards: { definition: second, scene } }), lineHeight, undefined);
         expect(isMoving(root)).toBe(true);
         expect(defined(half.find(p => p.key === 'series:a'), 'the bars').markup).toContain(barsIn(root));
         const [{ plot }] = [elementAt(scene.panels, 0)];

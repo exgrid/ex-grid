@@ -32,7 +32,8 @@ import { CanvasPen, SurfaceInks, SvgPen } from './surface-pens';
 import { firstRead, slicedNext, steppedTo } from './surface-reading';
 import { SurfaceToolbar, type SurfaceCommand } from './surface-toolbar';
 import { n } from './svg-markup';
-import { drawTable, setText, tableBlock, type TableCell, type TableContent } from './table-block';
+import { setText } from './set-text';
+import { drawTable, tableBlock, type TableCell, type TableContent } from './table-block';
 
 /** What a 3D surface is drawn from, and what it raises. */
 export interface SurfaceOptions {

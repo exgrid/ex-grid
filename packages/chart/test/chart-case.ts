@@ -12,6 +12,7 @@ import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
     AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, MapDrawing, MapOutline, NodeDrawing, PartDrawing, PointLabels, ChartTask, TaskDrawing, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
 } from '../src/model';
+import type { AxisValues, ChartPeriod, ChartPeriodChoice } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
 import { distributionOf, type OutlineRule } from '../src/distributions';
@@ -30,7 +31,8 @@ import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
-import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
+import { legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
 import { thin, thinnedThrough } from '../src/thinning';
 import { decades, fitLabels, horizontalTicks, logSteps, nice, steps, tenor, type AxisStyle } from '../src/ticks';
@@ -44,7 +46,6 @@ import { chartDataOf, type ChartData } from '../src/chart-data';
 import { ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type ChartSpecReading } from '../src/spec';
 import { thinChartData, type ChartSource, type ChartSourceAnswer, type ChartSourceQuery } from '../src/chart-source';
 import { mapOutlines } from '../src/map-outlines';
-import type { AxisValues, ChartPeriod, ChartPeriodChoice } from '../src/model';
 import { answerChartSpec } from '../src/spec-answer';
 
 /** A value as JSON holds it. */

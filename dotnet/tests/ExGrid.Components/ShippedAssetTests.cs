@@ -142,7 +142,7 @@ public class ShippedAssetTests
                 .Select(Path.GetFileName)
                 .Where(name => package != "ExPivot" || name?.StartsWith(PivotScriptModule, StringComparison.Ordinal) != true)
                 .Where(name => package != "ExSheet" || name?.StartsWith(SheetScriptModule, StringComparison.Ordinal) != true)
-                .Where(name => package != "ExChart" || name?.StartsWith(ChartScriptModule, StringComparison.Ordinal) != true)
+                .Where(name => package != "ExChart" || name?.StartsWith(ChartScripts, StringComparison.Ordinal) != true)
                 .Order(StringComparer.Ordinal);
             Assert.Equal(expected, served);
         }
@@ -167,9 +167,10 @@ public class ShippedAssetTests
     /// <summary>ExSheet's, bundled as ExSheet builds and held to its stamp by ExSheet's own tests, as ExPivot's is.</summary>
     private const string SheetScriptModule = "ex-sheet.min.js";
 
-    /// <summary>ExChart's Script Core's module, which ExChart's build bundles the same way; held to its stamp by
-    /// ExChart's own tests.</summary>
-    private const string ChartScriptModule = "ex-chart-core.min.js";
+    /// <summary>What the names of ExChart's scripts begin with: its Script Core's module, which ExChart's build bundles the
+    /// same way, and the two it loads its later parts with, each named by the hash of what it holds (ADR-1024); held to the
+    /// stamp by ExChart's own tests.</summary>
+    private const string ChartScripts = "ex-chart-core";
 
     [Fact] // ADR-0123 / ADR-0350 s7: the bundled module answers the stamp the component is built with, at the version its address carries
     public void The_script_core_module_is_the_one_the_component_was_built_with()

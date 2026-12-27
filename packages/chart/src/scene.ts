@@ -9,7 +9,6 @@ import { momentText } from './day-numbers';
 import { belowZeroNotes, writtenOn } from './back-to-back';
 import { edgesOf } from './bin-edges';
 import { barsOf, isBars, isHeld, lackOf, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
-import { layChord } from './chord-layout';
 import type { ChartDefinition } from './definition';
 import { packedSessions, volumePanelOf } from './definition';
 import { boxesIn, placesTaken, Slots } from './price-boxes';
@@ -20,11 +19,17 @@ import {
 import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowestOutlined, partLines } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
-import type {
-    AppearanceKeys, AxisBreak, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, FlowDrawing, HeatMap, NodeDrawing, PartDrawing, PixelSummary, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook, StageDrawing,
-} from './model';
+import type { AppearanceKeys, AxisBreak, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
+import type { PlacedFlows } from './placed-flows';
+import type { PlacedGauge } from './placed-gauge';
+import type { PlacedMap } from './placed-map';
+import type { PlacedNodes } from './placed-nodes';
+import type { PlacedParts } from './placed-parts';
+import type { PlacedPolar } from './placed-polar';
+import type { PlacedStages } from './placed-stages';
+import type { PlacedTasks } from './placed-tasks';
 import {
     DrawnColumns, labelHeight, labelNotes, labelledPoints, labelledTotals, placeLabels, type AskedLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelSide,
     type LabelToPlace, type PlacedLabel, type Rect,
@@ -39,21 +44,8 @@ import {
 import {
     heatCells, heatColumns, heatKey, heatRows, heatScale, heatStep, isParted, type HeatCell, type HeatKey, type HeatRow, type PlacedHeatMap,
 } from './heat-map';
-import { laySankey, type PlacedFlows } from './flow-layout';
-import { layParts, type PlacedParts } from './part-layout';
-import { layGauge, type PlacedGauge } from './gauge-layout';
-import type { GaugeAsked } from './gauges';
-import { layMap, type PlacedMap } from './map-layout';
-import { layTasks, namesBeside, type PlacedTasks } from './task-layout';
-import { countsDays, heldPositions, isMilestone, planOf, tasksOf, type HeldTasks } from './tasks';
-import { mapColour, type HeldMap } from './maps';
-import { layPolar, type PlacedPolar } from './polar-layout';
-import { layStages, type PlacedStages } from './stage-layout';
-import { layNetwork } from './network-layout';
-import type { PlacedNodes } from './node-layout';
-import { graphOfNodes, hasValues, nodesOf, valueOf } from './nodes';
-import { layTree } from './tree-layout';
-import { bandsOf, dotAt, layProfiles, plotDotRadius, wholeColour, profileNotes, profilesOf, startOfLine, type PlacedProfiles } from './profiles';
+import { countsDays, heldPositions, isMilestone } from './tasks';
+import type { PlacedProfiles } from './profiles';
 import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './round';
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
@@ -578,7 +570,7 @@ export interface SceneOptions {
 // What each chart laid out along an axis took beside its plots, for one that is on its way to it.
 const rooms = new WeakMap<ChartScene, AxisRoom>();
 
-const englishChangeWords: ChangeWords = Object.freeze({ rise: 'Increase', fall: 'Decrease', total: 'Total' });
+export const englishChangeWords: ChangeWords = Object.freeze({ rise: 'Increase', fall: 'Decrease', total: 'Total' });
 
 /** The height in pixels at which `value` stands on `plot`. */
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number {
@@ -658,7 +650,7 @@ const widestBar = 4;
 const [widestShape, besideShapes] = [12, 0.25];
 
 // The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
-const widestNames = 0.4;
+export const widestNames = 0.4;
 
 // And with the groups they stand in (ADR-0755).
 const widestGrouped = 0.5;
@@ -678,7 +670,7 @@ const usualSteps = 5;
 // A candle's body against the width it stands for.
 const bodyShare = 0.7;
 
-type Map1 = (position: number) => number;
+export type Map1 = (position: number) => number;
 
 /** The axis as the viewer switched it, the visible series, the range shown, and the plot's span in pixels and device pixels. */
 export interface Frame {
@@ -722,12 +714,49 @@ interface AxisRange {
     readonly leftOut?: readonly LeftOut[];
 }
 
+/** Lays out a chart whose plot is its kind's own, from `options` with the declared scale in them. */
+export type OwnScene = (definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions) => ChartScene;
+
+const plotKinds = ['profiles', 'parts', 'flows', 'gauge', 'polar', 'map', 'stages', 'nodes', 'tasks'] as const;
+
+/** The kinds of chart whose plot is their own, by what a definition and a scene say each under: what lays them out and draws them is loaded when a chart first is of them (ADR-1024). */
+export type PlotKind = typeof plotKinds[number];
+
+/** Which kind's own the plot of `definition` is, or `undefined` where its series stand on the axes every chart has, in a circle or in a heat map. */
+export function plotKindOf(definition: ChartDefinition): PlotKind | undefined {
+    return plotKinds.find(kind => definition[kind] !== undefined);
+}
+
+/** A legend's entry with the key of `kind`, of a chart with no Change, whose words would be entries of their own. */
+export const entryAs = (kind: SeriesKind, { series }: ChartDefinition, keys: ReadonlyMap<string, string>, lookOf: (s: ChartSeries) => SeriesLook, visible: ReadonlySet<string>) =>
+    ({ item, box }: PlacedItem): readonly LegendEntry[] => {
+        if (item.role !== undefined) {
+            return [];
+        }
+        const key = defined(keys.get(item.series.id), item.series.id);
+        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, unjoined: kind === 'observation', hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
+    };
+
+/** What a chart shows while what lays it out has not come yet (ADR-1024): one panel with nothing in it, of which nothing is drawn or read. */
+export function waitingScene(definition: ChartDefinition, { width, height }: ChartMetrics): ChartScene {
+    const none = Object.freeze([]);
+    return Object.freeze({
+        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null, tasks: null,
+        panels: Object.freeze([Object.freeze({
+            name: elementAt(definition.series, 0).panel, plot: Object.freeze({ x: 0, y: 0, width, height }), left: null, right: null, zeroY: null, legend: none, labels: none, volumeOf: null, series: none,
+            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
+        })]),
+        xTicks: none, xFrom: 0, xTo: 0, notes: none, positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys: none,
+        xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
+    });
+}
+
 /**
  * Lays `definition` out at `metrics`, narrowed by the options' view. `independentScales` lists the panels
  * whose left and right axes the Consumer declared independent (ADR-0251); `legend` says where each panel's
- * legend sits (ADR-0271).
+ * legend sits (ADR-0271). `own` lays out a chart whose plot is its kind's own (`plotKindOf`).
  */
-export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, asked: SceneOptions = {}): ChartScene {
+export function layScene(definition: ChartDefinition, metrics: ChartMetrics, asked: SceneOptions, own: OwnScene | undefined): ChartScene {
     const m = resolveMetrics(metrics);
     // The declared scale is the view's where the page hands none beside it (ADR-0964). A view's `proportional` is the reader's word, which no declaration outranks.
     const options = definition.yScale !== 'logarithmic' || asked.view?.yScale !== undefined ? asked : { ...asked, view: { ...asked.view, yScale: definition.yScale } };
@@ -737,32 +766,9 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, a
     if (definition.heatMap !== undefined) {
         return heatScene(definition, definition.heatMap, m, options);
     }
-    if (definition.profiles !== undefined) {
-        return profileScene(definition, definition.profiles, m, options);
-    }
-    if (definition.parts !== undefined) {
-        return partScene(definition, definition.parts, m, options);
-    }
-    if (definition.flows !== undefined) {
-        return flowScene(definition, definition.flows, m, options);
-    }
-    if (definition.gauge !== undefined) {
-        return gaugeScene(definition, definition.gauge, m, options);
-    }
-    if (definition.polar !== undefined) {
-        return polarScene(definition, definition.polar, m, options);
-    }
-    if (definition.map !== undefined) {
-        return mapScene(definition, definition.map, m, options);
-    }
-    if (definition.stages !== undefined) {
-        return stageScene(definition, definition.stages, m, options);
-    }
-    if (definition.nodes !== undefined) {
-        return nodeScene(definition, definition.nodes, m, options);
-    }
-    if (definition.tasks !== undefined) {
-        return taskScene(definition, definition.tasks, m, options);
+    const kind = plotKindOf(definition);
+    if (kind !== undefined) {
+        return defined(own, `what lays out a chart's ${kind}`)(definition, m, options);
     }
     if (options.towards !== undefined) {
         return layOut(definition, m, options, defined(rooms.get(options.towards.scene), 'the room beside the plots of the chart this one is on its way to')).scene;
@@ -1336,10 +1342,10 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     return { scene, end: Math.max(end, lain !== undefined || named ? 0 : lastTicksRoom(scene.xTicks, scene.xAngle, { start: plotLeft, length: plotWidth }, atRight, m)) };
 }
 
-const repeating = 'Colours repeat: there are more series than colours. The legend and the tooltip name each series.';
+export const repeating = 'Colours repeat: there are more series than colours. The legend and the tooltip name each series.';
 
 // What no longer matches is said, not ignored (ADR-0272).
-const unmatched = (definition: ChartDefinition, hidden: ReadonlySet<string>): string[] =>
+export const unmatched = (definition: ChartDefinition, hidden: ReadonlySet<string>): string[] =>
     [...hidden].filter(k => definition.series.every(s => s.id !== k)).toSorted(ordinal).map(key => `"${key}" is hidden, but no series has that key.`);
 
 // A Stack of shares drawn round (ADR-0902): its legend, and a circle at each name of the axis in what is left of the chart.
@@ -1424,353 +1430,14 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
     });
 }
 
-// A legend's entry with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
-const entryAs = (kind: SeriesKind, { series }: ChartDefinition, keys: ReadonlyMap<string, string>, lookOf: (s: ChartSeries) => SeriesLook, visible: ReadonlySet<string>) =>
-    ({ item, box }: PlacedItem): readonly LegendEntry[] => {
-        if (item.role !== undefined) {
-            return [];
-        }
-        const key = defined(keys.get(item.series.id), item.series.id);
-        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, unjoined: kind === 'observation', hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
-    };
-
-// What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.
-interface Framed {
-    readonly visible: readonly ChartSeries[];
-    readonly lookOf: (s: ChartSeries) => SeriesLook;
-    readonly coloursRepeat: boolean;
-    readonly from: number;
-    readonly to: number;
-    readonly box: Box;
-    readonly legendOf: (kind: SeriesKind) => readonly LegendEntry[];
-    readonly colourKeys: readonly ColourKey[];
-    readonly sizeKeys: readonly SizeKey[];
-}
-
-// What the keys beside a chart with no axis are of, where that is not what its series take from columns, and whether it has a legend.
-interface KeysAsked {
-    readonly keyed: readonly ChartSeries[];
-    readonly hasLegend: boolean;
-}
-
-function framedPieces(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions, asked?: KeysAsked): Framed {
-    const { view = {}, legend = {} } = options;
-    const { position = 'top', align = 'start' } = asked?.hasLegend === false ? {} : legend;
-    const { hidden: hiddenKeys = [] } = view;
-    const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
-    const lookOf = (s: ChartSeries): SeriesLook => defined(looks.get(s.id), `the look of '${s.id}'`);
-    // What it is of is read together, so no range of it is shown, whatever the view asks.
-    const { visible, from, to, plotLeft, plotWidth: within } = frame(definition, m, { hidden: hiddenKeys }, new Set<string>(hiddenKeys), position, englishChangeWords, { left: 0, right: 0, end: 0 });
-    // A key for each column a colour is read from, over the values of every series, where a scatter has one for each series.
-    const keyed = asked !== undefined ? asked.keyed : visible.map((s): ChartSeries => { const colourBy = wholeColour(s, definition.series); return colourBy === undefined ? s : { ...s, colourBy }; })
-        .filter((s, i, all) => all.findIndex(o => o.colourBy?.title === s.colourBy?.title && o.colourBy?.centre === s.colourBy?.centre) === i);
-    const plotWidth = Math.max(1, within + keyColumnWidth(visible, m) - keyColumnWidth(keyed, m));
-    const { lineHeight: lh, padding: pad } = m;
-    const keys = legendKeysOf(definition.series);
-    const items = asked?.hasLegend === false ? [] : legendItems(definition.series, keys, elementAt(definition.series, 0).panel, englishChangeWords);
-    const width = (item: LegendItem): number => legendItemWidth(item, m);
-    const rows = position === 'top' || position === 'bottom' ? legendRows(items, width, plotWidth) : [];
-    const band = rows.length === 0 ? 0 : rows.length * lh + pad / 2;
-    const box: Box = Object.freeze({ x: plotLeft, y: pad + (position === 'top' ? band : 0), width: plotWidth, height: Math.max(1, m.height - 2 * pad - band) });
-    const entries = placeLegend(items, rows, position, align, m, box, position === 'top' ? pad : box.y + box.height + pad / 2, width);
-    const [colourKeys, sizeKeys] = pointKeys(keyed, plotLeft + plotWidth + keyGap(m), box.y, box.height, m);
-    return {
-        visible, lookOf, coloursRepeat, from, to, box, colourKeys: Object.freeze(colourKeys), sizeKeys: Object.freeze(sizeKeys),
-        legendOf: kind => Object.freeze(entries.flatMap(entryAs(kind, definition, keys, lookOf, new Set(visible.map(s => s.id))))),
-    };
-}
-
-// Rows read on several columns (ADR-0949): the legend, and in what is left of the chart a scale for each column or a plot for every two.
-function profileScene(definition: ChartDefinition, drawing: Required<ProfileDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys } = framedPieces(definition, m, options);
-    const { axis } = definition;
-    const { lineHeight: lh, devicePixelRatio: dpr } = m;
-    const { panel } = elementAt(definition.series, 0);
-    const { profiles, plots, notes: unfit } = layProfiles({ axis, drawing, all: definition.series, visible, box, metrics: m });
-    const matrix = drawing.as === 'matrix';
-    const isDrawn = profiles.placed.length > 0;
-
-    const bands = visible.map(s => bandsOf(profiles, s));
-    const pieces = plots.map((plot, i) => visible.map(s => pieceOf(s, lookOf(s), s.name, false, {
-        colourDiverging: s.colourBy?.centre !== undefined,
-        markers: !matrix || !isDrawn ? [] : mergedMarks(profilesOf(s).flatMap((row, point) => {
-            const at = dotAt(profiles, i, plot, row);
-            const colour = elementAt(bands, visible.indexOf(s))(point);
-            return at === null ? [] : [marker(at.x, at.y, colour !== null, { point, radius: plotDotRadius(plot, lh), ...(colour === undefined || colour === null ? {} : { band: colour }) })];
-        }), dpr),
-    })));
-    const marks = matrix
-        ? pieces.flatMap((own, i) => own.flatMap(p => p.markers.map((mk): ChartMark => Object.freeze({ seriesId: p.id, panel: i, x: mk.x, y: mk.y, point: mk.point, count: mk.count }))))
-        : profiles.lines.map((line): ChartMark => Object.freeze({ seriesId: line.seriesId, panel: 0, ...startOfLine(profiles, line), point: line.point, count: line.count }));
-
-    const notes: string[] = [...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...unfit, ...(isDrawn ? profileNotes(profiles, drawing, visible) : [])];
-    if (view.scale === 'logarithmic' || view.yScale === 'logarithmic') {
-        notes.push('Each column stays on a proportional scale of its own.');
-    }
-    if (coloursRepeat) {
-        notes.push(repeating);
-    }
-    const legend = legendOf(matrix ? 'observation' : 'profile');
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null, tasks: null,
-        panels: Object.freeze(plots.map((plot, i) => Object.freeze({
-            // A plot of a matrix is known by its two columns, which are the axis' own names and none twice.
-            name: isDrawn && matrix ? pairName(profiles, i) : panel, plot, left: null, right: null, zeroY: null, legend: i === 0 ? legend : none, labels: none, volumeOf: null,
-            series: Object.freeze(elementAt(pieces, i)), changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        }))),
-        xTicks: none, xFrom: from, xTo: to, notes: Object.freeze(notes), positions: none, scatter: true, marks: Object.freeze(marks), edgeMarks: none, eventStrip: null, logarithmicX: false,
-        colourKeys, sizeKeys, xTitle: axis.title, xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Parts within one another (ADR-0950): the legend, and in what is left of the chart a rectangle or a ring for each.
-function partScene(definition: ChartDefinition, drawing: Required<PartDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys } = framedPieces(definition, m, options);
-    const { parts, notes: said } = layParts({ axis: definition.axis, drawing, all: definition.series, visible, box, metrics: m });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(definition.series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf('part'), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, { colourDiverging: s.colourBy?.centre !== undefined }))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...said, ...(coloursRepeat ? [repeating] : [])]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys, sizeKeys, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Flows between Nodes: the legend, and in what is left of the chart the Nodes in their columns with a band for each flow (ADR-0951), or around a ring (ADR-0953).
-function flowScene(definition: ChartDefinition, drawing: Required<FlowDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { flows, notes: said } = (drawing.as === 'chord' ? layChord : laySankey)({ axis: definition.axis, drawing, all: definition.series, visible, box, metrics: m });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows, stages: null, nodes: null, gauge: null, polar: null, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(definition.series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf('flow'), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...said, ...(coloursRepeat ? [repeating] : [])]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys: none, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Stages one after another (ADR-0952): the legend, and in what is left of the chart a lane for each series with a bar at each stage.
-function stageScene(definition: ChartDefinition, drawing: Required<StageDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { stages, notes: said } = layStages({
-        axis: definition.axis, drawing, visible, box, metrics: m, partedAs: options.towards?.definition.series.filter(s => visible.some(v => v.id === s.id)),
-    });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages, nodes: null, gauge: null, polar: null, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(definition.series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf('stage'), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...said, ...(coloursRepeat ? [repeating] : [])]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys: none, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// A series read on dials (ADR-0959): the legend, and in what is left of the chart a dial for each name, or a ring of one.
-function gaugeScene(definition: ChartDefinition, drawing: GaugeAsked, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { gauge, notes: said } = layGauge({
-        axis: definition.axis, drawing, series: visible[0], lines: definition.referenceLines, box, metrics: m, scaledAs: options.towards?.definition.series.find(s => s.id === visible[0]?.id),
-    });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge, polar: null, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(definition.series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf('amount'), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([
-            ...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...(view.yScale === 'logarithmic' ? ['A gauge has no axis to be logarithmic.'] : []), ...said, ...(coloursRepeat ? [repeating] : []),
-        ]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys: none, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Names around a middle (ADR-0960): the legend, and in what is left of the chart the shapes of Levels, or the bars of Amounts.
-function polarScene(definition: ChartDefinition, drawing: PolarDrawing, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { axis, series, referenceLines } = definition;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { polar, notes: said } = layPolar({
-        axis, drawing, all: series, visible, lines: referenceLines, box, metrics: m, scaledAs: options.towards?.definition.series.filter(s => visible.some(v => v.id === s.id)),
-    });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf(elementAt(series, 0).kind), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([
-            ...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...(view.yScale === 'logarithmic' ? ['The scale around a middle is not logarithmic.'] : []), ...said, ...(coloursRepeat ? [repeating] : []),
-        ]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys: none, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Names on a map (ADR-0961): the colour bar of its Level and the size key of its Amount, a legend where it has both, and in what is left of the chart the map.
-function mapScene(definition: ChartDefinition, drawing: HeldMap, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { axis, series } = definition;
-    const hidden = new Set<string>(view.hidden);
-    const keyed = visibleOf(definition, hidden, legendKeysOf(series)).map((s): ChartSeries => (s.kind === 'level' ? { ...s, colourBy: mapColour(drawing, s) } : { ...s, sizeBy: { title: s.name, values: s.points.map(p => p.y) } }));
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys } = framedPieces(definition, m, options, { keyed, hasLegend: series.length > 1 });
-    const { map, notes: said } = layMap({ axis, drawing, all: series, visible, box, metrics: m });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(series, 0).panel, plot: box, left: null, right: null, zeroY: null, labels: none, volumeOf: null,
-            // A square of its colours stands for the Level, as for Parts coloured from a column.
-            legend: Object.freeze(legendOf('part').map(e => Object.freeze(series.some(s => s.id === e.id && s.kind === 'level') ? { ...e, byColour: true } : { ...e, kind: 'amount' as const }))),
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, { colourDiverging: map.diverging }))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([
-            ...definition.notes, ...unmatched(definition, hidden), ...(view.yScale === 'logarithmic' ? ['A map has no axis to be logarithmic.'] : []), ...said, ...(coloursRepeat ? [repeating] : []),
-        ]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys, sizeKeys, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Nodes and the Edges between them (ADR-0954): the legend, the key of the dots' areas where a network's Nodes have values, and in what is left of the chart a tree or a network.
-function nodeScene(definition: ChartDefinition, drawing: Required<NodeDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {} } = options;
-    const { series } = definition;
-    const { visible, lookOf, coloursRepeat, from, to, box, legendOf, sizeKeys } = framedPieces(definition, m, options, drawing.as === 'network' && hasValues(series) ? { keyed: [areaOf(drawing, series)], hasLegend: true } : undefined);
-    const { nodes, notes: said } = (drawing.as === 'tree' ? layTree : layNetwork)({ drawing, all: series, visible, graph: graphOfNodes(series, drawing), box, metrics: m });
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes, gauge: null, polar: null, map: null, tasks: null,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(series, 0).panel, plot: box, left: null, right: null, zeroY: null, legend: legendOf('node'), labels: none, volumeOf: null,
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
-        })]),
-        xTicks: none, xFrom: from, xTo: to,
-        notes: Object.freeze([...definition.notes, ...unmatched(definition, new Set<string>(view.hidden)), ...said, ...(coloursRepeat ? [repeating] : [])]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: null, logarithmicX: false, colourKeys: none, sizeKeys, xTitle: '', xAngle: 0, xGroups: none, xInset: 0,
-    });
-}
-
-// Tasks in rows down the page, over an axis of dates or numbers (ADR-0962): the legend, what happened above the plot, the rows' names beside it and the axis under it.
-function taskScene(definition: ChartDefinition, drawing: HeldTasks, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
-    const { view = {}, style = {}, legend = {} } = options;
-    const { position = 'top', align = 'start' } = legend;
-    const { scale, yScale, ...shown } = view;
-    const { series } = definition;
-    const { lineHeight: lh, padding: pad } = m;
-    const hidden = new Set<string>(view.hidden);
-    const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
-    const lookOf = (s: ChartSeries): SeriesLook => defined(looks.get(s.id), `the look of '${s.id}'`);
-    const plan = planOf(series, drawing);
-
-    // The names stand beside the plot as a heat map's do, none wider than its share of the chart.
-    const widest = m.width * widestNames;
-    const besides = plan.tasks.length === 0 ? 0 : greatest(namesBeside(plan, lh).map(({ name, indent }) => Math.min(widest, indent + m.textWidth(name))));
-    const { axis, visible, from, to, plotLeft, plotWidth } = frame(definition, m, shown, hidden, position, englishChangeWords, { left: besides === 0 ? 0 : besides + lh / 2, right: 0, end: 0 });
-    // A day is as wide as another, the first and the last whole; by the clock a diamond at either end is whole.
-    const days = countsDays(axis);
-    const hasMilestone = visible.some(s => tasksOf(s).some(isMilestone));
-    const inset = days ? (to > from ? plotWidth / 2 / (to - from + 1) : 0) : hasMilestone ? Math.min(lh * 0.75, plotWidth / 4) : 0;
-    const slots = categorySlots(definition, axis, from, to);
-    const map = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
-    const at: Map1 = days ? x => plotLeft + (x - from + 0.5) / (to - from + 1) * plotWidth : map;
-
-    const keys = legendKeysOf(series);
-    const items = series.length === 1 ? [] : legendItems(series, keys, elementAt(series, 0).panel, englishChangeWords);
-    const width = (item: LegendItem): number => legendItemWidth(item, m);
-    const rows = position === 'top' || position === 'bottom' ? legendRows(items, width, plotWidth) : [];
-    const band = rows.length === 0 ? 0 : rows.length * lh + pad / 2;
-    const under = ticksUnder(axis, style, from, to, new Set(visible.flatMap(heldPositions)), slots, map, map, undefined, { start: plotLeft, length: plotWidth }, m);
-    // The tick of a month or a week stands where its first day begins, as the tasks of that day do, and one of every day in the middle of its own.
-    const ticked = under.ticks.ticks.map(t => t.position);
-    const begins = days && to > from && ticked.every((x, i) => i === 0 || x - elementAt(ticked, i - 1) > 1);
-    const tickAt: Map1 = begins ? x => at(x - 0.5) : map;
-
-    const beyond: number[] = [];
-    const happened = (visible.length === 0 ? [] : definition.eventMarks).flatMap((mark, event): ShownEvent[] => {
-        const stands = standsAt(axis, mark.at);
-        if (stands < from || stands > to) {
-            beyond.push(event);
-            return [];
-        }
-        return [{ event, x: map(stands) }];
-    }).toSorted((a, b) => (a.x === b.x ? a.event - b.event : a.x - b.x));
-    const events = layEvents(happened, definition.eventMarks, { x: plotLeft, width: plotWidth }, lh, m.textWidth, m.height);
-
-    const top = pad + (position === 'top' ? band : 0) + stripHeight(events.rows, lh);
-    const plot: Box = Object.freeze({ x: plotLeft, y: top, width: plotWidth, height: Math.max(1, m.height - pad - under.band - (position === 'bottom' ? band : 0) - top) });
-    const strip = events.rows === 0 ? null : placeStrip(events, definition.eventMarks, plot, plot.y, lh);
-    const { tasks, notes: said } = layTasks({
-        axis, plan, visible, box: plot, beside: { x: plotLeft - besides - lh / 2, width: widest }, from, to, at, metrics: m,
-        grid: Object.freeze([...new Set(ticked.map(days ? x => at(x - 0.5) : map))].filter(x => x > plot.x && x < plot.x + plot.width)),
-    });
-    const entries = placeLegend(items, rows, position, align, m, plot, position === 'top' ? pad : plot.y + plot.height + under.band + pad / 2, width);
-    const none = Object.freeze([]);
-    return Object.freeze({
-        down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null, tasks,
-        panels: Object.freeze([Object.freeze({
-            name: elementAt(series, 0).panel, plot, left: null, right: null, zeroY: null, labels: none, volumeOf: null,
-            legend: Object.freeze(entries.flatMap(entryAs('task', definition, keys, lookOf, new Set(visible.map(s => s.id))))),
-            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, {}))),
-            changeKey: none, totals: none, totalLines: none, referenceLines: none, eventRings: none, eventFrames: none,
-            // One that has no name draws no line, so the lines are as few as the names (ADR-0815).
-            eventStems: Object.freeze((strip === null ? [] : strip.marks).filter(mark => mark.label !== null).map(({ x, y, tone }) => Object.freeze({ x, y1: y, y2: plot.y + plot.height, tone }))),
-        })]),
-        xTicks: Object.freeze(under.ticks.ticks.map(t => Object.freeze([t.position, tickAt(t.position), t.label] as const))),
-        xFrom: from, xTo: to,
-        notes: Object.freeze([
-            ...definition.notes, ...unmatched(definition, hidden),
-            ...(scale === 'categories' || scale === 'logarithmic' ? ['The axis across stays proportional: a task is as long as it takes.'] : []), ...(yScale === 'logarithmic' ? ['The rows of a chart of tasks are on no axis to be logarithmic.'] : []),
-            ...said, ...eventNotes(definition.eventMarks, definition.axis, beyond, [], events.unnamed), ...(coloursRepeat ? [repeating] : []),
-        ]),
-        positions: none, scatter: false, marks: none, edgeMarks: none, eventStrip: strip, logarithmicX: false, colourKeys: none, sizeKeys: none,
-        xTitle: titleOf(axis, undefined, []), xAngle: under.ticks.angle, xGroups: under.groups, xInset: inset,
-    });
-}
-
-// What the area of a network's dots is read on: one key for the values of every series, written as they are where they all are alike.
-function areaOf({ title }: Required<NodeDrawing>, series: readonly ChartSeries[]): ChartSeries {
-    const { formatCode: _, ...first } = elementAt(series, 0);
-    const code = sharedCode(series, first.panel, first.axis);
-    return { ...first, sizeBy: { title, values: series.flatMap(s => nodesOf(s).map(valueOf)) }, ...(code === undefined ? {} : { formatCode: code }) };
-}
-
 /** Whether a chart has no axis its values are read on and is read piece by piece: one of Parts (ADR-0950), of Flows (ADR-0951), of Stages (ADR-0952), of Nodes (ADR-0954), read on dials (ADR-0959), drawn around a middle (ADR-0960), on a map (ADR-0961) or of tasks (ADR-0962). */
 export const isOfPieces = (scene: ChartScene): boolean => scene.tasks !== null || standsAlongNone(scene);
 
+/** Whether a scene has plots to draw on: circles, a heat map, rows on columns, Parts, Flows, Stages, Nodes, dials and names around a middle have none. */
+export const takesSketches = (scene: ChartScene): boolean => scene.round === null && scene.heatMap === null && scene.profiles === null && !isOfPieces(scene);
+
 /** Whether a chart read piece by piece stands along no axis, so that no range of it is narrowed: every one but a chart of tasks (ADR-0962). */
 export const standsAlongNone = ({ parts, flows, stages, nodes, gauge, polar, map }: ChartScene): boolean => parts !== null || flows !== null || stages !== null || nodes !== null || gauge !== null || polar !== null || map !== null;
-
-const pairName = ({ pairs, scales }: PlacedProfiles, panel: number): string => {
-    const [across, up] = elementAt(pairs, panel);
-    return `${elementAt(scales, up).name} by ${elementAt(scales, across).name}`;
-};
 
 // A chart whose series are rows of colours (ADR-0906): their names at its left, the colour bar at its right, and the positions' axis under them.
 function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
@@ -2001,7 +1668,7 @@ export function frameOf(definition: ChartDefinition, metrics: ChartMetrics, view
 
 // The axis as the viewer switched it, the visible series, the range shown, and the plot's span in pixels
 // and in device pixels.
-function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: ChartView, hidden: ReadonlySet<string>, legend: LegendPosition, words: ChangeWords,
+export function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: ChartView, hidden: ReadonlySet<string>, legend: LegendPosition, words: ChangeWords,
     room: AxisRoom): Frame {
     const axis = axisOf(definition, view);
     const keys = legendKeysOf(definition.series);
@@ -2020,7 +1687,7 @@ function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: Chart
         column: { left: legend === 'left' ? column : 0, right: legend === 'right' ? column : 0 } };
 }
 
-const visibleOf = (definition: ChartDefinition, hidden: ReadonlySet<string>, keys: ReadonlyMap<string, string>): readonly ChartSeries[] =>
+export const visibleOf = (definition: ChartDefinition, hidden: ReadonlySet<string>, keys: ReadonlyMap<string, string>): readonly ChartSeries[] =>
     definition.series.filter(s => !hidden.has(s.id) && !hidden.has(defined(keys.get(s.id), s.id)));
 
 // The axis with another scale, or another list of named positions.
@@ -2089,17 +1756,17 @@ function positionsOf(visible: readonly ChartSeries[], from: number, to: number, 
 }
 
 // What a panel's legend holds, in order: an entry for each series, then the key of its Changes' bars (ADR-0751).
-type LegendItem =
+export type LegendItem =
     | { readonly role?: undefined; readonly name: string; readonly series: ChartSeries }
     // Its look is that of `series`, the panel's only Change; a key several Changes share has none.
     | { readonly role: ChangeKeyEntry['role']; readonly name: string; readonly series: ChartSeries | undefined };
 
-interface PlacedItem {
+export interface PlacedItem {
     readonly item: LegendItem;
     readonly box: Box;
 }
 
-function legendItems(all: readonly ChartSeries[], keys: ReadonlyMap<string, string>, panel: string, words: ChangeWords): readonly LegendItem[] {
+export function legendItems(all: readonly ChartSeries[], keys: ReadonlyMap<string, string>, panel: string, words: ChangeWords): readonly LegendItem[] {
     const series = legendSeries(all, keys, panel);
     const items: LegendItem[] = series.map(s => ({ name: legendName(s), series: s }));
     const changes = series.filter(s => s.kind === 'change');
@@ -2111,10 +1778,10 @@ function legendItems(all: readonly ChartSeries[], keys: ReadonlyMap<string, stri
     return [...items, ...roles.map(role => ({ role, name: words[role], series: only }))];
 }
 
-const legendItemWidth = ({ name }: LegendItem, m: ChartMetricsResolved): number => m.lineHeight * 1.5 + m.padding / 2 + m.textWidth(name) + m.padding;
+export const legendItemWidth = ({ name }: LegendItem, m: ChartMetricsResolved): number => m.lineHeight * 1.5 + m.padding / 2 + m.textWidth(name) + m.padding;
 
 // Top and bottom legends wrap their entries into rows the plot's width.
-function legendRows(items: readonly LegendItem[], width: (item: LegendItem) => number, plotWidth: number): LegendItem[][] {
+export function legendRows(items: readonly LegendItem[], width: (item: LegendItem) => number, plotWidth: number): LegendItem[][] {
     const rows: LegendItem[][] = [];
     let used = 0;
     for (const item of items) {
@@ -2131,7 +1798,7 @@ function legendRows(items: readonly LegendItem[], width: (item: LegendItem) => n
     return rows;
 }
 
-function placeLegend(items: readonly LegendItem[], rows: readonly (readonly LegendItem[])[], position: LegendPosition, align: LegendAlign, m: ChartMetricsResolved,
+export function placeLegend(items: readonly LegendItem[], rows: readonly (readonly LegendItem[])[], position: LegendPosition, align: LegendAlign, m: ChartMetricsResolved,
     plot: Box, legendY: number, width: (item: LegendItem) => number, shared?: { readonly above: number; readonly all: number }): readonly PlacedItem[] {
     const lh = m.lineHeight;
     const pad = m.padding;
@@ -2199,7 +1866,7 @@ function usualRoom(m: ChartMetricsResolved): AxisRoom {
 }
 
 // The categories in range, each with its place: evenly spaced, in order, a run of bricks taking one for each (ADR-0943).
-function categorySlots(definition: ChartDefinition, axis: ChartAxis, from: number, to: number): Slots {
+export function categorySlots(definition: ChartDefinition, axis: ChartAxis, from: number, to: number): Slots {
     const positions = axis.values === 'labels' ? axis.labels.map((_, i) => i) : axis.named.map(n => n[0]);
     return new Slots(positions.filter(p => p >= from && p <= to).toSorted(byNumber), axis.packed ? placesTaken(definition.series) : () => 1);
 }
@@ -2244,7 +1911,7 @@ function domain(axis: ChartAxis, visible: readonly ChartSeries[], view: ChartVie
 // Interpolated curves of one panel sharing a colour key are one entry, keyed by the quotes' identity, so no
 // key can name another series; any other series is its own. Two quote series of one colour key are not
 // guessed between: each keeps its entry, as its curves do (spine rule 1).
-function legendKeysOf(all: readonly ChartSeries[]): Map<string, string> {
+export function legendKeysOf(all: readonly ChartSeries[]): Map<string, string> {
     const keys = new Map(all.map(s => [s.id, s.id] as const));
     const groups = new Map<string, ChartSeries[]>();
     for (const s of all) {
@@ -2298,7 +1965,7 @@ interface VerticalAxes {
 
 // The map of the positions' axis, from `start` and `length` pixels long: proportional or logarithmic, or categories evenly
 // spaced and centred in their slots.
-function positionMap(axis: ChartAxis, slots: Slots, from: number, to: number, start: number, length: number, inset: number): Map1 {
+export function positionMap(axis: ChartAxis, slots: Slots, from: number, to: number, start: number, length: number, inset: number): Map1 {
     const span = length - 2 * inset;
     switch (axis.effectiveScale) {
         case 'categories':
@@ -2414,7 +2081,7 @@ interface PositionTicks {
 const groupsBand = (ticks: AxisTicks, levels: number, lineHeight: number): number => ticks.depth + lineHeight / 2 + (ticks.under === undefined ? levels : 1) * groupLevel * lineHeight;
 
 // Those under the plot, which `along` starts and is as long as.
-function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1, tickMap: Map1,
+export function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1, tickMap: Map1,
     sessions: Sessions | undefined, along: { readonly start: number; readonly length: number }, m: ChartMetricsResolved): PositionTicks {
     const lh = m.lineHeight;
     const { angle: asked = 0 } = style;
@@ -2991,7 +2658,7 @@ interface PieceParts {
     readonly areas?: readonly PlacedArea[];
 }
 
-function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
+export function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], bricks = [], period = 'row', volumes = [], whiskers = [], bands = [],
         intervalMeaning = null, colourDiverging = false, edges = [], bars = [], targets = [], boxes = [], spans = [], joins = [], areas = [],
@@ -3869,7 +3536,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
 }
 
-function titleOf(axis: ChartAxis, boxes: PriceBoxes | undefined, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
+export function titleOf(axis: ChartAxis, boxes: PriceBoxes | undefined, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
     let title = axis.title.length > 0 ? axis.title : boxes !== undefined ? (axis.clock === 'day' ? 'Date' : 'Time') : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? (axis.clock === 'day' ? 'Date' : 'Time') : '';
     if (boxes !== undefined) {
         title += boxes.as === 'bricks' ? ' (one place a brick)' : ' (one place a column)';
@@ -3929,7 +3596,7 @@ function union(a: Bounds | undefined, b: Bounds | undefined): Bounds | undefined
 
 // Past the pixels, an Observation's marks centred on one device pixel are one mark, which says how many it
 // stands for (ADR-0290). The first point drawn there names it.
-function mergedMarks(marks: readonly DrawnMarker[], dpr: number): DrawnMarker[] {
+export function mergedMarks(marks: readonly DrawnMarker[], dpr: number): DrawnMarker[] {
     const at = new Map<string, number>();
     const kept: DrawnMarker[] = [];
     for (const mk of marks) {

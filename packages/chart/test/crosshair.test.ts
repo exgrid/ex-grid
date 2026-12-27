@@ -5,7 +5,8 @@ import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition'
 import type { Box, ChartMetrics } from '../src/metrics';
 import type { ChartSeriesOptions } from '../src/model';
 import { elementAt } from '../src/must';
-import { buildScene, yOf, type ChartScene } from '../src/scene';
+import { yOf, type ChartScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 
 const metrics: ChartMetrics = { width: 400, height: 260, lineHeight: 16, textWidth: text => text.length * 8 };
 const level = (id: string, ys: readonly number[], more: Partial<ChartSeriesOptions> = {}): ChartSeriesOptions => ({ id, name: id, kind: 'level', points: ys.map((y, x) => ({ x, y })), ...more });

@@ -7,8 +7,9 @@ import type { ChartToolbarSlotContext } from '../src/dom/chart-chrome';
 import type { ChartOptions, ChartRange } from '../src/dom/chart-element';
 import { ChartSync } from '../src/dom/chart-sync';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
-import type { ChartPeriodChoice } from '../src/model';
+import type { ChartPeriodChoice, ChartTask } from '../src/model';
 import { elementAt } from '../src/must';
+import { takeAllParts } from './taken-parts';
 
 const mounted: ChartHandle[] = [];
 
@@ -53,6 +54,19 @@ const nav = (last: string, options: Partial<ChartDefinitionOptions> = {}, first 
     });
 };
 
+// A value on each weekday, so that a period may begin on a day that has none.
+const weekdays = (last: string, { from = '2026-09-01', corrected = 0 } = {}): ChartDefinition => {
+    const start = Date.parse(from);
+    const days = Array.from({ length: at(last) - at(from) + 1 }, (_, i) => new Date(start + i * 86_400_000)).filter(day => day.getUTCDay() % 6 !== 0);
+    return new ChartDefinition({
+        axis: { values: 'dates', periods: offered },
+        series: [{ id: 'px', name: 'Price', kind: 'level', points: days.map((day, i) => ({ x: at(day.toISOString().slice(0, 10)), y: 100 + i + (i === 60 ? corrected : 0) })) }],
+    });
+};
+
+const work = (...tasks: readonly ChartTask[]): ChartDefinition =>
+    new ChartDefinition({ axis: { values: 'dates', periods: ['1 week', 'all'] }, tasks: {}, series: [{ id: 't', name: 'T', kind: 'task', tasks }] });
+
 const buttons = (root: HTMLElement): HTMLButtonElement[] => [...found(root, '.ex-chart-periods').querySelectorAll('button')];
 const button = (root: HTMLElement, text: string): HTMLButtonElement => {
     const one = buttons(root).find(b => b.textContent === text);
@@ -73,6 +87,8 @@ function edge(root: HTMLElement, across: number): string | null {
     root.dispatchEvent(new PointerEvent('pointerleave'));
     return text;
 }
+// What is written along the axis and where, which its first day decides.
+const along = (root: HTMLElement): string[] => [...found(root, '.ex-chart-stage').querySelectorAll('.ex-chart-svg text')].map(name => `${name.textContent} at ${String(name.getAttribute('x'))}`);
 const shown = (root: HTMLElement): (string | null)[] => [edge(root, 0), edge(root, 1)];
 
 describe('periods', () => {
@@ -121,6 +137,58 @@ describe('periods', () => {
         chart.update({ ...options, definition: nav('2027-02-15') });
         expect([on(root), shown(root), raised]).toEqual([['3M'], ['2026-11-30', '2027-02-15'], []]);
         expect(button(root, '3M').title).toBe('2026-11-30 to 2027-02-15');
+    });
+
+    it('ADR-0939: it begins where it was opened however often the page renders, though the data have no value on its first day', () => {
+        const { root, chart, options } = mount(weekdays('2026-12-11'), { range: { period: '1 week' } });
+        const opened = along(root);
+        // The same definition handed again, then one that ends where the last did, a value of it corrected.
+        chart.update({ ...options });
+        expect(along(root)).toEqual(opened);
+        chart.update({ ...options, definition: weekdays('2026-12-11', { corrected: 0.25 }) });
+        expect(along(root)).toEqual(opened);
+    });
+
+    it('ADR-0939: longer than the data, it begins as early as it may, and there still with the same data handed in again', () => {
+        const { root, chart, options } = mount(weekdays('2026-12-11', { from: '2026-12-07' }), { range: { period: '1 month' } });
+        const opened = along(root);
+        expect(elementAt(opened, 6)).toContain('2026-11-12');
+        chart.update({ ...options });
+        chart.update({ ...options, definition: weekdays('2026-12-11', { from: '2026-12-07' }) });
+        expect(along(root)).toEqual(opened);
+        // What a source answered for it says where it begins.
+        chart.update({ ...options, definition: weekdays('2026-12-11', { from: '2026-11-16' }) });
+        expect(elementAt(along(root), 6)).toContain('2026-11-16');
+    });
+
+    it('ADR-0939, ADR-0962: over tasks it begins where it is counted to while one is under way there, and else with the first of them, a milestone long past being none', async () => {
+        await takeAllParts();
+        const agreed: ChartTask = { name: 'Agreed', from: at('2026-03-01'), to: null, milestone: true };
+        const { root, chart, options } = mount(work(agreed, { name: 'Build', from: at('2026-05-03'), to: at('2026-05-25') }), { range: { period: '1 week' } });
+        expect(button(root, '1W').title).toBe('2026-05-19 to 2026-05-25');
+        const opened = along(root);
+        chart.update({ ...options });
+        expect(along(root)).toEqual(opened);
+        press(root, 'All');
+        press(root, '1W');
+        expect(along(root)).toEqual(opened);
+        expect(button(mount(work(agreed, { name: 'Ship', from: at('2026-05-22'), to: at('2026-05-25') })).root, '1W').title).toBe('2026-05-22 to 2026-05-25');
+    });
+
+    it('ADR-0939, ADR-0344: over data a source thinned it begins as early as it may, opened, rendered again, pressed and in the words of its button', () => {
+        const days = weekdays('2026-12-11');
+        const { points } = elementAt(days.series, 0);
+        const thinned = new ChartDefinition({
+            axis: { values: 'dates', periods: ['1 week', 'all'] },
+            series: [{ id: 'px', name: 'Price', kind: 'level', points: points.map(({ x, y }) => ({ x, y })), thinned: [{ from: at('2026-09-01'), to: at('2026-12-11'), min: 100, max: 180, count: 900 }] }],
+        });
+        const { root, chart, options, raised } = mount(thinned, { range: { period: '1 week' } });
+        const opened = along(root);
+        expect(button(root, '1W').title).toBe('2026-12-05 to 2026-12-11');
+        chart.update({ ...options });
+        press(root, 'All');
+        press(root, '1W');
+        expect([along(root), raised.at(-1)]).toEqual([opened, { period: '1 week', from: at('2026-12-05') }]);
     });
 
     it('ADR-0939: where it began is read again from the period, however old the range handed back is', () => {
@@ -195,6 +263,19 @@ describe('periods', () => {
 });
 
 describe('periods read together', () => {
+    it('ADR-0939: a longer period pressed on one begins on the others where it does there, however often they render before their source has answered', () => {
+        const sync = new ChartSync();
+        // What a source answered for one week, of which the first two days have no value.
+        const week = weekdays('2026-12-11', { from: '2026-12-07' });
+        const [first, second] = [mount(week, { sync, range: { period: '1 week' } }), mount(week, { sync, range: { period: '1 week' } })];
+        press(first.root, '1M');
+        const pressed = along(second.root);
+        expect(second.raised).toEqual([{ period: '1 month', from: at('2026-11-12') }]);
+        second.chart.update({ ...second.options, range: elementAt(second.raised, 0) });
+        expect(along(second.root)).toEqual(pressed);
+        expect(along(first.root)).toEqual(pressed);
+    });
+
     it('ADR-0939: charts of a Chart Sync count a period from the latest end among them, and each raises it for its own page', () => {
         const sync = new ChartSync();
         const [first, second] = [mount(nav('2026-10-15'), { sync }), mount(nav('2026-12-24'), { sync })];

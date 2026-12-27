@@ -2,9 +2,12 @@
 // what waits for what as lines over them. The DOM grows with the names and the labels there is room for, and not with the tasks (CH-3).
 import type { Box } from '../metrics';
 import { elementAt } from '../must';
-import type { SeriesPiece } from '../scene';
+import type { SeriesPiece, ChartScene, PanelScene } from '../scene';
+import { taskScene } from '../scenes/tasks';
 import type { ChosenPoints } from '../selected-points';
-import type { PlacedTask, PlacedTaskGroup, PlacedTaskLink, PlacedTasks } from '../task-layout';
+import type { PlacedTask, PlacedTaskGroup, PlacedTaskLink, PlacedTasks } from '../placed-tasks';
+import { eventStemsMarkup, eventStripMarkup, legendMarkup, underMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
@@ -95,4 +98,29 @@ export const tasksChosenMarkup = ({ tasks }: PlacedTasks, series: readonly Serie
         return held.length === 0 ? '' : tasksMarkup(piece, held);
     }).join('');
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
+};
+
+// The rows' names beside a chart of tasks, the rules between them, and the axis' names under it (ADR-0962).
+const taskAxesMarkup = (tasks: PlacedTasks, { plot }: PanelScene, { xTicks, xGroups, xAngle }: ChartScene, lineHeight: number): string =>
+    taskGridMarkup(tasks) + taskNamesMarkup(tasks) + element('g', [['class', 'ex-chart-axes']], underMarkup(plot, xTicks, xGroups, lineHeight, xAngle));
+
+/** Tasks in rows over an axis of dates or numbers (ADR-0962). */
+export const drawing: OwnDrawing = {
+    scene: taskScene,
+    parts: (scene, lineHeight) => {
+        const tasks = placedIn(scene, 'tasks');
+        return scene.panels.flatMap(panel => [
+            { key: `axes:${panel.name}`, markup: taskAxesMarkup(tasks, panel, scene, lineHeight) },
+            ...(panel.eventStems.length === 0 ? [] : [{ key: `event-stems:${panel.name}`, markup: eventStemsMarkup(panel) }]),
+            { key: `groups:${panel.name}`, markup: taskGroupsMarkup(tasks) },
+            ...panel.series.map(piece => ({ key: `series:${piece.id}`, markup: tasksMarkup(piece, tasks.tasks.filter(task => task.seriesId === piece.id)) })),
+            // Over what is chosen of the bars, as every kind's text is.
+            { key: `links:${panel.name}`, markup: taskLinksMarkup(tasks) },
+            { key: `labels:${panel.name}`, markup: taskLabelsMarkup(tasks) },
+            { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, [], lineHeight) },
+            ...(scene.eventStrip === null ? [] : [{ key: 'events', markup: eventStripMarkup(scene.eventStrip, lineHeight) }]),
+        ]);
+    },
+    chosen: (scene, points) => tasksChosenMarkup(placedIn(scene, 'tasks'), seriesIn(scene), points),
+    guide: (scene, index) => taskGuideMarkup(placedIn(scene, 'tasks'), index),
 };

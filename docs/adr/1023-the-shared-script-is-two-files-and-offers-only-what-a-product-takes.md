@@ -69,3 +69,4 @@ Gzipped, built on 2026-12-27:
   promises what is in it.
 - **A page makes one request more** the first time, beside the one it made.
 - What is left of ExChart's growth is its own module, 278 kB, which holds every kind of chart. That is the next step of #971.
+  *(2026-12-27: taken by [ADR-1024](1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md). A page with a chart alone loads 243 kB.)*

@@ -2,16 +2,16 @@
 // read against the data and not against what is drawn, so a line thinned to its pixels loses none of its points. No event is heard here.
 import { stackOf, standsBeside } from './bars';
 import type { ChartDefinition } from './definition';
-import type { PlacedFlows } from './flow-layout';
+import type { PlacedFlows } from './placed-flows';
 import { endsOf } from './flows';
 import { pointAt } from './held';
 import type { ChartAxis, ChartFlow, ChartNode, ChartPart, ChartProfile, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
-import type { PlacedNodes } from './node-layout';
-import type { PlacedPart } from './part-layout';
-import type { PlacedStage } from './stage-layout';
-import type { PlacedTasks } from './task-layout';
+import type { PlacedNodes } from './placed-nodes';
+import type { PlacedPart } from './placed-parts';
+import type { PlacedStage } from './placed-stages';
+import type { PlacedTasks } from './placed-tasks';
 import type { TaskPlan } from './tasks';
 import { writePath } from './parts';
 import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';

@@ -2,16 +2,20 @@
 // ADR-0959: a series read on dials. Whether every arc is as long as its value and no text stands over another whatever the values, and in a DOM emulation what the
 // pointer, a click and the keys do. How it is laid out, and what is said of it, is the shared cases' (tests/cases/chart/gauges.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
-import { gaugeAt, type GaugeText, type PlacedGauge } from '../src/gauge-layout';
+import { gaugeAt, type GaugeText, type PlacedGauge } from '../src/placed-gauge';
 import type { Box } from '../src/metrics';
 import type { GaugeShape } from '../src/model';
 import { elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

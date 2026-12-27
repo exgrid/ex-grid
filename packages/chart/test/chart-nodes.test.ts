@@ -2,16 +2,20 @@
 // ADR-0954: names that Edges join. Whether a tree and a network are drawn as a reader takes them whatever the names and the Edges, and in a DOM emulation what the
 // pointer, a click and the keys do on both. Where each places its Nodes, and what the files say, is the shared cases' (tests/cases/chart/nodes.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { Box } from '../src/metrics';
 import type { ChartNode, NodeDrawing, NodeEdge } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
-import { middleOfNode, type NodePlace, type NodeText, type PlacedNodes } from '../src/node-layout';
+import { middleOfNode, type NodePlace, type NodeText, type PlacedNodes } from '../src/placed-nodes';
 import { roundHalfToEven } from '../src/numbers';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

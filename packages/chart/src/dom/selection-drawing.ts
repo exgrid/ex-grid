@@ -6,14 +6,11 @@ import type { ChartDefinition } from '../definition';
 import type { PlacedHeatMap } from '../heat-map';
 import { defined, elementAt } from '../must';
 import { lowerBound } from '../numbers';
-import type { ChartSeries } from '../model';
-import { dotAt, profilesOf, type PlacedProfiles } from '../profiles';
 import type { ChartScene, PanelScene, SeriesPiece } from '../scene';
 import { placer, standingStacks, type ChosenPoints, type Place } from '../selected-points';
 import type { StandingStack } from '../stacked-areas';
 import type { DrawnMarker } from '../series-drawing';
 import { breaksMarkup, cellOutline, isByColour, leavesOut, seriesMarkup, slicesMarkup, targetsMarkup } from './chart-drawing';
-import { chosenLinesMarkup } from './profile-drawing';
 import { element, lookClasses, markerPath } from './svg-markup';
 
 /** What is drawn over panel `panel` for the points chosen in it; empty where none of them is shown there. */
@@ -27,26 +24,6 @@ export function selectionMarkup(definition: ChartDefinition, scene: ChartScene, 
         }).join('');
     // A bar drawn again is cut again where the axis leaves a stretch out (ADR-0945).
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn) + (leavesOut(p) ? breaksMarkup(p, lineHeight) : '');
-}
-
-/** The rows chosen of a chart of Profiles, over all its plots (ADR-0949): each row's line, or its dot in every plot, as it was drawn. The stylesheet pales the others. */
-export function rowsChosenMarkup(definition: ChartDefinition, scene: ChartScene, profiles: PlacedProfiles, chosen: ChosenPoints, lineHeight: number, devicePixelRatio: number): string {
-    const [first] = scene.panels;
-    const drawn = first === undefined || profiles.placed.length === 0 ? '' : first.series.map(piece => {
-        const points = chosen.get(piece.id);
-        const s = defined(definition.series.find(own => own.id === piece.id), `the series '${piece.id}'`);
-        return points === undefined ? '' : profiles.as === 'lines' ? chosenLinesMarkup(profiles, s, piece, points, devicePixelRatio)
-            : seriesMarkup({ ...piece, markers: scene.panels.flatMap((panel, i) => dotsOf(profiles, s, panel, i, piece.id, points, devicePixelRatio)) }, first.plot, lineHeight, false);
-    }).join('');
-    return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
-}
-
-function dotsOf(profiles: PlacedProfiles, s: ChartSeries, { series, plot }: PanelScene, panel: number, id: string, chosen: ReadonlySet<number>, devicePixelRatio: number): readonly DrawnMarker[] {
-    const places = [...chosen].flatMap(i => {
-        const at = dotAt(profiles, panel, plot, elementAt(profilesOf(s), i));
-        return at === null ? [] : [{ i, ...at }];
-    });
-    return marksOfPoints(defined(series.find(own => own.id === id), `the series '${id}' in plot ${String(panel)}`), places, devicePixelRatio);
 }
 
 function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: PanelScene, piece: SeriesPiece, chosen: ReadonlySet<number>, standing: StandingStack | undefined,
