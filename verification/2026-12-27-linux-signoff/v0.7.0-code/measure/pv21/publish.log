@@ -1,0 +1,57 @@
+building '/nix/store/dhsh9y80scwsi77wygngiwis9hl7pr2r-nix-shell-env.drv'...
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  Restored /tmp/signoff/old/dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj (in 2.18 sec).
+  Restored /tmp/signoff/old/dotnet/src/ExBoard/ExBoard.csproj (in 2.18 sec).
+  Restored /tmp/signoff/old/dotnet/src/ExSheet/ExSheet.csproj (in 17 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj (in 53 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj (in 22 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj (in 7 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj (in 6 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj (in 51 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExPivot/ExPivot.csproj (in 21 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExGrid/ExGrid.csproj (in 10 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj (in 23 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj (in 13 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExGrid.Data/ExGrid.Data.csproj (in 5 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj (in 9 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExChart/ExChart.csproj (in 16 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExChart.Engine/ExChart.Engine.csproj (in 6 ms).
+  Restored /tmp/signoff/old/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj (in 22 ms).
+  Restored /tmp/signoff/old/dotnet/samples/ExGrid.DemoPages/ExGrid.DemoPages.csproj (in 4.46 sec).
+  Restored /tmp/signoff/old/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj (in 4.9 sec).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/samples/ExGrid.DemoPages/ExGrid.DemoPages.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj::TargetFramework=net10.0]
+  ../../dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js: 64681 bytes from 12 sources, version abd6ff6de5b3
+  ../../dotnet/src/ExGrid/wwwroot/ex-grid-script.min.js: 1310971 bytes from 383 sources, version 5d1f0f85d52b
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+  ExSheet.Engine -> /tmp/signoff/old/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExGrid.Data -> /tmp/signoff/old/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data.Arrow -> /tmp/signoff/old/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExPivot.Engine -> /tmp/signoff/old/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid -> /tmp/signoff/old/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ../../dotnet/src/ExSheet/wwwroot/ex-sheet.min.js: 1163765 bytes from 234 sources, version 3f9e47229ebd
+  ExChart.Engine -> /tmp/signoff/old/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ../../dotnet/src/ExPivot/wwwroot/ex-pivot.min.js: 625276 bytes from 121 sources, version 2f844fe16e35
+  ../../dotnet/src/ExChart/wwwroot/ex-chart-core.min.js: 839938 bytes from 145 sources, version 338c4b7fc86d
+  ExGrid.Data.Xlsx -> /tmp/signoff/old/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExPivot -> /tmp/signoff/old/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExGrid.MudBlazor -> /tmp/signoff/old/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExSheet -> /tmp/signoff/old/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  ExChart -> /tmp/signoff/old/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  ../../dotnet/src/ExBoard/wwwroot/ex-board.min.js: 1871892 bytes from 319 sources, version aad006f17ddf
+  ../../dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js: 1111856 bytes from 230 sources
+  ExSheet.Xlsx -> /tmp/signoff/old/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+  ExBoard -> /tmp/signoff/old/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+  ExSheet.MudBlazor -> /tmp/signoff/old/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+  ExChart.MudBlazor -> /tmp/signoff/old/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+  ExPivot.MudBlazor -> /tmp/signoff/old/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+  ExChart.Showcases -> /tmp/signoff/old/dotnet/samples/ExChart.Showcases/bin/Release/net10.0/ExChart.Showcases.dll
+  ExGrid.DemoPages -> /tmp/signoff/old/dotnet/samples/ExGrid.DemoPages/bin/Release/net10.0/ExGrid.DemoPages.dll
+  ExGrid.DemoHost -> /tmp/signoff/old/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/ExGrid.DemoHost.dll
+  ExGrid.DemoHost (Blazor output) -> /tmp/signoff/old/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/wwwroot
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Optimizing assemblies for size. This process might take a while.
+  Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+  ExGrid.DemoHost -> /tmp/signoff/m-old/hosts/wasm/

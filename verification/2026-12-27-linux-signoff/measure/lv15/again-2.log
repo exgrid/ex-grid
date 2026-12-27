@@ -1,0 +1,35 @@
+node v26.15.1, dotnet 11.0.101
+
+Running 1 test using 1 worker
+
+LV-15 {
+ "rows": 1000000,
+ "load": "1,000,000 trades made in 3,183 ms; GridSource.From took 2,836 ms.",
+ "runs": 12,
+ "appliedMs": {
+  "median": 45,
+  "min": 34,
+  "max": 174
+ },
+ "applyToFrameMs": {
+  "median": 92,
+  "min": 66,
+  "max": 199
+ },
+ "taskStartToFrameMs": {
+  "median": 125,
+  "min": 111,
+  "max": 277
+ },
+ "longestTaskMs": {
+  "median": 66,
+  "min": 0,
+  "max": 236
+ },
+ "gridInTheBatchsFrame": 0,
+ "lastStatus": "Batch 17: 1,000 trades amended, applied in 174 ms.",
+ "against": "PV-21: 0.2 s"
+}
+  ✓  1 [chrome] › measure-live.spec.mjs:93:1 › LV-15: 1,000 changes applied to a million rows on /grid-live-local, from Apply to the frame that shows them @blazor (12.0s)
+
+  1 passed (14.8s)

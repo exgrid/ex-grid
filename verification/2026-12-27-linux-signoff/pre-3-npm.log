@@ -1,0 +1,2976 @@
+node v26.15.1, dotnet 11.0.101
+
+added 294 packages, and audited 333 packages in 13s
+
+41 packages are looking for funding
+  run `npm fund` for details
+
+6 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+> ex-grid@0.0.0 build
+> npm run build -w packages && npm run build -w starters/create
+
+
+> @ex-grid/data@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/data-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/core@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-engine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-chart@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-engine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-xlsx@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/chart-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --ships-shared
+
+dist/ex-grid-core.min.js: 65985 bytes from 12 sources, version f9d9de922a54
+dist/ex-grid-base.min.js: 159552 bytes, the Shared Script's, from 386 sources
+dist/ex-grid-script.min.js: 1000305 bytes, the Shared Script's, from 386 sources
+
+> @ex-grid/pivot-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/pivot-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-pivot
+
+dist/ex-pivot.min.js: 655294 bytes from 124 sources, version a13a53885cc3
+
+> @ex-grid/chart-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-chart-core --over-base --later-script
+
+dist/ex-chart-core.min.js: 30511 bytes from 177 sources, version b8d7cf84e055
+dist/ex-chart-core-later-LW7SWQ4I.min.js: 261067 bytes
+dist/ex-chart-core-chunk-KZ7PJ3OP.min.js: 563425 bytes
+
+> @ex-grid/sheet-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board-react@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/board-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-board --later-sheet
+
+dist/ex-board.min.js: 1917174 bytes from 353 sources, version 59e97f9330c6
+dist/ex-board-sheet.min.js: 1112711 bytes from 230 sources
+
+> @ex-grid/sheet-blazor@0.0.0-dev build
+> node ../../tools/scripts/build-blazor.mjs --name ex-sheet
+
+dist/ex-sheet.min.js: 1165229 bytes from 234 sources, version 0fa607c824a5
+
+> @ex-grid/sheet-mantine@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/sheet-mui@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+Analysis will use the bundled TypeScript version 6.0.3
+
+> @ex-grid/mcp@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+
+> @ex-grid/create@0.0.0-dev build
+> node ../../tools/starters/build.mjs
+
+== pack 0.0.0-smoke.1798378552994
+npm notice
+npm notice package: @ex-grid/data@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.2kB README.md
+npm notice 12.4kB dist/aggregates/aggregation.js
+npm notice 31.1kB dist/aggregates/aggregation.js.map
+npm notice 6.3kB dist/aggregates/decimal-arithmetic.js
+npm notice 17.0kB dist/aggregates/decimal-arithmetic.js.map
+npm notice 21.8kB dist/arrow/columns.js
+npm notice 45.8kB dist/arrow/columns.js.map
+npm notice 5.3kB dist/arrow/flat-writer.js
+npm notice 11.5kB dist/arrow/flat-writer.js.map
+npm notice 4.7kB dist/arrow/flat.js
+npm notice 9.7kB dist/arrow/flat.js.map
+npm notice 7.3kB dist/arrow/ipc.js
+npm notice 16.4kB dist/arrow/ipc.js.map
+npm notice 13.5kB dist/arrow/reader.js
+npm notice 29.2kB dist/arrow/reader.js.map
+npm notice 7.3kB dist/arrow/schema.js
+npm notice 17.1kB dist/arrow/schema.js.map
+npm notice 13.0kB dist/arrow/writer.js
+npm notice 29.1kB dist/arrow/writer.js.map
+npm notice 22.3kB dist/board-input.js
+npm notice 40.9kB dist/board-input.js.map
+npm notice 501B dist/board-refused-error.js
+npm notice 1.1kB dist/board-refused-error.js.map
+npm notice 13.7kB dist/change-batch.js
+npm notice 33.5kB dist/change-batch.js.map
+npm notice 470B dist/compression/broken-compression.js
+npm notice 1.0kB dist/compression/broken-compression.js.map
+npm notice 579B dist/compression/copy-match.js
+npm notice 1.4kB dist/compression/copy-match.js.map
+npm notice 1.3kB dist/compression/gzip.js
+npm notice 3.1kB dist/compression/gzip.js.map
+npm notice 5.0kB dist/compression/lz4.js
+npm notice 9.9kB dist/compression/lz4.js.map
+npm notice 2.2kB dist/compression/snappy.js
+npm notice 4.4kB dist/compression/snappy.js.map
+npm notice 5.5kB dist/compression/xxhash.js
+npm notice 11.9kB dist/compression/xxhash.js.map
+npm notice 19.7kB dist/compression/zstd.js
+npm notice 42.2kB dist/compression/zstd.js.map
+npm notice 15.5kB dist/computed-column.js
+npm notice 36.2kB dist/computed-column.js.map
+npm notice 10.2kB dist/computed-formula.js
+npm notice 24.3kB dist/computed-formula.js.map
+npm notice 4.6kB dist/csv/byte-text-cache.js
+npm notice 9.7kB dist/csv/byte-text-cache.js.map
+npm notice 13.0kB dist/csv/csv-read.js
+npm notice 27.0kB dist/csv/csv-read.js.map
+npm notice 6.8kB dist/csv/csv-records.js
+npm notice 15.9kB dist/csv/csv-records.js.map
+npm notice 10.1kB dist/csv/culture.js
+npm notice 23.3kB dist/csv/culture.js.map
+npm notice 18.4kB dist/csv/date-text.js
+npm notice 38.3kB dist/csv/date-text.js.map
+npm notice 19.5kB dist/csv/field-readers.js
+npm notice 42.1kB dist/csv/field-readers.js.map
+npm notice 8.6kB dist/csv/number-text.js
+npm notice 21.4kB dist/csv/number-text.js.map
+npm notice 11.5kB dist/csv/schema.js
+npm notice 30.4kB dist/csv/schema.js.map
+npm notice 30.1kB dist/csv/suggest.js
+npm notice 70.2kB dist/csv/suggest.js.map
+npm notice 3.4kB dist/csv/text-bytes.js
+npm notice 8.2kB dist/csv/text-bytes.js.map
+npm notice 11.2kB dist/csv/tokenizer.js
+npm notice 23.8kB dist/csv/tokenizer.js.map
+npm notice 3.2kB dist/csv/transcode.js
+npm notice 7.5kB dist/csv/transcode.js.map
+npm notice 11.4kB dist/culture/culture-conventions.js
+npm notice 29.4kB dist/culture/culture-conventions.js.map
+npm notice 80.4kB dist/culture/culture-table.js
+npm notice 130.4kB dist/culture/culture-table.js.map
+npm notice 1.3kB dist/culture/held-culture.js
+npm notice 9.3kB dist/culture/held-culture.js.map
+npm notice 5.6kB dist/dates.js
+npm notice 12.7kB dist/dates.js.map
+npm notice 2.5kB dist/decimal.js
+npm notice 6.5kB dist/decimal.js.map
+npm notice 3.8kB dist/entered-column.js
+npm notice 9.2kB dist/entered-column.js.map
+npm notice 3.7kB dist/export/export-csv.js
+npm notice 9.8kB dist/export/export-csv.js.map
+npm notice 1.0kB dist/export/export-table.js
+npm notice 5.1kB dist/export/export-table.js.map
+npm notice 527B dist/float32.js
+npm notice 1.4kB dist/float32.js.map
+npm notice 2.3kB dist/gzip.js
+npm notice 5.8kB dist/gzip.js.map
+npm notice 87.7kB dist/index.d.ts
+npm notice 3.7kB dist/index.js
+npm notice 5.7kB dist/index.js.map
+npm notice 2.2kB dist/json-numbers.js
+npm notice 5.1kB dist/json-numbers.js.map
+npm notice 9.9kB dist/json-table/column-readers.js
+npm notice 21.3kB dist/json-table/column-readers.js.map
+npm notice 12.3kB dist/json-table/json-read.js
+npm notice 24.8kB dist/json-table/json-read.js.map
+npm notice 6.8kB dist/json-table/scanner.js
+npm notice 13.6kB dist/json-table/scanner.js.map
+npm notice 3.3kB dist/json-table/schema.js
+npm notice 10.0kB dist/json-table/schema.js.map
+npm notice 2.8kB dist/json-write.js
+npm notice 6.9kB dist/json-write.js.map
+npm notice 6.1kB dist/json.js
+npm notice 14.0kB dist/json.js.map
+npm notice 276B dist/must.js
+npm notice 615B dist/must.js.map
+npm notice 1.2kB dist/pacer.js
+npm notice 4.4kB dist/pacer.js.map
+npm notice 20.4kB dist/parquet/columns.js
+npm notice 43.7kB dist/parquet/columns.js.map
+npm notice 11.1kB dist/parquet/encodings.js
+npm notice 25.0kB dist/parquet/encodings.js.map
+npm notice 7.1kB dist/parquet/metadata.js
+npm notice 17.1kB dist/parquet/metadata.js.map
+npm notice 10.4kB dist/parquet/pages.js
+npm notice 22.1kB dist/parquet/pages.js.map
+npm notice 8.7kB dist/parquet/parquet-read.js
+npm notice 19.2kB dist/parquet/parquet-read.js.map
+npm notice 5.2kB dist/parquet/thrift.js
+npm notice 11.4kB dist/parquet/thrift.js.map
+npm notice 4.1kB dist/row-formula.js
+npm notice 9.3kB dist/row-formula.js.map
+npm notice 476B dist/shared/crc32.js
+npm notice 1.6kB dist/shared/crc32.js.map
+npm notice 783B dist/shared/export-headers.js
+npm notice 1.7kB dist/shared/export-headers.js.map
+npm notice 5.7kB dist/shared/export-value.js
+npm notice 13.1kB dist/shared/export-value.js.map
+npm notice 2.7kB dist/shared/invariant.js
+npm notice 7.0kB dist/shared/invariant.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 737B dist/shared/slices.js
+npm notice 1.6kB dist/shared/slices.js.map
+npm notice 1.7kB dist/shared/text-casing.js
+npm notice 4.6kB dist/shared/text-casing.js.map
+npm notice 1.5kB dist/snapshot-error.js
+npm notice 3.8kB dist/snapshot-error.js.map
+npm notice 27.1kB dist/snapshot.js
+npm notice 62.8kB dist/snapshot.js.map
+npm notice 917B dist/typed-reads.js
+npm notice 2.2kB dist/typed-reads.js.map
+npm notice 1.4kB dist/whole-words.js
+npm notice 3.1kB dist/whole-words.js.map
+npm notice 743B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/data
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-data-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 474.1 kB
+npm notice unpacked size: 2.0 MB
+npm notice shasum: a851ca79fd2a8dc79d597031da234fc9de88cc30
+npm notice integrity: sha512-KwBcTgoplBeRN[...]z8pZnhorsi0/w==
+npm notice total files: 146
+npm notice
+npm notice
+npm notice package: @ex-grid/core@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.4kB README.md
+npm notice 2.4kB dist/cells/cell-colour-scale.js
+npm notice 6.0kB dist/cells/cell-colour-scale.js.map
+npm notice 4.7kB dist/cells/cell-drawing.js
+npm notice 13.7kB dist/cells/cell-drawing.js.map
+npm notice 6.3kB dist/cells/cell-sparkline.js
+npm notice 16.4kB dist/cells/cell-sparkline.js.map
+npm notice 924B dist/cells/change-highlight.js
+npm notice 2.9kB dist/cells/change-highlight.js.map
+npm notice 5.0kB dist/cells/display-text.js
+npm notice 13.7kB dist/cells/display-text.js.map
+npm notice 5.0kB dist/cells/edit-intent.js
+npm notice 13.9kB dist/cells/edit-intent.js.map
+npm notice 2.9kB dist/cells/editor-text.js
+npm notice 7.5kB dist/cells/editor-text.js.map
+npm notice 11.7kB dist/cells/grid-ruleset.js
+npm notice 26.9kB dist/cells/grid-ruleset.js.map
+npm notice 5.9kB dist/cells/icon-drawings.js
+npm notice 12.7kB dist/cells/icon-drawings.js.map
+npm notice 5.4kB dist/cells/reference-colouring.js
+npm notice 13.6kB dist/cells/reference-colouring.js.map
+npm notice 2.1kB dist/chrome/column-editor-words.js
+npm notice 3.2kB dist/chrome/column-editor-words.js.map
+npm notice 4.8kB dist/chrome/column-panel-model.js
+npm notice 11.8kB dist/chrome/column-panel-model.js.map
+npm notice 2.3kB dist/chrome/column-panel-words.js
+npm notice 3.5kB dist/chrome/column-panel-words.js.map
+npm notice 962B dist/chrome/column-width-words.js
+npm notice 1.6kB dist/chrome/column-width-words.js.map
+npm notice 8.4kB dist/chrome/command-ids.js
+npm notice 11.1kB dist/chrome/command-ids.js.map
+npm notice 4.9kB dist/chrome/command-labels.js
+npm notice 9.0kB dist/chrome/command-labels.js.map
+npm notice 3.8kB dist/chrome/computed-column-words.js
+npm notice 5.5kB dist/chrome/computed-column-words.js.map
+npm notice 1.4kB dist/chrome/copy-words.js
+npm notice 2.3kB dist/chrome/copy-words.js.map
+npm notice 608B dist/chrome/empty-words.js
+npm notice 1.1kB dist/chrome/empty-words.js.map
+npm notice 1.0kB dist/chrome/error-count-words.js
+npm notice 1.8kB dist/chrome/error-count-words.js.map
+npm notice 263B dist/chrome/filled-words.js
+npm notice 967B dist/chrome/filled-words.js.map
+npm notice 4.5kB dist/chrome/filter-builder-model.js
+npm notice 11.0kB dist/chrome/filter-builder-model.js.map
+npm notice 2.6kB dist/chrome/filter-builder-words.js
+npm notice 4.0kB dist/chrome/filter-builder-words.js.map
+npm notice 6.9kB dist/chrome/filter-panel-choices.js
+npm notice 18.6kB dist/chrome/filter-panel-choices.js.map
+npm notice 13.1kB dist/chrome/filter-panel-model.js
+npm notice 30.0kB dist/chrome/filter-panel-model.js.map
+npm notice 5.7kB dist/chrome/filter-panel-words.js
+npm notice 9.5kB dist/chrome/filter-panel-words.js.map
+npm notice 5.0kB dist/chrome/filter-text.js
+npm notice 12.3kB dist/chrome/filter-text.js.map
+npm notice 6.4kB dist/chrome/find-panel-labels.js
+npm notice 12.4kB dist/chrome/find-panel-labels.js.map
+npm notice 3.8kB dist/chrome/grid-culture.js
+npm notice 9.9kB dist/chrome/grid-culture.js.map
+npm notice 2.0kB dist/chrome/history-words.js
+npm notice 4.6kB dist/chrome/history-words.js.map
+npm notice 35.0kB dist/chrome/japanese-grid-words.js
+npm notice 45.7kB dist/chrome/japanese-grid-words.js.map
+npm notice 1.4kB dist/chrome/mark-words.js
+npm notice 3.0kB dist/chrome/mark-words.js.map
+npm notice 3.5kB dist/chrome/menu-keys.js
+npm notice 11.6kB dist/chrome/menu-keys.js.map
+npm notice 15.4kB dist/chrome/operand-reading.js
+npm notice 38.7kB dist/chrome/operand-reading.js.map
+npm notice 1.9kB dist/chrome/period-condition.js
+npm notice 4.4kB dist/chrome/period-condition.js.map
+npm notice 7.0kB dist/chrome/refusal-words.js
+npm notice 14.7kB dist/chrome/refusal-words.js.map
+npm notice 1.4kB dist/chrome/row-height-words.js
+npm notice 2.2kB dist/chrome/row-height-words.js.map
+npm notice 1.1kB dist/chrome/row-words.js
+npm notice 1.9kB dist/chrome/row-words.js.map
+npm notice 1.0kB dist/chrome/selection-words.js
+npm notice 1.7kB dist/chrome/selection-words.js.map
+npm notice 1.0kB dist/chrome/summary-words.js
+npm notice 2.1kB dist/chrome/summary-words.js.map
+npm notice 674B dist/chrome/typed-value.js
+npm notice 2.7kB dist/chrome/typed-value.js.map
+npm notice 1.3kB dist/clipboard/cell-editable.js
+npm notice 4.1kB dist/clipboard/cell-editable.js.map
+npm notice 904B dist/clipboard/clear-intent.js
+npm notice 2.3kB dist/clipboard/clear-intent.js.map
+npm notice 3.8kB dist/clipboard/clipboard-data.js
+npm notice 13.6kB dist/clipboard/clipboard-data.js.map
+npm notice 8.8kB dist/clipboard/clipboard-parse.js
+npm notice 24.3kB dist/clipboard/clipboard-parse.js.map
+npm notice 8.8kB dist/clipboard/clipboard-rules.js
+npm notice 26.5kB dist/clipboard/clipboard-rules.js.map
+npm notice 6.8kB dist/clipboard/paste-intent.js
+npm notice 11.0kB dist/clipboard/paste-intent.js.map
+npm notice 2.5kB dist/columns/auto-width.js
+npm notice 4.6kB dist/columns/auto-width.js.map
+npm notice 17.0kB dist/columns/cell-text-metrics.js
+npm notice 33.3kB dist/columns/cell-text-metrics.js.map
+npm notice 17.3kB dist/columns/column-geometry.js
+npm notice 30.6kB dist/columns/column-geometry.js.map
+npm notice 4.8kB dist/columns/column-width.js
+npm notice 8.4kB dist/columns/column-width.js.map
+npm notice 7.0kB dist/columns/computed-columns.js
+npm notice 18.0kB dist/columns/computed-columns.js.map
+npm notice 23.0kB dist/columns/default-glyph-widths.js
+npm notice 54.6kB dist/columns/default-glyph-widths.js.map
+npm notice 2.1kB dist/columns/glyph-width-table.js
+npm notice 4.1kB dist/columns/glyph-width-table.js.map
+npm notice 13.9kB dist/columns/header-groups.js
+npm notice 26.5kB dist/columns/header-groups.js.map
+npm notice 3.3kB dist/columns/header-reorder.js
+npm notice 7.9kB dist/columns/header-reorder.js.map
+npm notice 12.1kB dist/columns/measured-font.js
+npm notice 27.5kB dist/columns/measured-font.js.map
+npm notice 1.3kB dist/columns/overflow-rules.js
+npm notice 5.0kB dist/columns/overflow-rules.js.map
+npm notice 8.1kB dist/columns/wrapped-text.js
+npm notice 18.1kB dist/columns/wrapped-text.js.map
+npm notice 380B dist/density-text.js
+npm notice 1.4kB dist/density-text.js.map
+npm notice 644B dist/dom/any-window.js
+npm notice 3.2kB dist/dom/any-window.js.map
+npm notice 10.7kB dist/dom/bar-editing.js
+npm notice 22.1kB dist/dom/bar-editing.js.map
+npm notice 14.7kB dist/dom/browser-reports.js
+npm notice 43.2kB dist/dom/browser-reports.js.map
+npm notice 367B dist/dom/caret-shown.js
+npm notice 1.8kB dist/dom/caret-shown.js.map
+npm notice 2.8kB dist/dom/cell-drawing.js
+npm notice 5.7kB dist/dom/cell-drawing.js.map
+npm notice 1.4kB dist/dom/cell-editing.js
+npm notice 5.2kB dist/dom/cell-editing.js.map
+npm notice 16.8kB dist/dom/cell-editor.js
+npm notice 33.2kB dist/dom/cell-editor.js.map
+npm notice 5.0kB dist/dom/cell-entries.js
+npm notice 9.2kB dist/dom/cell-entries.js.map
+npm notice 18.3kB dist/dom/cell-message.js
+npm notice 37.7kB dist/dom/cell-message.js.map
+npm notice 7.3kB dist/dom/cell-paint.js
+npm notice 24.2kB dist/dom/cell-paint.js.map
+npm notice 24.6kB dist/dom/cell-painter.js
+npm notice 49.6kB dist/dom/cell-painter.js.map
+npm notice 6.1kB dist/dom/cell-places.js
+npm notice 10.4kB dist/dom/cell-places.js.map
+npm notice 3.9kB dist/dom/cell-widths.js
+npm notice 10.5kB dist/dom/cell-widths.js.map
+npm notice 2.7kB dist/dom/chosen-columns.js
+npm notice 5.1kB dist/dom/chosen-columns.js.map
+npm notice 2.9kB dist/dom/clipboard-ledger.js
+npm notice 6.1kB dist/dom/clipboard-ledger.js.map
+npm notice 7.0kB dist/dom/coloured-text.js
+npm notice 13.3kB dist/dom/coloured-text.js.map
+npm notice 2.0kB dist/dom/column-choice.js
+npm notice 6.0kB dist/dom/column-choice.js.map
+npm notice 15.3kB dist/dom/column-drag.js
+npm notice 29.4kB dist/dom/column-drag.js.map
+npm notice 8.9kB dist/dom/column-editor.js
+npm notice 22.8kB dist/dom/column-editor.js.map
+npm notice 2.0kB dist/dom/column-gestures.js
+npm notice 7.2kB dist/dom/column-gestures.js.map
+npm notice 20.0kB dist/dom/column-menu.js
+npm notice 34.7kB dist/dom/column-menu.js.map
+npm notice 14.4kB dist/dom/column-panel.js
+npm notice 29.2kB dist/dom/column-panel.js.map
+npm notice 3.3kB dist/dom/column-styles.js
+npm notice 6.7kB dist/dom/column-styles.js.map
+npm notice 10.3kB dist/dom/column-widths.js
+npm notice 18.7kB dist/dom/column-widths.js.map
+npm notice 6.5kB dist/dom/completion.js
+npm notice 16.1kB dist/dom/completion.js.map
+npm notice 9.6kB dist/dom/computed-column-form.js
+npm notice 20.3kB dist/dom/computed-column-form.js.map
+npm notice 2.2kB dist/dom/consumer-popover.js
+npm notice 5.7kB dist/dom/consumer-popover.js.map
+npm notice 9.7kB dist/dom/context-menu.js
+npm notice 19.9kB dist/dom/context-menu.js.map
+npm notice 4.6kB dist/dom/copied-range.js
+npm notice 9.7kB dist/dom/copied-range.js.map
+npm notice 21.3kB dist/dom/copies.js
+npm notice 42.4kB dist/dom/copies.js.map
+npm notice 4.5kB dist/dom/copy-notice.js
+npm notice 9.8kB dist/dom/copy-notice.js.map
+npm notice 2.0kB dist/dom/create-grid.js
+npm notice 19.6kB dist/dom/create-grid.js.map
+npm notice 8.5kB dist/dom/day-calendar.js
+npm notice 19.0kB dist/dom/day-calendar.js.map
+npm notice 3.4kB dist/dom/edge-scroll.js
+npm notice 7.1kB dist/dom/edge-scroll.js.map
+npm notice 12.9kB dist/dom/edit-commits.js
+npm notice 26.6kB dist/dom/edit-commits.js.map
+npm notice 6.0kB dist/dom/edit-dialogs.js
+npm notice 11.7kB dist/dom/edit-dialogs.js.map
+npm notice 7.1kB dist/dom/edit-history.js
+npm notice 16.1kB dist/dom/edit-history.js.map
+npm notice 4.9kB dist/dom/edit-text.js
+npm notice 9.7kB dist/dom/edit-text.js.map
+npm notice 10.5kB dist/dom/edited-row.js
+npm notice 20.1kB dist/dom/edited-row.js.map
+npm notice 5.2kB dist/dom/editor-keys.js
+npm notice 11.0kB dist/dom/editor-keys.js.map
+npm notice 1.8kB dist/dom/editor-lines.js
+npm notice 5.0kB dist/dom/editor-lines.js.map
+npm notice 12.9kB dist/dom/editor-place.js
+npm notice 24.3kB dist/dom/editor-place.js.map
+npm notice 1.5kB dist/dom/empty-message.js
+npm notice 3.3kB dist/dom/empty-message.js.map
+npm notice 21.7kB dist/dom/entry-help.js
+npm notice 38.9kB dist/dom/entry-help.js.map
+npm notice 5.5kB dist/dom/error-count.js
+npm notice 12.0kB dist/dom/error-count.js.map
+npm notice 4.3kB dist/dom/error-step.js
+npm notice 8.5kB dist/dom/error-step.js.map
+npm notice 13.6kB dist/dom/fill-handle.js
+npm notice 25.2kB dist/dom/fill-handle.js.map
+npm notice 12.1kB dist/dom/filter-bands.js
+npm notice 22.2kB dist/dom/filter-bands.js.map
+npm notice 13.1kB dist/dom/filter-builder.js
+npm notice 27.6kB dist/dom/filter-builder.js.map
+npm notice 13.2kB dist/dom/filter-panel.js
+npm notice 30.3kB dist/dom/filter-panel.js.map
+npm notice 10.6kB dist/dom/filter-row.js
+npm notice 24.8kB dist/dom/filter-row.js.map
+npm notice 7.2kB dist/dom/find-all-list.js
+npm notice 16.0kB dist/dom/find-all-list.js.map
+npm notice 50.1kB dist/dom/find-and-replace.js
+npm notice 97.8kB dist/dom/find-and-replace.js.map
+npm notice 7.5kB dist/dom/find-panel.js
+npm notice 18.9kB dist/dom/find-panel.js.map
+npm notice 3.7kB dist/dom/focus-keys.js
+npm notice 9.1kB dist/dom/focus-keys.js.map
+npm notice 2.3kB dist/dom/font-ledger.js
+npm notice 5.0kB dist/dom/font-ledger.js.map
+npm notice 11.9kB dist/dom/formula-bar.js
+npm notice 29.1kB dist/dom/formula-bar.js.map
+npm notice 27.5kB dist/dom/grid-chrome.js
+npm notice 91.1kB dist/dom/grid-chrome.js.map
+npm notice 13.8kB dist/dom/grid-column.js
+npm notice 45.1kB dist/dom/grid-column.js.map
+npm notice 189B dist/dom/grid-command.js
+npm notice 2.9kB dist/dom/grid-command.js.map
+npm notice 2.7kB dist/dom/grid-copy.js
+npm notice 7.3kB dist/dom/grid-copy.js.map
+npm notice 4.7kB dist/dom/grid-fonts.js
+npm notice 9.2kB dist/dom/grid-fonts.js.map
+npm notice 3.8kB dist/dom/grid-marks.js
+npm notice 8.2kB dist/dom/grid-marks.js.map
+npm notice 959B dist/dom/grid-paste.js
+npm notice 2.5kB dist/dom/grid-paste.js.map
+npm notice 10.3kB dist/dom/grid-presses.js
+npm notice 23.3kB dist/dom/grid-presses.js.map
+npm notice 48.1kB dist/dom/grid-view.js
+npm notice 86.6kB dist/dom/grid-view.js.map
+npm notice 5.1kB dist/dom/group-panel.js
+npm notice 13.0kB dist/dom/group-panel.js.map
+npm notice 3.1kB dist/dom/grouping.js
+npm notice 6.0kB dist/dom/grouping.js.map
+npm notice 21.0kB dist/dom/header-band.js
+npm notice 45.0kB dist/dom/header-band.js.map
+npm notice 1.1kB dist/dom/header-button.js
+npm notice 4.0kB dist/dom/header-button.js.map
+npm notice 3.4kB dist/dom/header-controls.js
+npm notice 6.6kB dist/dom/header-controls.js.map
+npm notice 6.3kB dist/dom/header-presses.js
+npm notice 14.3kB dist/dom/header-presses.js.map
+npm notice 10.9kB dist/dom/heading-drag.js
+npm notice 19.3kB dist/dom/heading-drag.js.map
+npm notice 10.9kB dist/dom/held-inputs.js
+npm notice 22.0kB dist/dom/held-inputs.js.map
+npm notice 3.0kB dist/dom/held-row-commands.js
+npm notice 6.3kB dist/dom/held-row-commands.js.map
+npm notice 2.9kB dist/dom/held-text-commit.js
+npm notice 7.1kB dist/dom/held-text-commit.js.map
+npm notice 1.4kB dist/dom/highlight-timer.js
+npm notice 3.6kB dist/dom/highlight-timer.js.map
+npm notice 6.4kB dist/dom/history-steps.js
+npm notice 12.7kB dist/dom/history-steps.js.map
+npm notice 1.5kB dist/dom/hover-band.js
+npm notice 3.0kB dist/dom/hover-band.js.map
+npm notice 163B dist/dom/ime-key.js
+npm notice 723B dist/dom/ime-key.js.map
+npm notice 15.2kB dist/dom/input-order.js
+npm notice 28.4kB dist/dom/input-order.js.map
+npm notice 1.9kB dist/dom/input-root.js
+npm notice 4.8kB dist/dom/input-root.js.map
+npm notice 10.2kB dist/dom/kept-selection.js
+npm notice 21.7kB dist/dom/kept-selection.js.map
+npm notice 5.2kB dist/dom/key-moves.js
+npm notice 12.7kB dist/dom/key-moves.js.map
+npm notice 8.1kB dist/dom/keyboard-field.js
+npm notice 14.9kB dist/dom/keyboard-field.js.map
+npm notice 7.7kB dist/dom/keyboard-place.js
+npm notice 13.5kB dist/dom/keyboard-place.js.map
+npm notice 1.4kB dist/dom/keyboard-target.js
+npm notice 3.2kB dist/dom/keyboard-target.js.map
+npm notice 2.8kB dist/dom/layout-told.js
+npm notice 5.4kB dist/dom/layout-told.js.map
+npm notice 6.8kB dist/dom/live-region.js
+npm notice 12.1kB dist/dom/live-region.js.map
+npm notice 9.3kB dist/dom/mark-presses.js
+npm notice 15.6kB dist/dom/mark-presses.js.map
+npm notice 10.6kB dist/dom/menu-popover.js
+npm notice 26.0kB dist/dom/menu-popover.js.map
+npm notice 2.4kB dist/dom/merged-paint.js
+npm notice 6.7kB dist/dom/merged-paint.js.map
+npm notice 316B dist/dom/open-edit.js
+npm notice 8.2kB dist/dom/open-edit.js.map
+npm notice 15.2kB dist/dom/outside-pointing.js
+npm notice 28.3kB dist/dom/outside-pointing.js.map
+npm notice 6.7kB dist/dom/overhang.js
+npm notice 17.6kB dist/dom/overhang.js.map
+npm notice 3.4kB dist/dom/own-styles.js
+npm notice 7.7kB dist/dom/own-styles.js.map
+npm notice 4.8kB dist/dom/pager.js
+npm notice 9.1kB dist/dom/pager.js.map
+npm notice 2.6kB dist/dom/painted-cells.js
+npm notice 4.9kB dist/dom/painted-cells.js.map
+npm notice 6.7kB dist/dom/pastes.js
+npm notice 13.5kB dist/dom/pastes.js.map
+npm notice 14.0kB dist/dom/pending-commit.js
+npm notice 40.5kB dist/dom/pending-commit.js.map
+npm notice 2.3kB dist/dom/period-turns.js
+npm notice 4.9kB dist/dom/period-turns.js.map
+npm notice 8.2kB dist/dom/placed-works.js
+npm notice 17.3kB dist/dom/placed-works.js.map
+npm notice 2.8kB dist/dom/point-mode.js
+npm notice 8.7kB dist/dom/point-mode.js.map
+npm notice 3.4kB dist/dom/pointed-at.js
+npm notice 11.8kB dist/dom/pointed-at.js.map
+npm notice 4.6kB dist/dom/pointer-place.js
+npm notice 8.2kB dist/dom/pointer-place.js.map
+npm notice 21.0kB dist/dom/pointing.js
+npm notice 38.9kB dist/dom/pointing.js.map
+npm notice 15.0kB dist/dom/popovers.js
+npm notice 31.2kB dist/dom/popovers.js.map
+npm notice 4.9kB dist/dom/pressed-rows.js
+npm notice 9.2kB dist/dom/pressed-rows.js.map
+npm notice 10.9kB dist/dom/reference-drag.js
+npm notice 21.7kB dist/dom/reference-drag.js.map
+npm notice 5.9kB dist/dom/reference-outlines.js
+npm notice 14.0kB dist/dom/reference-outlines.js.map
+npm notice 7.0kB dist/dom/reference-text.js
+npm notice 15.2kB dist/dom/reference-text.js.map
+npm notice 1.4kB dist/dom/reload-notices.js
+npm notice 3.0kB dist/dom/reload-notices.js.map
+npm notice 3.0kB dist/dom/repeated-values.js
+npm notice 7.7kB dist/dom/repeated-values.js.map
+npm notice 12.5kB dist/dom/reveals.js
+npm notice 25.5kB dist/dom/reveals.js.map
+npm notice 16.9kB dist/dom/root-keys.js
+npm notice 36.7kB dist/dom/root-keys.js.map
+npm notice 12.5kB dist/dom/root-painter.js
+npm notice 23.5kB dist/dom/root-painter.js.map
+npm notice 7.0kB dist/dom/row-bands.js
+npm notice 15.1kB dist/dom/row-bands.js.map
+npm notice 25.7kB dist/dom/row-buttons.js
+npm notice 46.8kB dist/dom/row-buttons.js.map
+npm notice 6.2kB dist/dom/row-edits.js
+npm notice 12.3kB dist/dom/row-edits.js.map
+npm notice 11.7kB dist/dom/row-fitting.js
+npm notice 26.1kB dist/dom/row-fitting.js.map
+npm notice 521B dist/dom/row-gestures.js
+npm notice 2.9kB dist/dom/row-gestures.js.map
+npm notice 5.5kB dist/dom/row-headings.js
+npm notice 9.5kB dist/dom/row-headings.js.map
+npm notice 1.1kB dist/dom/row-paint.js
+npm notice 7.4kB dist/dom/row-paint.js.map
+npm notice 27.3kB dist/dom/row-painter.js
+npm notice 53.9kB dist/dom/row-painter.js.map
+npm notice 3.3kB dist/dom/row-panel-keyboard.js
+npm notice 6.3kB dist/dom/row-panel-keyboard.js.map
+npm notice 7.0kB dist/dom/row-panel-slots.js
+npm notice 16.9kB dist/dom/row-panel-slots.js.map
+npm notice 7.9kB dist/dom/row-resize.js
+npm notice 14.9kB dist/dom/row-resize.js.map
+npm notice 2.6kB dist/dom/row-toggles.js
+npm notice 5.4kB dist/dom/row-toggles.js.map
+npm notice 4.7kB dist/dom/rows-asked.js
+npm notice 9.4kB dist/dom/rows-asked.js.map
+npm notice 2.2kB dist/dom/rows-in-hand.js
+npm notice 4.4kB dist/dom/rows-in-hand.js.map
+npm notice 4.0kB dist/dom/search-box.js
+npm notice 10.0kB dist/dom/search-box.js.map
+npm notice 8.0kB dist/dom/selection-layers.js
+npm notice 23.7kB dist/dom/selection-layers.js.map
+npm notice 16.3kB dist/dom/selection-painter.js
+npm notice 30.6kB dist/dom/selection-painter.js.map
+npm notice 10.6kB dist/dom/selection-summary.js
+npm notice 25.5kB dist/dom/selection-summary.js.map
+npm notice 2.4kB dist/dom/settled-mark.js
+npm notice 4.8kB dist/dom/settled-mark.js.map
+npm notice 254B dist/dom/shipped-stylesheet.js
+npm notice 727B dist/dom/shipped-stylesheet.js.map
+npm notice 2.6kB dist/dom/size-form.js
+npm notice 6.9kB dist/dom/size-form.js.map
+npm notice 16.4kB dist/dom/slot-wiring.js
+npm notice 38.7kB dist/dom/slot-wiring.js.map
+npm notice 17.8kB dist/dom/status-line.js
+npm notice 31.7kB dist/dom/status-line.js.map
+npm notice 2.9kB dist/dom/summary-menu.js
+npm notice 6.0kB dist/dom/summary-menu.js.map
+npm notice 33.3kB dist/dom/taken-options.js
+npm notice 69.9kB dist/dom/taken-options.js.map
+npm notice 6.1kB dist/dom/template-cells.js
+npm notice 12.1kB dist/dom/template-cells.js.map
+npm notice 7.0kB dist/dom/text-fit.js
+npm notice 12.8kB dist/dom/text-fit.js.map
+npm notice 5.3kB dist/dom/toggled-focus.js
+npm notice 11.7kB dist/dom/toggled-focus.js.map
+npm notice 1.3kB dist/dom/touch-frame.js
+npm notice 3.1kB dist/dom/touch-frame.js.map
+npm notice 4.8kB dist/dom/touch-gestures.js
+npm notice 10.6kB dist/dom/touch-gestures.js.map
+npm notice 19.2kB dist/dom/touch-input.js
+npm notice 36.8kB dist/dom/touch-input.js.map
+npm notice 5.5kB dist/dom/typing-aims.js
+npm notice 9.6kB dist/dom/typing-aims.js.map
+npm notice 4.7kB dist/dom/user-writes.js
+npm notice 11.2kB dist/dom/user-writes.js.map
+npm notice 10.0kB dist/dom/viewport-painter.js
+npm notice 20.7kB dist/dom/viewport-painter.js.map
+npm notice 20.5kB dist/dom/viewport-scroll.js
+npm notice 38.3kB dist/dom/viewport-scroll.js.map
+npm notice 1.3kB dist/dom/visual-viewport.js
+npm notice 2.8kB dist/dom/visual-viewport.js.map
+npm notice 8.9kB dist/dom/write-gate.js
+npm notice 17.1kB dist/dom/write-gate.js.map
+npm notice 6.1kB dist/dom/write-keys.js
+npm notice 12.4kB dist/dom/write-keys.js.map
+npm notice 836B dist/dom/written-attributes.js
+npm notice 1.6kB dist/dom/written-attributes.js.map
+npm notice 3.7kB dist/finding/find-all.js
+npm notice 11.2kB dist/finding/find-all.js.map
+npm notice 2.8kB dist/finding/find.js
+npm notice 9.4kB dist/finding/find.js.map
+npm notice 920B dist/finding/header-find-walk.js
+npm notice 3.5kB dist/finding/header-find-walk.js.map
+npm notice 1.6kB dist/finding/header-find.js
+npm notice 5.1kB dist/finding/header-find.js.map
+npm notice 4.8kB dist/finding/replace.js
+npm notice 16.4kB dist/finding/replace.js.map
+npm notice 238B dist/frozen-list.js
+npm notice 1.1kB dist/frozen-list.js.map
+npm notice 13.6kB dist/grid-metrics.js
+npm notice 26.9kB dist/grid-metrics.js.map
+npm notice 5.0kB dist/grid-presentation-defaults.js
+npm notice 10.9kB dist/grid-presentation-defaults.js.map
+npm notice 6.1kB dist/history/restored.js
+npm notice 17.7kB dist/history/restored.js.map
+npm notice 7.6kB dist/history/rows-step.js
+npm notice 20.2kB dist/history/rows-step.js.map
+npm notice 10.4kB dist/history/undo-stack.js
+npm notice 23.0kB dist/history/undo-stack.js.map
+npm notice 504.3kB dist/index.d.ts
+npm notice 8.7kB dist/index.js
+npm notice 17.3kB dist/index.js.map
+npm notice 1.1kB dist/keys/editing-keys.js
+npm notice 3.4kB dist/keys/editing-keys.js.map
+npm notice 9.4kB dist/keys/grid-keys.js
+npm notice 29.3kB dist/keys/grid-keys.js.map
+npm notice 392B dist/must.js
+npm notice 899B dist/must.js.map
+npm notice 14.9kB dist/paint/appearance-styles.js
+npm notice 33.8kB dist/paint/appearance-styles.js.map
+npm notice 2.5kB dist/paint/cell-classes.js
+npm notice 9.1kB dist/paint/cell-classes.js.map
+npm notice 1.5kB dist/paint/heading-mark-styles.js
+npm notice 4.8kB dist/paint/heading-mark-styles.js.map
+npm notice 12.9kB dist/paint/row-appearances.js
+npm notice 26.5kB dist/paint/row-appearances.js.map
+npm notice 1.0kB dist/paint/row-classes.js
+npm notice 3.9kB dist/paint/row-classes.js.map
+npm notice 16.3kB dist/paint/selection-styles.js
+npm notice 45.1kB dist/paint/selection-styles.js.map
+npm notice 3.8kB dist/query/dates.js
+npm notice 9.8kB dist/query/dates.js.map
+npm notice 926B dist/query/filter-group.js
+npm notice 3.5kB dist/query/filter-group.js.map
+npm notice 3.0kB dist/query/filter-periods.js
+npm notice 7.2kB dist/query/filter-periods.js.map
+npm notice 1.0kB dist/query/filter.js
+npm notice 5.9kB dist/query/filter.js.map
+npm notice 766B dist/query/iso-days.js
+npm notice 2.2kB dist/query/iso-days.js.map
+npm notice 1.6kB dist/query/numbers.js
+npm notice 4.6kB dist/query/numbers.js.map
+npm notice 14.5kB dist/query/query-engine.js
+npm notice 34.7kB dist/query/query-engine.js.map
+npm notice 1.3kB dist/query/sort.js
+npm notice 3.7kB dist/query/sort.js.map
+npm notice 268B dist/rounding.js
+npm notice 764B dist/rounding.js.map
+npm notice 5.0kB dist/rows/row-intents.js
+npm notice 10.6kB dist/rows/row-intents.js.map
+npm notice 1.9kB dist/rows/row-mark-state.js
+npm notice 5.6kB dist/rows/row-mark-state.js.map
+npm notice 2.7kB dist/rows/row-marks.js
+npm notice 9.9kB dist/rows/row-marks.js.map
+npm notice 197B dist/same-items.js
+npm notice 496B dist/same-items.js.map
+npm notice 334B dist/selection/cell.js
+npm notice 2.4kB dist/selection/cell.js.map
+npm notice 1.5kB dist/selection/edge-band.js
+npm notice 3.5kB dist/selection/edge-band.js.map
+npm notice 3.1kB dist/selection/fill-intent.js
+npm notice 5.4kB dist/selection/fill-intent.js.map
+npm notice 2.1kB dist/selection/fill-rules.js
+npm notice 7.2kB dist/selection/fill-rules.js.map
+npm notice 4.9kB dist/selection/heading-marks.js
+npm notice 12.9kB dist/selection/heading-marks.js.map
+npm notice 1.5kB dist/selection/held.js
+npm notice 2.6kB dist/selection/held.js.map
+npm notice 4.4kB dist/selection/merged-ranges.js
+npm notice 8.8kB dist/selection/merged-ranges.js.map
+npm notice 3.3kB dist/selection/range.js
+npm notice 9.2kB dist/selection/range.js.map
+npm notice 2.1kB dist/selection/selection-handle.js
+npm notice 6.3kB dist/selection/selection-handle.js.map
+npm notice 40.5kB dist/selection/selection.js
+npm notice 79.6kB dist/selection/selection.js.map
+npm notice 4.8kB dist/shaped/custom-date-format.js
+npm notice 10.8kB dist/shaped/custom-date-format.js.map
+npm notice 13.0kB dist/shaped/format-code.js
+npm notice 29.2kB dist/shaped/format-code.js.map
+npm notice 4.5kB dist/shaped/format-culture.js
+npm notice 10.9kB dist/shaped/format-culture.js.map
+npm notice 330B dist/shared/after-the-observation.js
+npm notice 965B dist/shared/after-the-observation.js.map
+npm notice 12.6kB dist/shared/custom-number-format.js
+npm notice 27.9kB dist/shared/custom-number-format.js.map
+npm notice 1.5kB dist/shared/decimal-parts.js
+npm notice 4.1kB dist/shared/decimal-parts.js.map
+npm notice 1.4kB dist/shared/in-slices.js
+npm notice 4.2kB dist/shared/in-slices.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 631B dist/shared/rest.js
+npm notice 3.0kB dist/shared/rest.js.map
+npm notice 1.7kB dist/shared/text-casing.js
+npm notice 4.6kB dist/shared/text-casing.js.map
+npm notice 4.2kB dist/source/cell-change-times.js
+npm notice 10.3kB dist/source/cell-change-times.js.map
+npm notice 2.3kB dist/source/change-gatherer.js
+npm notice 4.6kB dist/source/change-gatherer.js.map
+npm notice 1.7kB dist/source/distinct-rows.js
+npm notice 4.0kB dist/source/distinct-rows.js.map
+npm notice 10.1kB dist/source/fetching-row-marks.js
+npm notice 23.3kB dist/source/fetching-row-marks.js.map
+npm notice 42.9kB dist/source/fetching-source.js
+npm notice 88.2kB dist/source/fetching-source.js.map
+npm notice 6.2kB dist/source/filters.js
+npm notice 15.6kB dist/source/filters.js.map
+npm notice 343B dist/source/grid-clock.js
+npm notice 1.6kB dist/source/grid-clock.js.map
+npm notice 423B dist/source/grid-source.js
+npm notice 18.7kB dist/source/grid-source.js.map
+npm notice 3.4kB dist/source/grid-table.js
+npm notice 9.7kB dist/source/grid-table.js.map
+npm notice 11.2kB dist/source/in-memory-row-marks.js
+npm notice 22.6kB dist/source/in-memory-row-marks.js.map
+npm notice 77.0kB dist/source/in-memory-source.js
+npm notice 154.2kB dist/source/in-memory-source.js.map
+npm notice 4.8kB dist/source/keyed-rows.js
+npm notice 10.0kB dist/source/keyed-rows.js.map
+npm notice 5.7kB dist/source/live-requery.js
+npm notice 17.4kB dist/source/live-requery.js.map
+npm notice 11.7kB dist/source/row-groups.js
+npm notice 32.1kB dist/source/row-groups.js.map
+npm notice 786B dist/source/row-key.js
+npm notice 2.3kB dist/source/row-key.js.map
+npm notice 2.9kB dist/source/row-panels.js
+npm notice 8.3kB dist/source/row-panels.js.map
+npm notice 12.7kB dist/source/row-tree.js
+npm notice 32.1kB dist/source/row-tree.js.map
+npm notice 13.7kB dist/source/unsaved-changes.js
+npm notice 31.2kB dist/source/unsaved-changes.js.map
+npm notice 2.6kB dist/summary/exact-decimal.js
+npm notice 6.6kB dist/summary/exact-decimal.js.map
+npm notice 8.4kB dist/summary/grid-summary.js
+npm notice 21.5kB dist/summary/grid-summary.js.map
+npm notice 3.4kB dist/summary/summary-accumulator.js
+npm notice 7.4kB dist/summary/summary-accumulator.js.map
+npm notice 6.7kB dist/text-geometry.js
+npm notice 20.3kB dist/text-geometry.js.map
+npm notice 221B dist/thenable.js
+npm notice 515B dist/thenable.js.map
+npm notice 4.7kB dist/view-state/engine-values.js
+npm notice 11.6kB dist/view-state/engine-values.js.map
+npm notice 3.7kB dist/view-state/float-text.js
+npm notice 9.5kB dist/view-state/float-text.js.map
+npm notice 392B dist/view-state/json-text.js
+npm notice 1.3kB dist/view-state/json-text.js.map
+npm notice 6.4kB dist/view-state/operand-text.js
+npm notice 15.6kB dist/view-state/operand-text.js.map
+npm notice 5.2kB dist/view-state/tagged-filter.js
+npm notice 11.8kB dist/view-state/tagged-filter.js.map
+npm notice 40.8kB dist/view-state/view-state-json.js
+npm notice 84.9kB dist/view-state/view-state-json.js.map
+npm notice 11.1kB dist/view-state/view-state.js
+npm notice 27.1kB dist/view-state/view-state.js.map
+npm notice 833B dist/viewport/checks.js
+npm notice 2.2kB dist/viewport/checks.js.map
+npm notice 2.9kB dist/viewport/group-spans.js
+npm notice 5.5kB dist/viewport/group-spans.js.map
+npm notice 2.7kB dist/viewport/page-geometry.js
+npm notice 5.7kB dist/viewport/page-geometry.js.map
+npm notice 11.5kB dist/viewport/row-heights.js
+npm notice 25.3kB dist/viewport/row-heights.js.map
+npm notice 278B dist/viewport/row-range.js
+npm notice 1.2kB dist/viewport/row-range.js.map
+npm notice 3.0kB dist/viewport/viewport-box.js
+npm notice 5.8kB dist/viewport/viewport-box.js.map
+npm notice 30.1kB dist/viewport/viewport-geometry.js
+npm notice 49.5kB dist/viewport/viewport-geometry.js.map
+npm notice 79.1kB ex-grid.min.css
+npm notice 242.0kB ex-grid.min.css.map
+npm notice 760B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/core
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-core-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 2.1 MB
+npm notice unpacked size: 8.1 MB
+npm notice shasum: 535a7545cd7486e28a0c5b61d9095ce9676d5589
+npm notice integrity: sha512-7YTa+JwiAVOEB[...]R/tnulcc8ChlA==
+npm notice total files: 618
+npm notice
+npm notice
+npm notice package: @ex-grid/chart@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 1.9kB dist/appearance.js
+npm notice 5.3kB dist/appearance.js.map
+npm notice 8.3kB dist/axis-breaks.js
+npm notice 21.2kB dist/axis-breaks.js.map
+npm notice 2.3kB dist/axis-groups.js
+npm notice 7.0kB dist/axis-groups.js.map
+npm notice 2.5kB dist/axis-spans.js
+npm notice 7.0kB dist/axis-spans.js.map
+npm notice 2.3kB dist/back-to-back.js
+npm notice 5.1kB dist/back-to-back.js.map
+npm notice 3.1kB dist/bare-scale.js
+npm notice 8.5kB dist/bare-scale.js.map
+npm notice 10.9kB dist/bars.js
+npm notice 26.4kB dist/bars.js.map
+npm notice 407B dist/bin-edges.js
+npm notice 1.2kB dist/bin-edges.js.map
+npm notice 8.5kB dist/bins.js
+npm notice 18.1kB dist/bins.js.map
+npm notice 9.0kB dist/bridge/grid-chart-bridge.js
+npm notice 20.0kB dist/bridge/grid-chart-bridge.js.map
+npm notice 353B dist/bridge/grid-chart.js
+npm notice 4.7kB dist/bridge/grid-chart.js.map
+npm notice 22.1kB dist/bridge/selection-reader.js
+npm notice 52.5kB dist/bridge/selection-reader.js.map
+npm notice 2.4kB dist/carried.js
+npm notice 5.9kB dist/carried.js.map
+npm notice 1.2kB dist/chart-data.js
+npm notice 3.9kB dist/chart-data.js.map
+npm notice 4.7kB dist/chart-source.js
+npm notice 13.3kB dist/chart-source.js.map
+npm notice 5.8kB dist/chord-layout.js
+npm notice 13.7kB dist/chord-layout.js.map
+npm notice 10.8kB dist/contours.js
+npm notice 27.7kB dist/contours.js.map
+npm notice 4.4kB dist/crosshair.js
+npm notice 11.9kB dist/crosshair.js.map
+npm notice 24.7kB dist/csv.js
+npm notice 60.0kB dist/csv.js.map
+npm notice 700B dist/date-position.js
+npm notice 1.8kB dist/date-position.js.map
+npm notice 5.1kB dist/day-numbers.js
+npm notice 12.7kB dist/day-numbers.js.map
+npm notice 50.8kB dist/definition.js
+npm notice 103.3kB dist/definition.js.map
+npm notice 15.4kB dist/distributions.js
+npm notice 36.2kB dist/distributions.js.map
+npm notice 796B dist/dom/arcs.js
+npm notice 2.2kB dist/dom/arcs.js.map
+npm notice 2.8kB dist/dom/chart-chrome.js
+npm notice 12.5kB dist/dom/chart-chrome.js.map
+npm notice 47.1kB dist/dom/chart-drawing.js
+npm notice 112.2kB dist/dom/chart-drawing.js.map
+npm notice 188.2kB dist/dom/chart-element.js
+npm notice 376.2kB dist/dom/chart-element.js.map
+npm notice 5.2kB dist/dom/chart-files.js
+npm notice 13.8kB dist/dom/chart-files.js.map
+npm notice 3.5kB dist/dom/chart-gestures.js
+npm notice 11.2kB dist/dom/chart-gestures.js.map
+npm notice 7.5kB dist/dom/chart-motion.js
+npm notice 17.9kB dist/dom/chart-motion.js.map
+npm notice 9.2kB dist/dom/chart-navigator.js
+npm notice 20.3kB dist/dom/chart-navigator.js.map
+npm notice 6.2kB dist/dom/chart-sync.js
+npm notice 15.1kB dist/dom/chart-sync.js.map
+npm notice 28.8kB dist/dom/chart-words.js
+npm notice 39.1kB dist/dom/chart-words.js.map
+npm notice 12.1kB dist/dom/contour-drawing.js
+npm notice 28.6kB dist/dom/contour-drawing.js.map
+npm notice 548B dist/dom/create-chart.js
+npm notice 2.8kB dist/dom/create-chart.js.map
+npm notice 488B dist/dom/create-surface.js
+npm notice 2.0kB dist/dom/create-surface.js.map
+npm notice 4.8kB dist/dom/flow-drawing.js
+npm notice 11.3kB dist/dom/flow-drawing.js.map
+npm notice 5.3kB dist/dom/gauge-drawing.js
+npm notice 11.9kB dist/dom/gauge-drawing.js.map
+npm notice 610B dist/dom/late-part.js
+npm notice 1.6kB dist/dom/late-part.js.map
+npm notice 872B dist/dom/late-parts.js
+npm notice 2.4kB dist/dom/late-parts.js.map
+npm notice 971B dist/dom/layers.js
+npm notice 2.3kB dist/dom/layers.js.map
+npm notice 5.9kB dist/dom/map-drawing.js
+npm notice 13.5kB dist/dom/map-drawing.js.map
+npm notice 5.7kB dist/dom/node-drawing.js
+npm notice 13.7kB dist/dom/node-drawing.js.map
+npm notice 409B dist/dom/own-drawing.js
+npm notice 2.1kB dist/dom/own-drawing.js.map
+npm notice 520B dist/dom/page-text.js
+npm notice 1.6kB dist/dom/page-text.js.map
+npm notice 5.0kB dist/dom/part-drawing.js
+npm notice 11.3kB dist/dom/part-drawing.js.map
+npm notice 5.6kB dist/dom/polar-drawing.js
+npm notice 12.6kB dist/dom/polar-drawing.js.map
+npm notice 8.9kB dist/dom/profile-drawing.js
+npm notice 20.3kB dist/dom/profile-drawing.js.map
+npm notice 2.2kB dist/dom/range-text.js
+npm notice 5.7kB dist/dom/range-text.js.map
+npm notice 401B dist/dom/saving.js
+npm notice 554B dist/dom/saving.js.map
+npm notice 5.7kB dist/dom/selection-drawing.js
+npm notice 12.9kB dist/dom/selection-drawing.js.map
+npm notice 192B dist/dom/set-text.js
+npm notice 468B dist/dom/set-text.js.map
+npm notice 43.0kB dist/dom/shipped-stylesheet-text.js
+npm notice 43.4kB dist/dom/shipped-stylesheet-text.js.map
+npm notice 255B dist/dom/shipped-stylesheet.js
+npm notice 730B dist/dom/shipped-stylesheet.js.map
+npm notice 2.1kB dist/dom/sketch-drawing.js
+npm notice 4.9kB dist/dom/sketch-drawing.js.map
+npm notice 32.3kB dist/dom/sketch-pad.js
+npm notice 67.8kB dist/dom/sketch-pad.js.map
+npm notice 2.8kB dist/dom/stage-drawing.js
+npm notice 6.5kB dist/dom/stage-drawing.js.map
+npm notice 5.6kB dist/dom/surface-beside.js
+npm notice 15.6kB dist/dom/surface-beside.js.map
+npm notice 30.6kB dist/dom/surface-drawing.js
+npm notice 79.6kB dist/dom/surface-drawing.js.map
+npm notice 52.6kB dist/dom/surface-element.js
+npm notice 108.1kB dist/dom/surface-element.js.map
+npm notice 6.3kB dist/dom/surface-pens.js
+npm notice 17.9kB dist/dom/surface-pens.js.map
+npm notice 2.5kB dist/dom/surface-reading.js
+npm notice 6.5kB dist/dom/surface-reading.js.map
+npm notice 4.7kB dist/dom/surface-toolbar.js
+npm notice 11.2kB dist/dom/surface-toolbar.js.map
+npm notice 1.6kB dist/dom/svg-markup.js
+npm notice 4.3kB dist/dom/svg-markup.js.map
+npm notice 2.1kB dist/dom/table-block.js
+npm notice 5.3kB dist/dom/table-block.js.map
+npm notice 6.7kB dist/dom/task-drawing.js
+npm notice 15.8kB dist/dom/task-drawing.js.map
+npm notice 939B dist/dom/told-width.js
+npm notice 2.6kB dist/dom/told-width.js.map
+npm notice 5.1kB dist/dom/update-drawing.js
+npm notice 12.2kB dist/dom/update-drawing.js.map
+npm notice 4.8kB dist/drawn-pieces.js
+npm notice 10.0kB dist/drawn-pieces.js.map
+npm notice 2.5kB dist/edges.js
+npm notice 6.3kB dist/edges.js.map
+npm notice 11.4kB dist/event-marks.js
+npm notice 29.4kB dist/event-marks.js.map
+npm notice 12.6kB dist/fitting.js
+npm notice 30.2kB dist/fitting.js.map
+npm notice 10.6kB dist/flow-layout.js
+npm notice 25.5kB dist/flow-layout.js.map
+npm notice 15.1kB dist/flows.js
+npm notice 35.2kB dist/flows.js.map
+npm notice 6.5kB dist/forecast.js
+npm notice 16.1kB dist/forecast.js.map
+npm notice 14.1kB dist/gauge-layout.js
+npm notice 33.5kB dist/gauge-layout.js.map
+npm notice 8.7kB dist/gauges.js
+npm notice 18.8kB dist/gauges.js.map
+npm notice 7.6kB dist/heat-map.js
+npm notice 21.2kB dist/heat-map.js.map
+npm notice 3.8kB dist/held.js
+npm notice 9.8kB dist/held.js.map
+npm notice 286.0kB dist/index.d.ts
+npm notice 4.0kB dist/index.js
+npm notice 11.1kB dist/index.js.map
+npm notice 21.0kB dist/indicators.js
+npm notice 47.2kB dist/indicators.js.map
+npm notice 10.1kB dist/interpolation.js
+npm notice 24.8kB dist/interpolation.js.map
+npm notice 5.7kB dist/invariant-text.js
+npm notice 14.9kB dist/invariant-text.js.map
+npm notice 2.7kB dist/label-positions.js
+npm notice 6.2kB dist/label-positions.js.map
+npm notice 19.4kB dist/map-layout.js
+npm notice 46.4kB dist/map-layout.js.map
+npm notice 8.7kB dist/map-outlines.js
+npm notice 19.0kB dist/map-outlines.js.map
+npm notice 8.6kB dist/maps.js
+npm notice 18.0kB dist/maps.js.map
+npm notice 5.2kB dist/market-depth.js
+npm notice 13.5kB dist/market-depth.js.map
+npm notice 526B dist/metrics.js
+npm notice 3.7kB dist/metrics.js.map
+npm notice 6.5kB dist/motion.js
+npm notice 17.1kB dist/motion.js.map
+npm notice 204B dist/must.js
+npm notice 369B dist/must.js.map
+npm notice 2.6kB dist/names-around.js
+npm notice 7.4kB dist/names-around.js.map
+npm notice 907B dist/names-said.js
+npm notice 2.3kB dist/names-said.js.map
+npm notice 15.2kB dist/network-layout.js
+npm notice 36.9kB dist/network-layout.js.map
+npm notice 2.5kB dist/node-layout.js
+npm notice 7.1kB dist/node-layout.js.map
+npm notice 13.9kB dist/nodes.js
+npm notice 31.5kB dist/nodes.js.map
+npm notice 2.1kB dist/numbers.js
+npm notice 5.2kB dist/numbers.js.map
+npm notice 13.9kB dist/part-layout.js
+npm notice 32.9kB dist/part-layout.js.map
+npm notice 11.4kB dist/parts.js
+npm notice 24.6kB dist/parts.js.map
+npm notice 3.0kB dist/periods.js
+npm notice 7.3kB dist/periods.js.map
+npm notice 2.3kB dist/placed-flows.js
+npm notice 9.1kB dist/placed-flows.js.map
+npm notice 563B dist/placed-gauge.js
+npm notice 5.8kB dist/placed-gauge.js.map
+npm notice 1.4kB dist/placed-map.js
+npm notice 6.3kB dist/placed-map.js.map
+npm notice 1.8kB dist/placed-nodes.js
+npm notice 7.3kB dist/placed-nodes.js.map
+npm notice 1.5kB dist/placed-parts.js
+npm notice 7.6kB dist/placed-parts.js.map
+npm notice 1.3kB dist/placed-polar.js
+npm notice 7.5kB dist/placed-polar.js.map
+npm notice 1.2kB dist/placed-stages.js
+npm notice 5.7kB dist/placed-stages.js.map
+npm notice 1.1kB dist/placed-tasks.js
+npm notice 7.4kB dist/placed-tasks.js.map
+npm notice 31.3kB dist/places.js
+npm notice 71.4kB dist/places.js.map
+npm notice 22.5kB dist/point-labels.js
+npm notice 59.0kB dist/point-labels.js.map
+npm notice 8.0kB dist/point-scales.js
+npm notice 19.2kB dist/point-scales.js.map
+npm notice 7.2kB dist/polar-layout.js
+npm notice 17.6kB dist/polar-layout.js.map
+npm notice 7.6kB dist/polars.js
+npm notice 15.7kB dist/polars.js.map
+npm notice 6.2kB dist/price-boxes.js
+npm notice 13.1kB dist/price-boxes.js.map
+npm notice 11.2kB dist/price-forms.js
+npm notice 25.4kB dist/price-forms.js.map
+npm notice 6.8kB dist/price-ranges.js
+npm notice 17.0kB dist/price-ranges.js.map
+npm notice 11.4kB dist/profile-layout.js
+npm notice 26.6kB dist/profile-layout.js.map
+npm notice 12.4kB dist/profiles.js
+npm notice 30.6kB dist/profiles.js.map
+npm notice 1.4kB dist/projection.js
+npm notice 4.2kB dist/projection.js.map
+npm notice 4.7kB dist/ranking.js
+npm notice 12.9kB dist/ranking.js.map
+npm notice 38.3kB dist/reading.js
+npm notice 90.5kB dist/reading.js.map
+npm notice 10.2kB dist/reference-lines.js
+npm notice 25.1kB dist/reference-lines.js.map
+npm notice 3.0kB dist/ribbons.js
+npm notice 9.2kB dist/ribbons.js.map
+npm notice 10.5kB dist/round.js
+npm notice 27.2kB dist/round.js.map
+npm notice 137.0kB dist/scene.js
+npm notice 344.1kB dist/scene.js.map
+npm notice 2.0kB dist/scenes/flows.js
+npm notice 3.9kB dist/scenes/flows.js.map
+npm notice 2.6kB dist/scenes/framed.js
+npm notice 6.2kB dist/scenes/framed.js.map
+npm notice 2.2kB dist/scenes/gauge.js
+npm notice 4.1kB dist/scenes/gauge.js.map
+npm notice 2.6kB dist/scenes/map.js
+npm notice 5.1kB dist/scenes/map.js.map
+npm notice 2.6kB dist/scenes/nodes.js
+npm notice 5.2kB dist/scenes/nodes.js.map
+npm notice 2.0kB dist/scenes/parts.js
+npm notice 3.8kB dist/scenes/parts.js.map
+npm notice 2.2kB dist/scenes/polar.js
+npm notice 4.3kB dist/scenes/polar.js.map
+npm notice 3.9kB dist/scenes/profiles.js
+npm notice 7.4kB dist/scenes/profiles.js.map
+npm notice 2.0kB dist/scenes/stages.js
+npm notice 3.9kB dist/scenes/stages.js.map
+npm notice 6.3kB dist/scenes/tasks.js
+npm notice 12.5kB dist/scenes/tasks.js.map
+npm notice 15.1kB dist/selected-points.js
+npm notice 38.2kB dist/selected-points.js.map
+npm notice 9.7kB dist/series-drawing.js
+npm notice 27.3kB dist/series-drawing.js.map
+npm notice 2.6kB dist/series-under.js
+npm notice 6.6kB dist/series-under.js.map
+npm notice 330B dist/shared/after-the-observation.js
+npm notice 965B dist/shared/after-the-observation.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 631B dist/shared/rest.js
+npm notice 3.0kB dist/shared/rest.js.map
+npm notice 2.2kB dist/shares.js
+npm notice 4.7kB dist/shares.js.map
+npm notice 28.5kB dist/sketch-layout.js
+npm notice 68.8kB dist/sketch-layout.js.map
+npm notice 4.8kB dist/sketches.js
+npm notice 11.6kB dist/sketches.js.map
+npm notice 607B dist/snapshot-chart-data.js
+npm notice 2.1kB dist/snapshot-chart-data.js.map
+npm notice 3.2kB dist/spans.js
+npm notice 7.2kB dist/spans.js.map
+npm notice 8.5kB dist/spec-answer.js
+npm notice 20.3kB dist/spec-answer.js.map
+npm notice 280.7kB dist/spec.js
+npm notice 557.9kB dist/spec.js.map
+npm notice 8.4kB dist/stacked-areas.js
+npm notice 21.8kB dist/stacked-areas.js.map
+npm notice 7.3kB dist/stage-layout.js
+npm notice 16.5kB dist/stage-layout.js.map
+npm notice 7.4kB dist/stages.js
+npm notice 16.1kB dist/stages.js.map
+npm notice 26.5kB dist/summary.js
+npm notice 60.5kB dist/summary.js.map
+npm notice 16.9kB dist/surface-mesh.js
+npm notice 41.4kB dist/surface-mesh.js.map
+npm notice 6.2kB dist/surface-shape.js
+npm notice 17.2kB dist/surface-shape.js.map
+npm notice 50.2kB dist/surface.js
+npm notice 115.4kB dist/surface.js.map
+npm notice 1.3kB dist/swarm.js
+npm notice 3.5kB dist/swarm.js.map
+npm notice 3.2kB dist/targets.js
+npm notice 6.9kB dist/targets.js.map
+npm notice 11.9kB dist/task-layout.js
+npm notice 28.7kB dist/task-layout.js.map
+npm notice 16.8kB dist/tasks.js
+npm notice 38.2kB dist/tasks.js.map
+npm notice 5.9kB dist/thinning.js
+npm notice 15.1kB dist/thinning.js.map
+npm notice 4.4kB dist/tick-writing.js
+npm notice 11.9kB dist/tick-writing.js.map
+npm notice 21.2kB dist/ticks.js
+npm notice 54.2kB dist/ticks.js.map
+npm notice 17.4kB dist/tree-layout.js
+npm notice 40.6kB dist/tree-layout.js.map
+npm notice 7.7kB dist/updates.js
+npm notice 18.0kB dist/updates.js.map
+npm notice 6.2kB dist/values.js
+npm notice 14.8kB dist/values.js.map
+npm notice 5.1kB dist/walks.js
+npm notice 12.2kB dist/walks.js.map
+npm notice 956B dist/whole-scene.js
+npm notice 2.3kB dist/whole-scene.js.map
+npm notice 1.2kB dist/wrapped-text.js
+npm notice 2.9kB dist/wrapped-text.js.map
+npm notice 580B dist/written-chart.js
+npm notice 2.9kB dist/written-chart.js.map
+npm notice 16.3kB dist/zoom.js
+npm notice 37.6kB dist/zoom.js.map
+npm notice 42.9kB ex-chart.min.css
+npm notice 92.3kB ex-chart.min.css.map
+npm notice 984B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/chart
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-chart-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 1.7 MB
+npm notice unpacked size: 6.9 MB
+npm notice shasum: 936c99c4929fc5b8b9c97da69df55f513d3887d9
+npm notice integrity: sha512-oisekr01Vf3kw[...]s/MlFW6y25GWQ==
+npm notice total files: 346
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-engine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.3kB README.md
+npm notice 2.8kB dist/aggregates/exact-decimal.js
+npm notice 7.2kB dist/aggregates/exact-decimal.js.map
+npm notice 13.3kB dist/aggregates/expression.js
+npm notice 32.5kB dist/aggregates/expression.js.map
+npm notice 10.1kB dist/aggregates/formula.js
+npm notice 22.9kB dist/aggregates/formula.js.map
+npm notice 17.7kB dist/aggregates/parts.js
+npm notice 34.5kB dist/aggregates/parts.js.map
+npm notice 4.9kB dist/aggregates/tally.js
+npm notice 11.1kB dist/aggregates/tally.js.map
+npm notice 9.4kB dist/computation/axis.js
+npm notice 19.4kB dist/computation/axis.js.map
+npm notice 7.8kB dist/computation/cells.js
+npm notice 16.8kB dist/computation/cells.js.map
+npm notice 11.3kB dist/computation/cube.js
+npm notice 21.8kB dist/computation/cube.js.map
+npm notice 3.4kB dist/computation/members.js
+npm notice 7.0kB dist/computation/members.js.map
+npm notice 1.7kB dist/computation/paged.js
+npm notice 4.0kB dist/computation/paged.js.map
+npm notice 17.0kB dist/computation/report.js
+npm notice 35.2kB dist/computation/report.js.map
+npm notice 18.4kB dist/computation/session.js
+npm notice 41.0kB dist/computation/session.js.map
+npm notice 36.7kB dist/cube/answer.js
+npm notice 71.8kB dist/cube/answer.js.map
+npm notice 16.3kB dist/cube/cube.js
+npm notice 39.7kB dist/cube/cube.js.map
+npm notice 20.7kB dist/cube/query.js
+npm notice 57.0kB dist/cube/query.js.map
+npm notice 643B dist/culture/culture-data.js
+npm notice 2.8kB dist/culture/culture-data.js.map
+npm notice 17.8kB dist/engine.js
+npm notice 37.5kB dist/engine.js.map
+npm notice 662B dist/errors.js
+npm notice 1.9kB dist/errors.js.map
+npm notice 1.9kB dist/fields/grouped-fields.js
+npm notice 5.0kB dist/fields/grouped-fields.js.map
+npm notice 5.5kB dist/fields/pivot-field.js
+npm notice 16.4kB dist/fields/pivot-field.js.map
+npm notice 1.6kB dist/files/report-csv.js
+npm notice 4.9kB dist/files/report-csv.js.map
+npm notice 8.0kB dist/files/report-html.js
+npm notice 17.8kB dist/files/report-html.js.map
+npm notice 5.6kB dist/files/report-table.js
+npm notice 15.7kB dist/files/report-table.js.map
+npm notice 13.4kB dist/groups/grouping.js
+npm notice 27.2kB dist/groups/grouping.js.map
+npm notice 185.8kB dist/index.d.ts
+npm notice 9.7kB dist/index.js
+npm notice 12.4kB dist/index.js.map
+npm notice 7.9kB dist/items/item-key.js
+npm notice 18.6kB dist/items/item-key.js.map
+npm notice 2.7kB dist/items/record-value.js
+npm notice 6.1kB dist/items/record-value.js.map
+npm notice 2.6kB dist/items/snapshot-item.js
+npm notice 5.8kB dist/items/snapshot-item.js.map
+npm notice 5.2kB dist/json/json-text.js
+npm notice 12.5kB dist/json/json-text.js.map
+npm notice 5.3kB dist/layout/calculated-field.js
+npm notice 12.5kB dist/layout/calculated-field.js.map
+npm notice 9.3kB dist/layout/conditional-format.js
+npm notice 25.6kB dist/layout/conditional-format.js.map
+npm notice 3.0kB dist/layout/field-group-json.js
+npm notice 6.2kB dist/layout/field-group-json.js.map
+npm notice 7.2kB dist/layout/field-group.js
+npm notice 17.5kB dist/layout/field-group.js.map
+npm notice 33.5kB dist/layout/layout-edits.js
+npm notice 77.8kB dist/layout/layout-edits.js.map
+npm notice 21.5kB dist/layout/layout-json.js
+npm notice 41.8kB dist/layout/layout-json.js.map
+npm notice 4.0kB dist/layout/pivot-enums.js
+npm notice 13.1kB dist/layout/pivot-enums.js.map
+npm notice 12.7kB dist/layout/pivot-layout.js
+npm notice 40.0kB dist/layout/pivot-layout.js.map
+npm notice 10.9kB dist/levels/level-answers.js
+npm notice 25.1kB dist/levels/level-answers.js.map
+npm notice 8.1kB dist/levels/level-check.js
+npm notice 20.3kB dist/levels/level-check.js.map
+npm notice 8.2kB dist/levels/level-shown.js
+npm notice 18.6kB dist/levels/level-shown.js.map
+npm notice 5.2kB dist/levels/level-sums.js
+npm notice 13.9kB dist/levels/level-sums.js.map
+npm notice 190B dist/must.js
+npm notice 358B dist/must.js.map
+npm notice 5.7kB dist/report/conditional-scales.js
+npm notice 13.5kB dist/report/conditional-scales.js.map
+npm notice 4.5kB dist/report/date-filter.js
+npm notice 10.0kB dist/report/date-filter.js.map
+npm notice 2.7kB dist/report/effective-layout.js
+npm notice 6.5kB dist/report/effective-layout.js.map
+npm notice 3.7kB dist/report/label-filter.js
+npm notice 8.8kB dist/report/label-filter.js.map
+npm notice 9.5kB dist/report/labels.js
+npm notice 21.2kB dist/report/labels.js.map
+npm notice 5.4kB dist/report/no-data-items.js
+npm notice 12.4kB dist/report/no-data-items.js.map
+npm notice 56.0kB dist/report/report.js
+npm notice 114.1kB dist/report/report.js.map
+npm notice 12.2kB dist/report/shown-values.js
+npm notice 26.9kB dist/report/shown-values.js.map
+npm notice 9.3kB dist/report/value-filter.js
+npm notice 20.9kB dist/report/value-filter.js.map
+npm notice 930B dist/report/value.js
+npm notice 3.1kB dist/report/value.js.map
+npm notice 1.3kB dist/reports/change-times.js
+npm notice 3.4kB dist/reports/change-times.js.map
+npm notice 1.0kB dist/reports/contract.js
+npm notice 17.8kB dist/reports/contract.js.map
+npm notice 6.3kB dist/reports/label-metrics.js
+npm notice 15.9kB dist/reports/label-metrics.js.map
+npm notice 39.9kB dist/reports/local-report-source.js
+npm notice 87.5kB dist/reports/local-report-source.js.map
+npm notice 12.6kB dist/shared/custom-number-format.js
+npm notice 27.9kB dist/shared/custom-number-format.js.map
+npm notice 2.1kB dist/shared/general-forms.js
+npm notice 5.1kB dist/shared/general-forms.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 47.6kB dist/source/aggregation-pass.js
+npm notice 92.3kB dist/source/aggregation-pass.js.map
+npm notice 10.7kB dist/source/binding.js
+npm notice 25.1kB dist/source/binding.js.map
+npm notice 805B dist/source/leaf-bound.js
+npm notice 2.6kB dist/source/leaf-bound.js.map
+npm notice 45.3kB dist/source/pivot-json.js
+npm notice 89.8kB dist/source/pivot-json.js.map
+npm notice 39.6kB dist/source/pivot-source.js
+npm notice 87.8kB dist/source/pivot-source.js.map
+npm notice 9.3kB dist/source/server-batches.js
+npm notice 21.8kB dist/source/server-batches.js.map
+npm notice 3.4kB dist/source/slicing.js
+npm notice 8.9kB dist/source/slicing.js.map
+npm notice 2.1kB dist/text/casing.js
+npm notice 5.5kB dist/text/casing.js.map
+npm notice 1.6kB dist/text/collation.js
+npm notice 4.4kB dist/text/collation.js.map
+npm notice 8.9kB dist/text/date-text.js
+npm notice 19.0kB dist/text/date-text.js.map
+npm notice 1.2kB dist/text/detail-text.js
+npm notice 3.7kB dist/text/detail-text.js.map
+npm notice 6.0kB dist/text/excel-format-code.js
+npm notice 14.6kB dist/text/excel-format-code.js.map
+npm notice 3.3kB dist/text/general.js
+npm notice 7.9kB dist/text/general.js.map
+npm notice 349B dist/text/invariant.js
+npm notice 883B dist/text/invariant.js.map
+npm notice 10.5kB dist/text/number-text.js
+npm notice 23.3kB dist/text/number-text.js.map
+npm notice 9.8kB dist/text/tailored-ranks.js
+npm notice 21.4kB dist/text/tailored-ranks.js.map
+npm notice 4.9kB dist/text/upper-table.js
+npm notice 14.1kB dist/text/upper-table.js.map
+npm notice 8.5kB dist/words/pivot-words.js
+npm notice 16.9kB dist/words/pivot-words.js.map
+npm notice 65.9kB dist/words/word-tables.js
+npm notice 88.6kB dist/words/word-tables.js.map
+npm notice 756B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-engine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-engine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 702.2 kB
+npm notice unpacked size: 2.9 MB
+npm notice shasum: 1431a0c574d0469d798c30b04b92ff7598841a1d
+npm notice integrity: sha512-4s+e/54ttLb6w[...]iBwmFkfCLy+JA==
+npm notice total files: 160
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 589B dist/browser-locale.js
+npm notice 1.7kB dist/browser-locale.js.map
+npm notice 14.9kB dist/calculated-field-panel.js
+npm notice 30.1kB dist/calculated-field-panel.js.map
+npm notice 9.0kB dist/chrome.js
+npm notice 74.6kB dist/chrome.js.map
+npm notice 30.8kB dist/conditional-formats-panel.js
+npm notice 64.3kB dist/conditional-formats-panel.js.map
+npm notice 8.4kB dist/conditional-paint.js
+npm notice 20.0kB dist/conditional-paint.js.map
+npm notice 3.1kB dist/create-pivot.js
+npm notice 9.7kB dist/create-pivot.js.map
+npm notice 4.0kB dist/custom-aggregations.js
+npm notice 9.4kB dist/custom-aggregations.js.map
+npm notice 19.1kB dist/details-view.js
+npm notice 41.6kB dist/details-view.js.map
+npm notice 4.8kB dist/details.js
+npm notice 13.2kB dist/details.js.map
+npm notice 542B dist/dom.js
+npm notice 1.7kB dist/dom.js.map
+npm notice 3.0kB dist/empty-cells-panel.js
+npm notice 7.0kB dist/empty-cells-panel.js.map
+npm notice 7.2kB dist/entry-menu.js
+npm notice 18.0kB dist/entry-menu.js.map
+npm notice 5.3kB dist/field-folders.js
+npm notice 12.4kB dist/field-folders.js.map
+npm notice 13.0kB dist/field-list-slot.js
+npm notice 26.6kB dist/field-list-slot.js.map
+npm notice 25.6kB dist/field-list.js
+npm notice 56.2kB dist/field-list.js.map
+npm notice 3.2kB dist/group-extent.js
+npm notice 8.2kB dist/group-extent.js.map
+npm notice 13.7kB dist/group-panel.js
+npm notice 28.9kB dist/group-panel.js.map
+npm notice 2.8kB dist/header-dropdowns.js
+npm notice 7.1kB dist/header-dropdowns.js.map
+npm notice 159B dist/ime-key.js
+npm notice 716B dist/ime-key.js.map
+npm notice 79.1kB dist/index.d.ts
+npm notice 473B dist/index.js
+npm notice 3.0kB dist/index.js.map
+npm notice 13.1kB dist/item-filter.js
+npm notice 29.2kB dist/item-filter.js.map
+npm notice 4.1kB dist/items.js
+npm notice 11.2kB dist/items.js.map
+npm notice 7.1kB dist/menu.js
+npm notice 17.1kB dist/menu.js.map
+npm notice 190B dist/must.js
+npm notice 358B dist/must.js.map
+npm notice 43.8kB dist/panels.js
+npm notice 94.8kB dist/panels.js.map
+npm notice 8.8kB dist/parts.js
+npm notice 17.2kB dist/parts.js.map
+npm notice 151.1kB dist/pivot-view.js
+npm notice 302.5kB dist/pivot-view.js.map
+npm notice 7.8kB dist/report-find.js
+npm notice 18.7kB dist/report-find.js.map
+npm notice 18.6kB dist/report-grid.js
+npm notice 45.1kB dist/report-grid.js.map
+npm notice 5.7kB dist/report-menu.js
+npm notice 14.8kB dist/report-menu.js.map
+npm notice 8.4kB dist/report-picture.js
+npm notice 17.6kB dist/report-picture.js.map
+npm notice 3.4kB dist/report-print.js
+npm notice 7.6kB dist/report-print.js.map
+npm notice 3.5kB dist/report-summary.js
+npm notice 8.2kB dist/report-summary.js.map
+npm notice 4.1kB dist/saved-reports.js
+npm notice 9.5kB dist/saved-reports.js.map
+npm notice 1.4kB dist/shared/in-slices.js
+npm notice 4.2kB dist/shared/in-slices.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 251B dist/shipped-stylesheet.js
+npm notice 723B dist/shipped-stylesheet.js.map
+npm notice 3.2kB dist/slicer-tiles.js
+npm notice 7.2kB dist/slicer-tiles.js.map
+npm notice 6.4kB dist/slicers.js
+npm notice 15.1kB dist/slicers.js.map
+npm notice 14.7kB dist/timeline.js
+npm notice 32.5kB dist/timeline.js.map
+npm notice 3.5kB dist/touch-field-drag.js
+npm notice 9.4kB dist/touch-field-drag.js.map
+npm notice 314B dist/values-place.js
+npm notice 854B dist/values-place.js.map
+npm notice 3.2kB dist/words.js
+npm notice 5.8kB dist/words.js.map
+npm notice 23.3kB ex-pivot.min.css
+npm notice 53.1kB ex-pivot.min.css.map
+npm notice 876B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 433.4 kB
+npm notice unpacked size: 1.7 MB
+npm notice shasum: eb74a04547ff189b63027b24fe966c10182567a9
+npm notice integrity: sha512-za/amZ+MxMWv2[...]AZ8Wwbl1OWNlA==
+npm notice total files: 92
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-chart@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 555B dist/chart-contract.js
+npm notice 6.4kB dist/chart-contract.js.map
+npm notice 2.1kB dist/follow-chart.js
+npm notice 6.9kB dist/follow-chart.js.map
+npm notice 8.8kB dist/index.d.ts
+npm notice 279B dist/index.js
+npm notice 930B dist/index.js.map
+npm notice 11.5kB dist/make-chart.js
+npm notice 27.1kB dist/make-chart.js.map
+npm notice 166B dist/must.js
+npm notice 342B dist/must.js.map
+npm notice 1.2kB dist/read-chart.js
+npm notice 3.3kB dist/read-chart.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 1.0kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-chart
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-chart-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 23.4 kB
+npm notice unpacked size: 77.6 kB
+npm notice shasum: 8ee514648b1c3ae1eb82595b1acc4978ae50601d
+npm notice integrity: sha512-KBcFEoKUTtiK0[...]VUZumq+sPa98A==
+npm notice total files: 18
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-engine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.2kB README.md
+npm notice 3.6kB dist/annotation-json.js
+npm notice 7.6kB dist/annotation-json.js.map
+npm notice 6.2kB dist/annotation.js
+npm notice 15.3kB dist/annotation.js.map
+npm notice 10.8kB dist/auto-filter.js
+npm notice 23.0kB dist/auto-filter.js.map
+npm notice 3.9kB dist/cell-address.js
+npm notice 7.3kB dist/cell-address.js.map
+npm notice 19.7kB dist/cell-format-change.js
+npm notice 42.6kB dist/cell-format-change.js.map
+npm notice 2.1kB dist/cell-format-json.js
+npm notice 4.6kB dist/cell-format-json.js.map
+npm notice 14.1kB dist/cell-format.js
+npm notice 32.9kB dist/cell-format.js.map
+npm notice 4.3kB dist/cell-range.js
+npm notice 8.1kB dist/cell-range.js.map
+npm notice 1.8kB dist/cells-written.js
+npm notice 4.2kB dist/cells-written.js.map
+npm notice 12.0kB dist/conditional-format-json.js
+npm notice 23.3kB dist/conditional-format-json.js.map
+npm notice 23.1kB dist/conditional-format.js
+npm notice 48.7kB dist/conditional-format.js.map
+npm notice 12.0kB dist/conditional-judge.js
+npm notice 25.4kB dist/conditional-judge.js.map
+npm notice 12.2kB dist/constant-parser.js
+npm notice 27.8kB dist/constant-parser.js.map
+npm notice 4.4kB dist/constant-reading.js
+npm notice 11.1kB dist/constant-reading.js.map
+npm notice 8.0kB dist/culture.js
+npm notice 16.2kB dist/culture.js.map
+npm notice 4.7kB dist/custom-function.js
+npm notice 14.3kB dist/custom-function.js.map
+npm notice 7.9kB dist/data-bar.js
+npm notice 19.0kB dist/data-bar.js.map
+npm notice 5.1kB dist/data-validation-json.js
+npm notice 10.3kB dist/data-validation-json.js.map
+npm notice 15.0kB dist/data-validation.js
+npm notice 31.9kB dist/data-validation.js.map
+npm notice 2.2kB dist/date-serial.js
+npm notice 5.1kB dist/date-serial.js.map
+npm notice 2.1kB dist/declared-function.js
+npm notice 4.2kB dist/declared-function.js.map
+npm notice 2.3kB dist/document-changes.js
+npm notice 5.6kB dist/document-changes.js.map
+npm notice 9.2kB dist/dotnet.js
+npm notice 23.9kB dist/dotnet.js.map
+npm notice 1.8kB dist/entry-text.js
+npm notice 3.6kB dist/entry-text.js.map
+npm notice 17.6kB dist/entry.js
+npm notice 29.2kB dist/entry.js.map
+npm notice 267B dist/format-error.js
+npm notice 620B dist/format-error.js.map
+npm notice 28.1kB dist/formula-entry.js
+npm notice 78.5kB dist/formula-entry.js.map
+npm notice 959B dist/formula-syntax-error.js
+npm notice 1.7kB dist/formula-syntax-error.js.map
+npm notice 1.2kB dist/formulas/arithmetic.js
+npm notice 4.4kB dist/formulas/arithmetic.js.map
+npm notice 9.6kB dist/formulas/big-real.js
+npm notice 23.1kB dist/formulas/big-real.js.map
+npm notice 6.2kB dist/formulas/cash-flows.js
+npm notice 15.8kB dist/formulas/cash-flows.js.map
+npm notice 6.2kB dist/formulas/correctly-rounded.js
+npm notice 14.8kB dist/formulas/correctly-rounded.js.map
+npm notice 6.2kB dist/formulas/defined-name.js
+npm notice 14.6kB dist/formulas/defined-name.js.map
+npm notice 1.4kB dist/formulas/draws.js
+npm notice 4.1kB dist/formulas/draws.js.map
+npm notice 11.1kB dist/formulas/enclosure.js
+npm notice 24.2kB dist/formulas/enclosure.js.map
+npm notice 40.7kB dist/formulas/evaluator.js
+npm notice 77.0kB dist/formulas/evaluator.js.map
+npm notice 8.1kB dist/formulas/exact-payment.js
+npm notice 19.4kB dist/formulas/exact-payment.js.map
+npm notice 1.4kB dist/formulas/excel-function-names.js
+npm notice 2.9kB dist/formulas/excel-function-names.js.map
+npm notice 6.2kB dist/formulas/formula-text.js
+npm notice 14.7kB dist/formulas/formula-text.js.map
+npm notice 5.3kB dist/formulas/function-definition.js
+npm notice 12.7kB dist/formulas/function-definition.js.map
+npm notice 87.8kB dist/formulas/function-library.js
+npm notice 133.1kB dist/formulas/function-library.js.map
+npm notice 11.0kB dist/formulas/functions/arrays.js
+npm notice 26.2kB dist/formulas/functions/arrays.js.map
+npm notice 7.3kB dist/formulas/functions/calendar.js
+npm notice 16.6kB dist/formulas/functions/calendar.js.map
+npm notice 8.6kB dist/formulas/functions/characters.js
+npm notice 19.0kB dist/formulas/functions/characters.js.map
+npm notice 6.4kB dist/formulas/functions/core.js
+npm notice 14.6kB dist/formulas/functions/core.js.map
+npm notice 14.8kB dist/formulas/functions/criteria.js
+npm notice 30.6kB dist/formulas/functions/criteria.js.map
+npm notice 6.9kB dist/formulas/functions/custom.js
+npm notice 14.8kB dist/formulas/functions/custom.js.map
+npm notice 5.9kB dist/formulas/functions/database.js
+npm notice 13.9kB dist/formulas/functions/database.js.map
+npm notice 14.2kB dist/formulas/functions/dates.js
+npm notice 31.1kB dist/formulas/functions/dates.js.map
+npm notice 8.2kB dist/formulas/functions/depreciation.js
+npm notice 18.3kB dist/formulas/functions/depreciation.js.map
+npm notice 33.5kB dist/formulas/functions/distributions.js
+npm notice 74.2kB dist/formulas/functions/distributions.js.map
+npm notice 9.4kB dist/formulas/functions/financial.js
+npm notice 22.7kB dist/formulas/functions/financial.js.map
+npm notice 14.1kB dist/formulas/functions/grouping.js
+npm notice 31.6kB dist/formulas/functions/grouping.js.map
+npm notice 5.4kB dist/formulas/functions/information.js
+npm notice 12.1kB dist/formulas/functions/information.js.map
+npm notice 5.2kB dist/formulas/functions/lambdas.js
+npm notice 12.3kB dist/formulas/functions/lambdas.js.map
+npm notice 15.6kB dist/formulas/functions/loans.js
+npm notice 36.1kB dist/formulas/functions/loans.js.map
+npm notice 6.2kB dist/formulas/functions/logic.js
+npm notice 14.9kB dist/formulas/functions/logic.js.map
+npm notice 35.9kB dist/formulas/functions/lookup.js
+npm notice 79.5kB dist/formulas/functions/lookup.js.map
+npm notice 10.8kB dist/formulas/functions/math.js
+npm notice 26.0kB dist/formulas/functions/math.js.map
+npm notice 5.3kB dist/formulas/functions/matrices.js
+npm notice 12.2kB dist/formulas/functions/matrices.js.map
+npm notice 7.4kB dist/formulas/functions/regression.js
+npm notice 17.4kB dist/formulas/functions/regression.js.map
+npm notice 12.5kB dist/formulas/functions/reshaping.js
+npm notice 28.5kB dist/formulas/functions/reshaping.js.map
+npm notice 21.9kB dist/formulas/functions/securities.js
+npm notice 50.7kB dist/formulas/functions/securities.js.map
+npm notice 4.4kB dist/formulas/functions/shared.js
+npm notice 11.9kB dist/formulas/functions/shared.js.map
+npm notice 10.8kB dist/formulas/functions/splitting.js
+npm notice 23.8kB dist/formulas/functions/splitting.js.map
+npm notice 17.1kB dist/formulas/functions/statistics.js
+npm notice 41.1kB dist/formulas/functions/statistics.js.map
+npm notice 5.9kB dist/formulas/functions/subtotal.js
+npm notice 15.4kB dist/formulas/functions/subtotal.js.map
+npm notice 17.2kB dist/formulas/functions/text.js
+npm notice 37.7kB dist/formulas/functions/text.js.map
+npm notice 7.1kB dist/formulas/functions/trigonometry.js
+npm notice 20.5kB dist/formulas/functions/trigonometry.js.map
+npm notice 17.2kB dist/formulas/functions/whole-numbers.js
+npm notice 38.6kB dist/formulas/functions/whole-numbers.js.map
+npm notice 13.3kB dist/formulas/implicit-intersection.js
+npm notice 26.4kB dist/formulas/implicit-intersection.js.map
+npm notice 3.9kB dist/formulas/known-shape.js
+npm notice 10.0kB dist/formulas/known-shape.js.map
+npm notice 1.0kB dist/formulas/lambda.js
+npm notice 2.9kB dist/formulas/lambda.js.map
+npm notice 16.7kB dist/formulas/lexer.js
+npm notice 37.7kB dist/formulas/lexer.js.map
+npm notice 9.8kB dist/formulas/lifting.js
+npm notice 18.8kB dist/formulas/lifting.js.map
+npm notice 16.0kB dist/formulas/nodes.js
+npm notice 36.5kB dist/formulas/nodes.js.map
+npm notice 2.5kB dist/formulas/number-spelling.js
+npm notice 5.7kB dist/formulas/number-spelling.js.map
+npm notice 7.1kB dist/formulas/operand.js
+npm notice 13.7kB dist/formulas/operand.js.map
+npm notice 23.7kB dist/formulas/parser.js
+npm notice 47.1kB dist/formulas/parser.js.map
+npm notice 4.7kB dist/formulas/portable-math.js
+npm notice 11.1kB dist/formulas/portable-math.js.map
+npm notice 8.5kB dist/formulas/portable-regex.js
+npm notice 20.5kB dist/formulas/portable-regex.js.map
+npm notice 6.6kB dist/formulas/probability.js
+npm notice 17.7kB dist/formulas/probability.js.map
+npm notice 2.5kB dist/formulas/reference-shift.js
+npm notice 5.4kB dist/formulas/reference-shift.js.map
+npm notice 8.5kB dist/formulas/reference.js
+npm notice 17.3kB dist/formulas/reference.js.map
+npm notice 23.6kB dist/formulas/regular-expression.js
+npm notice 52.0kB dist/formulas/regular-expression.js.map
+npm notice 1.6kB dist/formulas/rounding.js
+npm notice 4.3kB dist/formulas/rounding.js.map
+npm notice 4.5kB dist/formulas/structural-edit.js
+npm notice 8.8kB dist/formulas/structural-edit.js.map
+npm notice 7.0kB dist/formulas/structured-reference.js
+npm notice 15.4kB dist/formulas/structured-reference.js.map
+npm notice 2.7kB dist/formulas/text-order.js
+npm notice 7.3kB dist/formulas/text-order.js.map
+npm notice 11.3kB dist/formulas/text-search.js
+npm notice 28.0kB dist/formulas/text-search.js.map
+npm notice 2.0kB dist/formulas/unbound-name-walk.js
+npm notice 4.6kB dist/formulas/unbound-name-walk.js.map
+npm notice 4.8kB dist/formulas/unread-text.js
+npm notice 10.8kB dist/formulas/unread-text.js.map
+npm notice 2.0kB dist/formulas/value-array.js
+npm notice 3.8kB dist/formulas/value-array.js.map
+npm notice 1.8kB dist/formulas/wide.js
+npm notice 4.1kB dist/formulas/wide.js.map
+npm notice 7.5kB dist/hidden-positions.js
+npm notice 14.9kB dist/hidden-positions.js.map
+npm notice 4.8kB dist/icon-set.js
+npm notice 11.1kB dist/icon-set.js.map
+npm notice 358.6kB dist/index.d.ts
+npm notice 5.1kB dist/index.js
+npm notice 7.1kB dist/index.js.map
+npm notice 7.1kB dist/json-element.js
+npm notice 16.2kB dist/json-element.js.map
+npm notice 3.2kB dist/json-parts.js
+npm notice 7.0kB dist/json-parts.js.map
+npm notice 6.6kB dist/merged-cells.js
+npm notice 13.1kB dist/merged-cells.js.map
+npm notice 166B dist/must.js
+npm notice 342B dist/must.js.map
+npm notice 828B dist/number-format-fraction.js
+npm notice 2.2kB dist/number-format-fraction.js.map
+npm notice 2.8kB dist/number-format-locale.js
+npm notice 7.8kB dist/number-format-locale.js.map
+npm notice 54.3kB dist/number-format.js
+npm notice 109.4kB dist/number-format.js.map
+npm notice 2.9kB dist/number-text.js
+npm notice 7.3kB dist/number-text.js.map
+npm notice 5.3kB dist/outline-levels.js
+npm notice 10.8kB dist/outline-levels.js.map
+npm notice 9.5kB dist/ranged-rule.js
+npm notice 25.1kB dist/ranged-rule.js.map
+npm notice 5.2kB dist/row-heights.js
+npm notice 10.9kB dist/row-heights.js.map
+npm notice 2.1kB dist/shared/general-forms.js
+npm notice 5.1kB dist/shared/general-forms.js.map
+npm notice 1.4kB dist/shared/in-slices.js
+npm notice 4.2kB dist/shared/in-slices.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 1.6kB dist/sheet-cell.js
+npm notice 4.2kB dist/sheet-cell.js.map
+npm notice 8.3kB dist/sheet-change.js
+npm notice 19.5kB dist/sheet-change.js.map
+npm notice 4.4kB dist/sheet-document-parts.js
+npm notice 9.0kB dist/sheet-document-parts.js.map
+npm notice 70.9kB dist/sheet-document.js
+npm notice 140.0kB dist/sheet-document.js.map
+npm notice 55.0kB dist/sheet-edit.js
+npm notice 103.8kB dist/sheet-edit.js.map
+npm notice 2.8kB dist/sheet-size.js
+npm notice 5.2kB dist/sheet-size.js.map
+npm notice 7.0kB dist/sheet-table.js
+npm notice 17.0kB dist/sheet-table.js.map
+npm notice 26.6kB dist/sheet-wire.js
+npm notice 53.7kB dist/sheet-wire.js.map
+npm notice 226.6kB dist/sheet.js
+npm notice 432.5kB dist/sheet.js.map
+npm notice 1.5kB dist/sort-order.js
+npm notice 4.9kB dist/sort-order.js.map
+npm notice 1.9kB dist/unread-formula.js
+npm notice 5.3kB dist/unread-formula.js.map
+npm notice 5.5kB dist/value.js
+npm notice 11.1kB dist/value.js.map
+npm notice 9.6kB dist/workbook-document.js
+npm notice 17.3kB dist/workbook-document.js.map
+npm notice 93.5kB dist/workbook.js
+npm notice 167.5kB dist/workbook.js.map
+npm notice 680B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-engine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-engine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 1.3 MB
+npm notice unpacked size: 5.3 MB
+npm notice shasum: 386d92a8ad58e19a741bdb549aa0ed4d560410bd
+npm notice integrity: sha512-GB+bOSnX7B1JZ[...]djHvXYAlKIFkA==
+npm notice total files: 254
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 395B dist/cell-colour.js
+npm notice 990B dist/cell-colour.js.map
+npm notice 6.5kB dist/checked-options.js
+npm notice 12.4kB dist/checked-options.js.map
+npm notice 3.3kB dist/create-sheet.js
+npm notice 31.1kB dist/create-sheet.js.map
+npm notice 770B dist/culture-facts.js
+npm notice 2.3kB dist/culture-facts.js.map
+npm notice 488B dist/dom-attributes.js
+npm notice 1.6kB dist/dom-attributes.js.map
+npm notice 2.1kB dist/font-choices.js
+npm notice 4.9kB dist/font-choices.js.map
+npm notice 32.3kB dist/format-cells-draft.js
+npm notice 60.1kB dist/format-cells-draft.js.map
+npm notice 5.1kB dist/format-cells-offer.js
+npm notice 13.7kB dist/format-cells-offer.js.map
+npm notice 28.9kB dist/format-cells-panel.js
+npm notice 55.4kB dist/format-cells-panel.js.map
+npm notice 159B dist/ime-key.js
+npm notice 716B dist/ime-key.js.map
+npm notice 148.8kB dist/index.d.ts
+npm notice 2.8kB dist/index.js
+npm notice 5.4kB dist/index.js.map
+npm notice 190B dist/must.js
+npm notice 358B dist/must.js.map
+npm notice 3.1kB dist/name-box-text.js
+npm notice 8.0kB dist/name-box-text.js.map
+npm notice 7.3kB dist/number-format-codes.js
+npm notice 17.1kB dist/number-format-codes.js.map
+npm notice 15.1kB dist/pointing-scope.js
+npm notice 34.2kB dist/pointing-scope.js.map
+npm notice 1.4kB dist/shared/in-slices.js
+npm notice 4.2kB dist/shared/in-slices.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 3.7kB dist/sheet-alert.js
+npm notice 8.2kB dist/sheet-alert.js.map
+npm notice 397B dist/sheet-annotation-keys.js
+npm notice 1.2kB dist/sheet-annotation-keys.js.map
+npm notice 8.6kB dist/sheet-annotation-panel.js
+npm notice 19.8kB dist/sheet-annotation-panel.js.map
+npm notice 2.7kB dist/sheet-annotations.js
+npm notice 7.0kB dist/sheet-annotations.js.map
+npm notice 2.2kB dist/sheet-bar-sample.js
+npm notice 5.4kB dist/sheet-bar-sample.js.map
+npm notice 6.5kB dist/sheet-choices.js
+npm notice 14.8kB dist/sheet-choices.js.map
+npm notice 422B dist/sheet-chrome-slots.js
+npm notice 5.2kB dist/sheet-chrome-slots.js.map
+npm notice 1.3kB dist/sheet-clipboard.js
+npm notice 4.3kB dist/sheet-clipboard.js.map
+npm notice 12.7kB dist/sheet-columns.js
+npm notice 28.5kB dist/sheet-columns.js.map
+npm notice 4.8kB dist/sheet-context-commands.js
+npm notice 11.7kB dist/sheet-context-commands.js.map
+npm notice 6.8kB dist/sheet-copy.js
+npm notice 18.0kB dist/sheet-copy.js.map
+npm notice 5.7kB dist/sheet-edges.js
+npm notice 12.7kB dist/sheet-edges.js.map
+npm notice 381B dist/sheet-filter-keys.js
+npm notice 1.4kB dist/sheet-filter-keys.js.map
+npm notice 11.6kB dist/sheet-filter-panel.js
+npm notice 24.9kB dist/sheet-filter-panel.js.map
+npm notice 5.5kB dist/sheet-find-panel.js
+npm notice 13.5kB dist/sheet-find-panel.js.map
+npm notice 8.9kB dist/sheet-find.js
+npm notice 23.6kB dist/sheet-find.js.map
+npm notice 2.6kB dist/sheet-fonts.js
+npm notice 5.4kB dist/sheet-fonts.js.map
+npm notice 2.8kB dist/sheet-format-keys.js
+npm notice 7.6kB dist/sheet-format-keys.js.map
+npm notice 3.9kB dist/sheet-formula-aids.js
+npm notice 11.8kB dist/sheet-formula-aids.js.map
+npm notice 6.1kB dist/sheet-heights.js
+npm notice 13.8kB dist/sheet-heights.js.map
+npm notice 444B dist/sheet-hiding-keys.js
+npm notice 1.7kB dist/sheet-hiding-keys.js.map
+npm notice 5.1kB dist/sheet-history.js
+npm notice 10.1kB dist/sheet-history.js.map
+npm notice 2.7kB dist/sheet-icons.js
+npm notice 6.3kB dist/sheet-icons.js.map
+npm notice 2.5kB dist/sheet-late-fonts.js
+npm notice 5.3kB dist/sheet-late-fonts.js.map
+npm notice 4.7kB dist/sheet-list-panel.js
+npm notice 9.7kB dist/sheet-list-panel.js.map
+npm notice 2.0kB dist/sheet-moment.js
+npm notice 5.0kB dist/sheet-moment.js.map
+npm notice 10.4kB dist/sheet-places.js
+npm notice 19.9kB dist/sheet-places.js.map
+npm notice 17.1kB dist/sheet-row.js
+npm notice 34.4kB dist/sheet-row.js.map
+npm notice 32.0kB dist/sheet-rule-panel.js
+npm notice 64.5kB dist/sheet-rule-panel.js.map
+npm notice 23.4kB dist/sheet-rules.js
+npm notice 50.5kB dist/sheet-rules.js.map
+npm notice 9.2kB dist/sheet-sort-panel.js
+npm notice 19.4kB dist/sheet-sort-panel.js.map
+npm notice 3.4kB dist/sheet-sort.js
+npm notice 8.3kB dist/sheet-sort.js.map
+npm notice 17.7kB dist/sheet-source.js
+npm notice 33.1kB dist/sheet-source.js.map
+npm notice 1.5kB dist/sheet-structure-keys.js
+npm notice 4.6kB dist/sheet-structure-keys.js.map
+npm notice 3.0kB dist/sheet-summary.js
+npm notice 9.2kB dist/sheet-summary.js.map
+npm notice 659B dist/sheet-tab-keys.js
+npm notice 1.8kB dist/sheet-tab-keys.js.map
+npm notice 14.4kB dist/sheet-tabs.js
+npm notice 32.1kB dist/sheet-tabs.js.map
+npm notice 5.5kB dist/sheet-toolbar-rows.js
+npm notice 10.8kB dist/sheet-toolbar-rows.js.map
+npm notice 4.0kB dist/sheet-toolbar-slot.js
+npm notice 15.4kB dist/sheet-toolbar-slot.js.map
+npm notice 24.7kB dist/sheet-toolbar.js
+npm notice 53.8kB dist/sheet-toolbar.js.map
+npm notice 11.3kB dist/sheet-validation-panel.js
+npm notice 23.0kB dist/sheet-validation-panel.js.map
+npm notice 10.6kB dist/sheet-validation.js
+npm notice 21.8kB dist/sheet-validation.js.map
+npm notice 851B dist/sheet-widening.js
+npm notice 4.3kB dist/sheet-widening.js.map
+npm notice 136.1kB dist/sheet-word-tables.js
+npm notice 174.8kB dist/sheet-word-tables.js.map
+npm notice 31.5kB dist/sheet-words.js
+npm notice 72.7kB dist/sheet-words.js.map
+npm notice 251B dist/shipped-stylesheet.js
+npm notice 723B dist/shipped-stylesheet.js.map
+npm notice 2.0kB dist/toolbar-choice-keys.js
+npm notice 4.9kB dist/toolbar-choice-keys.js.map
+npm notice 10.1kB dist/view/annotation-panels.js
+npm notice 20.5kB dist/view/annotation-panels.js.map
+npm notice 5.8kB dist/view/cell-formatting.js
+npm notice 11.4kB dist/view/cell-formatting.js.map
+npm notice 6.2kB dist/view/cell-marks.js
+npm notice 12.6kB dist/view/cell-marks.js.map
+npm notice 3.4kB dist/view/cell-merging.js
+npm notice 7.1kB dist/view/cell-merging.js.map
+npm notice 7.5kB dist/view/conditional-formatting.js
+npm notice 14.5kB dist/view/conditional-formatting.js.map
+npm notice 1.5kB dist/view/data-edges.js
+npm notice 3.3kB dist/view/data-edges.js.map
+npm notice 5.7kB dist/view/data-validation.js
+npm notice 10.8kB dist/view/data-validation.js.map
+npm notice 3.5kB dist/view/entry-judging.js
+npm notice 7.0kB dist/view/entry-judging.js.map
+npm notice 4.7kB dist/view/format-cells-dialog.js
+npm notice 8.4kB dist/view/format-cells-dialog.js.map
+npm notice 4.1kB dist/view/formula-editing.js
+npm notice 7.5kB dist/view/formula-editing.js.map
+npm notice 3.6kB dist/view/frozen-panes.js
+npm notice 7.4kB dist/view/frozen-panes.js.map
+npm notice 1.2kB dist/view/function-failures.js
+npm notice 2.4kB dist/view/function-failures.js.map
+npm notice 14.8kB dist/view/grid-writes.js
+npm notice 30.3kB dist/view/grid-writes.js.map
+npm notice 1.4kB dist/view/option-metrics.js
+npm notice 3.6kB dist/view/option-metrics.js.map
+npm notice 3.0kB dist/view/sheet-clock.js
+npm notice 5.7kB dist/view/sheet-clock.js.map
+npm notice 3.4kB dist/view/sheet-commands.js
+npm notice 6.4kB dist/view/sheet-commands.js.map
+npm notice 4.6kB dist/view/sheet-documents.js
+npm notice 8.3kB dist/view/sheet-documents.js.map
+npm notice 3.9kB dist/view/sheet-files.js
+npm notice 9.4kB dist/view/sheet-files.js.map
+npm notice 10.9kB dist/view/sheet-filtering.js
+npm notice 20.6kB dist/view/sheet-filtering.js.map
+npm notice 5.5kB dist/view/sheet-frame.js
+npm notice 10.6kB dist/view/sheet-frame.js.map
+npm notice 10.0kB dist/view/sheet-grid-options.js
+npm notice 17.6kB dist/view/sheet-grid-options.js.map
+npm notice 3.8kB dist/view/sheet-hiding.js
+npm notice 7.6kB dist/view/sheet-hiding.js.map
+npm notice 7.5kB dist/view/sheet-keys.js
+npm notice 13.4kB dist/view/sheet-keys.js.map
+npm notice 5.6kB dist/view/sheet-looks.js
+npm notice 10.2kB dist/view/sheet-looks.js.map
+npm notice 4.8kB dist/view/sheet-name-box.js
+npm notice 9.4kB dist/view/sheet-name-box.js.map
+npm notice 2.0kB dist/view/sheet-notice.js
+npm notice 3.7kB dist/view/sheet-notice.js.map
+npm notice 5.1kB dist/view/sheet-operations.js
+npm notice 10.5kB dist/view/sheet-operations.js.map
+npm notice 4.7kB dist/view/sheet-panels.js
+npm notice 10.0kB dist/view/sheet-panels.js.map
+npm notice 4.0kB dist/view/sheet-pointing.js
+npm notice 7.8kB dist/view/sheet-pointing.js.map
+npm notice 8.0kB dist/view/sheet-refusals.js
+npm notice 13.9kB dist/view/sheet-refusals.js.map
+npm notice 6.1kB dist/view/sheet-sizes.js
+npm notice 11.6kB dist/view/sheet-sizes.js.map
+npm notice 5.0kB dist/view/sheet-sorting.js
+npm notice 9.5kB dist/view/sheet-sorting.js.map
+npm notice 3.6kB dist/view/sheet-states.js
+npm notice 6.7kB dist/view/sheet-states.js.map
+npm notice 23.1kB dist/view/sheet-view.js
+npm notice 49.4kB dist/view/sheet-view.js.map
+npm notice 960B dist/view/slotted-format-cells.js
+npm notice 2.3kB dist/view/slotted-format-cells.js.map
+npm notice 1.8kB dist/view/standing-panel.js
+npm notice 3.9kB dist/view/standing-panel.js.map
+npm notice 7.2kB dist/view/tab-gestures.js
+npm notice 14.2kB dist/view/tab-gestures.js.map
+npm notice 10.2kB dist/view/tab-menu.js
+npm notice 19.0kB dist/view/tab-menu.js.map
+npm notice 4.1kB dist/view/tab-renaming.js
+npm notice 8.2kB dist/view/tab-renaming.js.map
+npm notice 18.6kB dist/view/toolbar-items.js
+npm notice 34.3kB dist/view/toolbar-items.js.map
+npm notice 12.6kB dist/view/workbook-find.js
+npm notice 24.1kB dist/view/workbook-find.js.map
+npm notice 193B dist/whole-in-view.js
+npm notice 640B dist/whole-in-view.js.map
+npm notice 29.3kB ex-sheet.min.css
+npm notice 77.0kB ex-sheet.min.css.map
+npm notice 918B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 691.7 kB
+npm notice unpacked size: 2.8 MB
+npm notice shasum: 731a5e604c93376f2f834fe3cf4ac6085f1c1a2c
+npm notice integrity: sha512-m3bHosvb0F1Zo[...]kRLue7w99F5hw==
+npm notice total files: 218
+npm notice
+npm notice
+npm notice package: @ex-grid/board@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 7.3kB dist/board-ask.js
+npm notice 17.0kB dist/board-ask.js.map
+npm notice 60.1kB dist/board-diff.js
+npm notice 116.3kB dist/board-diff.js.map
+npm notice 12.0kB dist/board-figures.js
+npm notice 26.1kB dist/board-figures.js.map
+npm notice 6.8kB dist/board-output.js
+npm notice 12.5kB dist/board-output.js.map
+npm notice 1.9kB dist/board-range.js
+npm notice 4.4kB dist/board-range.js.map
+npm notice 10.2kB dist/board-sight.js
+npm notice 22.9kB dist/board-sight.js.map
+npm notice 2.7kB dist/board-source.js
+npm notice 13.8kB dist/board-source.js.map
+npm notice 32.3kB dist/board-spec.js
+npm notice 69.8kB dist/board-spec.js.map
+npm notice 145.2kB dist/board-tool.js
+npm notice 234.7kB dist/board-tool.js.map
+npm notice 97.1kB dist/bound-board.js
+npm notice 183.7kB dist/bound-board.js.map
+npm notice 5.9kB dist/bound-sheet.js
+npm notice 10.6kB dist/bound-sheet.js.map
+npm notice 6.7kB dist/chart-sketches.js
+npm notice 16.3kB dist/chart-sketches.js.map
+npm notice 4.8kB dist/chart-view.js
+npm notice 11.4kB dist/chart-view.js.map
+npm notice 48.6kB dist/create-board.js
+npm notice 110.3kB dist/create-board.js.map
+npm notice 5.4kB dist/describe-data.js
+npm notice 12.4kB dist/describe-data.js.map
+npm notice 8.9kB dist/entered-input.js
+npm notice 18.3kB dist/entered-input.js.map
+npm notice 4.2kB dist/entered-text.js
+npm notice 9.8kB dist/entered-text.js.map
+npm notice 5.7kB dist/figure-served.js
+npm notice 14.5kB dist/figure-served.js.map
+npm notice 18.8kB dist/figure-spec.js
+npm notice 41.5kB dist/figure-spec.js.map
+npm notice 11.8kB dist/figure.js
+npm notice 30.9kB dist/figure.js.map
+npm notice 10.7kB dist/grid-highlight.js
+npm notice 24.0kB dist/grid-highlight.js.map
+npm notice 13.1kB dist/grid-trend.js
+npm notice 28.9kB dist/grid-trend.js.map
+npm notice 11.1kB dist/grid-view-spec.js
+npm notice 24.6kB dist/grid-view-spec.js.map
+npm notice 3.5kB dist/grid-where.js
+npm notice 7.1kB dist/grid-where.js.map
+npm notice 134.3kB dist/index.d.ts
+npm notice 2.7kB dist/index.js
+npm notice 4.9kB dist/index.js.map
+npm notice 653B dist/json-members.js
+npm notice 1.5kB dist/json-members.js.map
+npm notice 4.2kB dist/link-condition.js
+npm notice 9.4kB dist/link-condition.js.map
+npm notice 190B dist/must.js
+npm notice 358B dist/must.js.map
+npm notice 5.1kB dist/pivot-chart-spec.js
+npm notice 10.3kB dist/pivot-chart-spec.js.map
+npm notice 1.5kB dist/row-digest.js
+npm notice 3.6kB dist/row-digest.js.map
+npm notice 18.4kB dist/shaped-grid.js
+npm notice 48.8kB dist/shaped-grid.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 3.1kB dist/sheet-cells.js
+npm notice 7.8kB dist/sheet-cells.js.map
+npm notice 5.7kB dist/sheet-checks.js
+npm notice 12.0kB dist/sheet-checks.js.map
+npm notice 1.4kB dist/sheet-fit.js
+npm notice 3.3kB dist/sheet-fit.js.map
+npm notice 6.1kB dist/sheet-highlight.js
+npm notice 13.1kB dist/sheet-highlight.js.map
+npm notice 11.5kB dist/sheet-merge.js
+npm notice 28.6kB dist/sheet-merge.js.map
+npm notice 10.1kB dist/sheet-reading.js
+npm notice 21.0kB dist/sheet-reading.js.map
+npm notice 6.0kB dist/sheet-review.js
+npm notice 12.4kB dist/sheet-review.js.map
+npm notice 1.9kB dist/sheet-revision.js
+npm notice 4.9kB dist/sheet-revision.js.map
+npm notice 6.2kB dist/sheet-said.js
+npm notice 12.9kB dist/sheet-said.js.map
+npm notice 20.4kB dist/sheet-view-spec.js
+npm notice 42.0kB dist/sheet-view-spec.js.map
+npm notice 7.5kB dist/sheet-workbook.js
+npm notice 17.7kB dist/sheet-workbook.js.map
+npm notice 3.9kB dist/snapshot-values.js
+npm notice 9.2kB dist/snapshot-values.js.map
+npm notice 2.9kB dist/tagged-filter.js
+npm notice 6.7kB dist/tagged-filter.js.map
+npm notice 1.3kB dist/words.js
+npm notice 3.4kB dist/words.js.map
+npm notice 1.2kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/board
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-board-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 532.6 kB
+npm notice unpacked size: 2.1 MB
+npm notice shasum: bdd738271d3b5b034964dff1399271636510333c
+npm notice integrity: sha512-cVteuQbfR2/Sx[...]ybIh/qsOGkAPg==
+npm notice total files: 96
+npm notice
+npm notice
+npm notice package: @ex-grid/react@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 6.5kB dist/chrome.js
+npm notice 28.0kB dist/chrome.js.map
+npm notice 4.4kB dist/ex-grid.js
+npm notice 11.2kB dist/ex-grid.js.map
+npm notice 21.7kB dist/index.d.ts
+npm notice 572B dist/index.js
+npm notice 1.2kB dist/index.js.map
+npm notice 4.1kB dist/portals.js
+npm notice 10.2kB dist/portals.js.map
+npm notice 1.3kB dist/row-panel.js
+npm notice 3.2kB dist/row-panel.js.map
+npm notice 703B dist/template-column.js
+npm notice 2.9kB dist/template-column.js.map
+npm notice 757B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/react
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-react-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 26.4 kB
+npm notice unpacked size: 99.5 kB
+npm notice shasum: 6481c54d2329914de081dc82f44ef2d42c66ebc2
+npm notice integrity: sha512-g3K2QFfX/YCs0[...]usxUIXWsZc8sA==
+npm notice total files: 16
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-react@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 4.5kB dist/chart-dock.js
+npm notice 14.3kB dist/chart-dock.js.map
+npm notice 821B dist/chart-filter-text.js
+npm notice 3.0kB dist/chart-filter-text.js.map
+npm notice 2.7kB dist/ex-chart.js
+npm notice 9.4kB dist/ex-chart.js.map
+npm notice 1.5kB dist/ex-surface.js
+npm notice 4.7kB dist/ex-surface.js.map
+npm notice 10.3kB dist/index.d.ts
+npm notice 432B dist/index.js
+npm notice 1.1kB dist/index.js.map
+npm notice 817B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-react
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-chart-react-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 14.6 kB
+npm notice unpacked size: 56.4 kB
+npm notice shasum: 7b6b0163ac06cc202dd7c6c491203988d329ec9a
+npm notice integrity: sha512-n6o9nPoorl2ZO[...]QbqDRLDRruwnw==
+npm notice total files: 14
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-react@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 4.0kB dist/chrome.js
+npm notice 18.4kB dist/chrome.js.map
+npm notice 2.2kB dist/ex-pivot.js
+npm notice 6.2kB dist/ex-pivot.js.map
+npm notice 11.3kB dist/index.d.ts
+npm notice 309B dist/index.js
+npm notice 748B dist/index.js.map
+npm notice 816B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-react
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-react-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 11.5 kB
+npm notice unpacked size: 46.7 kB
+npm notice shasum: 3db68326955945ce24ff9344b47108ac0dd81795
+npm notice integrity: sha512-CGx4/EcfPKEtC[...]GiHf7J0vVmYvQ==
+npm notice total files: 10
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-react@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 8.9kB dist/ex-sheet.js
+npm notice 27.3kB dist/ex-sheet.js.map
+npm notice 2.3kB dist/format-cells.js
+npm notice 6.7kB dist/format-cells.js.map
+npm notice 13.9kB dist/index.d.ts
+npm notice 295B dist/index.js
+npm notice 917B dist/index.js.map
+npm notice 4.4kB dist/toolbar-item.js
+npm notice 14.8kB dist/toolbar-item.js.map
+npm notice 864B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-react
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-react-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 22.3 kB
+npm notice unpacked size: 83.2 kB
+npm notice shasum: ec9e00bfb78457f57c1d4419fb829704642c65aa
+npm notice integrity: sha512-d81Cyoi1sNUNv[...]UF/K0avmwBeSQ==
+npm notice total files: 12
+npm notice
+npm notice
+npm notice package: @ex-grid/board-react@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.9kB README.md
+npm notice 3.5kB dist/ex-board.js
+npm notice 11.0kB dist/ex-board.js.map
+npm notice 2.6kB dist/index.d.ts
+npm notice 113B dist/index.js
+npm notice 493B dist/index.js.map
+npm notice 1.1kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/board-react
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-board-react-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 6.5 kB
+npm notice unpacked size: 21.7 kB
+npm notice shasum: dc509d3b620fe43051e06628943e7f201967eafb
+npm notice integrity: sha512-XePTC2Ch9/z99[...]uL/cq+QyhYqdA==
+npm notice total files: 8
+npm notice
+npm notice
+npm notice package: @ex-grid/mantine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 12.3kB dist/chrome.js
+npm notice 26.9kB dist/chrome.js.map
+npm notice 5.8kB dist/index.d.ts
+npm notice 412B dist/index.js
+npm notice 604B dist/index.js.map
+npm notice 2.0kB dist/mantine-ex-grid.js
+npm notice 6.9kB dist/mantine-ex-grid.js.map
+npm notice 11.3kB dist/mantine-glyph-widths.js
+npm notice 26.9kB dist/mantine-glyph-widths.js.map
+npm notice 1.4kB dist/presentation.js
+npm notice 4.8kB dist/presentation.js.map
+npm notice 960B package.json
+npm notice 20.0kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/mantine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-mantine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 28.7 kB
+npm notice unpacked size: 123.0 kB
+npm notice shasum: 07cc86507f4b33b9f32b338dd6d6e0b7c01244a4
+npm notice integrity: sha512-8iWVm5gJM+uCV[...]pm0XLFBjTCNAg==
+npm notice total files: 15
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-mantine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 5.4kB dist/chart-chrome.js
+npm notice 11.7kB dist/chart-chrome.js.map
+npm notice 3.1kB dist/index.d.ts
+npm notice 219B dist/index.js
+npm notice 757B dist/index.js.map
+npm notice 3.9kB dist/mantine-chart-dock.js
+npm notice 8.6kB dist/mantine-chart-dock.js.map
+npm notice 1.2kB package.json
+npm notice 4.0kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-mantine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-chart-mantine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 11.4 kB
+npm notice unpacked size: 41.8 kB
+npm notice shasum: ea8f14c848da466535fe6125e84e954fb9eb777c
+npm notice integrity: sha512-KdF418JrUj3mh[...]5CTBfc6LEhs2A==
+npm notice total files: 11
+npm notice
+npm notice
+npm notice package: @ex-grid/mui@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 12.9kB dist/chrome.js
+npm notice 28.4kB dist/chrome.js.map
+npm notice 5.9kB dist/index.d.ts
+npm notice 449B dist/index.js
+npm notice 618B dist/index.js.map
+npm notice 1.9kB dist/mui-ex-grid.js
+npm notice 6.6kB dist/mui-ex-grid.js.map
+npm notice 11.3kB dist/mui-glyph-widths.js
+npm notice 27.0kB dist/mui-glyph-widths.js.map
+npm notice 1.0kB dist/presentation.js
+npm notice 4.1kB dist/presentation.js.map
+npm notice 835B dist/theme.js
+npm notice 1.9kB dist/theme.js.map
+npm notice 993B package.json
+npm notice 17.8kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/mui
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-mui-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 30.1 kB
+npm notice unpacked size: 124.6 kB
+npm notice shasum: 294f5c9e3c56d00b0c9020e747aa5a760df8541a
+npm notice integrity: sha512-offfk+cYYRSr/[...]WVgDKlol+ekLg==
+npm notice total files: 17
+npm notice
+npm notice
+npm notice package: @ex-grid/chart-mui@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 6.5kB dist/chart-chrome.js
+npm notice 13.9kB dist/chart-chrome.js.map
+npm notice 3.2kB dist/index.d.ts
+npm notice 199B dist/index.js
+npm notice 735B dist/index.js.map
+npm notice 4.4kB dist/mui-chart-dock.js
+npm notice 10.0kB dist/mui-chart-dock.js.map
+npm notice 1.2kB package.json
+npm notice 4.2kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/chart-mui
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-chart-mui-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 12.7 kB
+npm notice unpacked size: 47.4 kB
+npm notice shasum: 310c26dbe96812cbecfffe4c4cbe5cb2fd77f8ed
+npm notice integrity: sha512-X9J8dQQSdmZc7[...]atxA+Igy/PJhg==
+npm notice total files: 11
+npm notice
+npm notice
+npm notice package: @ex-grid/data-xlsx@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.6kB README.md
+npm notice 5.6kB dist/aes.js
+npm notice 12.8kB dist/aes.js.map
+npm notice 3.6kB dist/auto-filter-read.js
+npm notice 7.9kB dist/auto-filter-read.js.map
+npm notice 2.0kB dist/axis.js
+npm notice 4.3kB dist/axis.js.map
+npm notice 10.0kB dist/cell-columns.js
+npm notice 23.1kB dist/cell-columns.js.map
+npm notice 1.6kB dist/cell-reference.js
+npm notice 3.9kB dist/cell-reference.js.map
+npm notice 9.1kB dist/comments-read.js
+npm notice 20.2kB dist/comments-read.js.map
+npm notice 13.2kB dist/comments-write.js
+npm notice 29.4kB dist/comments-write.js.map
+npm notice 111B dist/comments.js
+npm notice 4.4kB dist/comments.js.map
+npm notice 6.2kB dist/compound-file.js
+npm notice 12.6kB dist/compound-file.js.map
+npm notice 17.3kB dist/conditional-format-read.js
+npm notice 35.7kB dist/conditional-format-read.js.map
+npm notice 12.2kB dist/conditional-format-write.js
+npm notice 25.7kB dist/conditional-format-write.js.map
+npm notice 6.7kB dist/conditional-format.js
+npm notice 24.6kB dist/conditional-format.js.map
+npm notice 9.0kB dist/data-validation.js
+npm notice 21.9kB dist/data-validation.js.map
+npm notice 13.9kB dist/encryption.js
+npm notice 29.6kB dist/encryption.js.map
+npm notice 9.2kB dist/export-xlsx.js
+npm notice 22.0kB dist/export-xlsx.js.map
+npm notice 10.0kB dist/hashes.js
+npm notice 24.2kB dist/hashes.js.map
+npm notice 91.6kB dist/index.d.ts
+npm notice 1.7kB dist/index.js
+npm notice 3.8kB dist/index.js.map
+npm notice 3.0kB dist/merged-cells.js
+npm notice 6.7kB dist/merged-cells.js.map
+npm notice 1.5kB dist/model.js
+npm notice 25.8kB dist/model.js.map
+npm notice 166B dist/must.js
+npm notice 342B dist/must.js.map
+npm notice 4.9kB dist/names.js
+npm notice 6.3kB dist/names.js.map
+npm notice 1.3kB dist/pacer.js
+npm notice 5.6kB dist/pacer.js.map
+npm notice 8.7kB dist/package.js
+npm notice 17.9kB dist/package.js.map
+npm notice 22.4kB dist/reader.js
+npm notice 48.6kB dist/reader.js.map
+npm notice 2.7kB dist/relationships.js
+npm notice 6.0kB dist/relationships.js.map
+npm notice 851B dist/shared-strings.js
+npm notice 1.7kB dist/shared-strings.js.map
+npm notice 476B dist/shared/crc32.js
+npm notice 1.6kB dist/shared/crc32.js.map
+npm notice 2.2kB dist/shared/date-formats.js
+npm notice 5.9kB dist/shared/date-formats.js.map
+npm notice 1.5kB dist/shared/decimal-parts.js
+npm notice 4.1kB dist/shared/decimal-parts.js.map
+npm notice 783B dist/shared/export-headers.js
+npm notice 1.7kB dist/shared/export-headers.js.map
+npm notice 5.7kB dist/shared/export-value.js
+npm notice 13.1kB dist/shared/export-value.js.map
+npm notice 2.7kB dist/shared/invariant.js
+npm notice 7.0kB dist/shared/invariant.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 737B dist/shared/slices.js
+npm notice 1.6kB dist/shared/slices.js.map
+npm notice 1.7kB dist/shared/text-casing.js
+npm notice 4.6kB dist/shared/text-casing.js.map
+npm notice 562B dist/shared/text-width.js
+npm notice 1.5kB dist/shared/text-width.js.map
+npm notice 29.0kB dist/sheet-reader.js
+npm notice 59.4kB dist/sheet-reader.js.map
+npm notice 691B dist/steps.js
+npm notice 2.7kB dist/steps.js.map
+npm notice 1.3kB dist/string-item.js
+npm notice 3.3kB dist/string-item.js.map
+npm notice 11.9kB dist/styles-reader.js
+npm notice 24.7kB dist/styles-reader.js.map
+npm notice 5.8kB dist/styles-writer.js
+npm notice 12.6kB dist/styles-writer.js.map
+npm notice 2.9kB dist/styles.js
+npm notice 13.7kB dist/styles.js.map
+npm notice 2.5kB dist/table-read.js
+npm notice 4.8kB dist/table-read.js.map
+npm notice 5.4kB dist/theme.js
+npm notice 10.6kB dist/theme.js.map
+npm notice 661B dist/values.js
+npm notice 1.6kB dist/values.js.map
+npm notice 1.2kB dist/whole-element.js
+npm notice 3.2kB dist/whole-element.js.map
+npm notice 11.1kB dist/worksheet-read.js
+npm notice 23.2kB dist/worksheet-read.js.map
+npm notice 60.5kB dist/writer.js
+npm notice 128.1kB dist/writer.js.map
+npm notice 2.0kB dist/x-string.js
+npm notice 4.9kB dist/x-string.js.map
+npm notice 1.4kB dist/xlsx-error.js
+npm notice 5.0kB dist/xlsx-error.js.map
+npm notice 5.5kB dist/xlsx-schema.js
+npm notice 16.0kB dist/xlsx-schema.js.map
+npm notice 21.3kB dist/xml-reader.js
+npm notice 43.0kB dist/xml-reader.js.map
+npm notice 3.1kB dist/xml-writer.js
+npm notice 6.2kB dist/xml-writer.js.map
+npm notice 5.6kB dist/zip-read.js
+npm notice 12.3kB dist/zip-read.js.map
+npm notice 4.4kB dist/zip-write.js
+npm notice 9.6kB dist/zip-write.js.map
+npm notice 1.0kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/data-xlsx
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-data-xlsx-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 334.6 kB
+npm notice unpacked size: 1.3 MB
+npm notice shasum: ca91071cf138118f581627cc49e5c6079609d815
+npm notice integrity: sha512-WAea6nlqXf9PK[...]l7lm4JI5iZZ3Q==
+npm notice total files: 114
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-mantine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 3.4kB dist/index.d.ts
+npm notice 254B dist/index.js
+npm notice 881B dist/index.js.map
+npm notice 1.8kB dist/mantine-pivot.js
+npm notice 6.0kB dist/mantine-pivot.js.map
+npm notice 36.1kB dist/pivot-chrome.js
+npm notice 70.8kB dist/pivot-chrome.js.map
+npm notice 1.2kB package.json
+npm notice 15.2kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-mantine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-mantine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 28.9 kB
+npm notice unpacked size: 138.7 kB
+npm notice shasum: 38dd6143b63b96c93170c68c4541653cf4d035dd
+npm notice integrity: sha512-fboTJOnh832gQ[...]w6ApEMoZi4M4g==
+npm notice total files: 11
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-mui@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.1kB README.md
+npm notice 3.7kB dist/index.d.ts
+npm notice 226B dist/index.js
+npm notice 851B dist/index.js.map
+npm notice 2.0kB dist/mui-pivot.js
+npm notice 6.8kB dist/mui-pivot.js.map
+npm notice 39.8kB dist/pivot-chrome.js
+npm notice 77.7kB dist/pivot-chrome.js.map
+npm notice 1.2kB package.json
+npm notice 15.9kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-mui
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-mui-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 32.5 kB
+npm notice unpacked size: 151.4 kB
+npm notice shasum: ac9ff21d2f5dcf913115da349ca0c4f7f3f7e4d1
+npm notice integrity: sha512-CP/5DFJBSk6w9[...]fMZnL3vu23zYQ==
+npm notice total files: 11
+npm notice
+npm notice
+npm notice package: @ex-grid/pivot-xlsx@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.4kB README.md
+npm notice 277B dist/date-code.js
+npm notice 903B dist/date-code.js.map
+npm notice 7.5kB dist/index.d.ts
+npm notice 378B dist/index.js
+npm notice 955B dist/index.js.map
+npm notice 166B dist/must.js
+npm notice 342B dist/must.js.map
+npm notice 16.1kB dist/pivot-table.js
+npm notice 36.9kB dist/pivot-table.js.map
+npm notice 11.7kB dist/report-cells.js
+npm notice 25.5kB dist/report-cells.js.map
+npm notice 1.1kB dist/round-trip.js
+npm notice 2.6kB dist/round-trip.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 562B dist/shared/text-width.js
+npm notice 1.5kB dist/shared/text-width.js.map
+npm notice 552B dist/write-contract.js
+npm notice 5.4kB dist/write-contract.js.map
+npm notice 18.0kB dist/write-pivot-table.js
+npm notice 38.8kB dist/write-pivot-table.js.map
+npm notice 1.0kB dist/write-report.js
+npm notice 3.5kB dist/write-report.js.map
+npm notice 1.2kB dist/xml.js
+npm notice 3.0kB dist/xml.js.map
+npm notice 956B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/pivot-xlsx
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-pivot-xlsx-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 50.7 kB
+npm notice unpacked size: 185.7 kB
+npm notice shasum: 17292d7acd5a7f3f0e6ac2b4e7e25717e1e44c49
+npm notice integrity: sha512-uFdPCwFt9YwHm[...]eEBcHTOlIM+OQ==
+npm notice total files: 28
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-mantine@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 1.4kB dist/chrome.js
+npm notice 3.6kB dist/chrome.js.map
+npm notice 22.5kB dist/format-cells.js
+npm notice 43.0kB dist/format-cells.js.map
+npm notice 2.2kB dist/index.d.ts
+npm notice 207B dist/index.js
+npm notice 579B dist/index.js.map
+npm notice 1.3kB dist/mantine-ex-sheet.js
+npm notice 4.2kB dist/mantine-ex-sheet.js.map
+npm notice 6.9kB dist/toolbar-item.js
+npm notice 13.0kB dist/toolbar-item.js.map
+npm notice 1.2kB package.json
+npm notice 7.9kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-mantine
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-mantine-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 27.3 kB
+npm notice unpacked size: 110.9 kB
+npm notice shasum: c951feef294d9c67053155e0699d1366d6210760
+npm notice integrity: sha512-MY1DzptydEySu[...]pFkL0lYA+kzsQ==
+npm notice total files: 15
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-mui@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 2.0kB README.md
+npm notice 1.3kB dist/chrome.js
+npm notice 3.6kB dist/chrome.js.map
+npm notice 23.6kB dist/format-cells.js
+npm notice 46.0kB dist/format-cells.js.map
+npm notice 2.3kB dist/index.d.ts
+npm notice 187B dist/index.js
+npm notice 551B dist/index.js.map
+npm notice 1.4kB dist/mui-ex-sheet.js
+npm notice 4.7kB dist/mui-ex-sheet.js.map
+npm notice 6.8kB dist/toolbar-item.js
+npm notice 14.0kB dist/toolbar-item.js.map
+npm notice 1.2kB package.json
+npm notice 9.2kB styles.css
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-mui
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-mui-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 30.1 kB
+npm notice unpacked size: 117.9 kB
+npm notice shasum: f0408a89e957cf26670e6b44e91b58c37dec7b57
+npm notice integrity: sha512-Ot1ROle5I73dN[...]90dEWUT2d4Dbg==
+npm notice total files: 15
+npm notice
+npm notice
+npm notice package: @ex-grid/sheet-xlsx@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.5kB README.md
+npm notice 4.9kB dist/annotation-file.js
+npm notice 12.1kB dist/annotation-file.js.map
+npm notice 5.3kB dist/auto-filter-file.js
+npm notice 12.1kB dist/auto-filter-file.js.map
+npm notice 612B dist/carried-text.js
+npm notice 1.5kB dist/carried-text.js.map
+npm notice 720B dist/column-width-unit.js
+npm notice 2.7kB dist/column-width-unit.js.map
+npm notice 17.4kB dist/conditional-format-file.js
+npm notice 37.6kB dist/conditional-format-file.js.map
+npm notice 4.2kB dist/csv-open.js
+npm notice 11.8kB dist/csv-open.js.map
+npm notice 3.8kB dist/csv-save.js
+npm notice 10.8kB dist/csv-save.js.map
+npm notice 5.6kB dist/data-validation-file.js
+npm notice 13.2kB dist/data-validation-file.js.map
+npm notice 6.9kB dist/defined-names.js
+npm notice 14.1kB dist/defined-names.js.map
+npm notice 5.6kB dist/excel-tables.js
+npm notice 12.3kB dist/excel-tables.js.map
+npm notice 3.4kB dist/format-parts.js
+npm notice 7.0kB dist/format-parts.js.map
+npm notice 35.0kB dist/index.d.ts
+npm notice 638B dist/index.js
+npm notice 1.4kB dist/index.js.map
+npm notice 2.0kB dist/iso-date.js
+npm notice 5.3kB dist/iso-date.js.map
+npm notice 2.1kB dist/linked-table-layout.js
+npm notice 5.3kB dist/linked-table-layout.js.map
+npm notice 1.6kB dist/merged-cells-file.js
+npm notice 4.1kB dist/merged-cells-file.js.map
+npm notice 166B dist/must.js
+npm notice 342B dist/must.js.map
+npm notice 3.0kB dist/number-formats.js
+npm notice 9.6kB dist/number-formats.js.map
+npm notice 2.1kB dist/open-error.js
+npm notice 6.3kB dist/open-error.js.map
+npm notice 1.4kB dist/open-report.js
+npm notice 13.6kB dist/open-report.js.map
+npm notice 1.3kB dist/outline-file.js
+npm notice 3.3kB dist/outline-file.js.map
+npm notice 46.2kB dist/reader.js
+npm notice 90.0kB dist/reader.js.map
+npm notice 1.1kB dist/rule-parts.js
+npm notice 2.7kB dist/rule-parts.js.map
+npm notice 1.1kB dist/save-error.js
+npm notice 10.9kB dist/save-error.js.map
+npm notice 2.1kB dist/save-pacer.js
+npm notice 4.3kB dist/save-pacer.js.map
+npm notice 2.2kB dist/shared/date-formats.js
+npm notice 5.9kB dist/shared/date-formats.js.map
+npm notice 2.7kB dist/shared/invariant.js
+npm notice 7.0kB dist/shared/invariant.js.map
+npm notice 1.0kB dist/shared/must.js
+npm notice 3.4kB dist/shared/must.js.map
+npm notice 1.7kB dist/shared/text-casing.js
+npm notice 4.6kB dist/shared/text-casing.js.map
+npm notice 562B dist/shared/text-width.js
+npm notice 1.5kB dist/shared/text-width.js.map
+npm notice 8.9kB dist/sheet-elements.js
+npm notice 20.6kB dist/sheet-elements.js.map
+npm notice 7.5kB dist/sheet-format-plan.js
+npm notice 16.5kB dist/sheet-format-plan.js.map
+npm notice 5.5kB dist/stored-formula.js
+npm notice 13.8kB dist/stored-formula.js.map
+npm notice 7.7kB dist/style-reading.js
+npm notice 17.2kB dist/style-reading.js.map
+npm notice 4.9kB dist/style-table.js
+npm notice 10.8kB dist/style-table.js.map
+npm notice 31.9kB dist/writer.js
+npm notice 67.6kB dist/writer.js.map
+npm notice 21.3kB dist/written-formula.js
+npm notice 50.2kB dist/written-formula.js.map
+npm notice 1.0kB package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/sheet-xlsx
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-sheet-xlsx-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 207.4 kB
+npm notice unpacked size: 769.2 kB
+npm notice shasum: 5e95845cba400328c91b678afbf742c68806e26d
+npm notice integrity: sha512-mm0jwiUNfFlnm[...]Of0kGSgGfhCwg==
+npm notice total files: 76
+npm notice
+npm notice
+npm notice package: @ex-grid/create@0.0.0-smoke.1798378552994
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.8kB README.md
+npm notice 7.0kB dist/index.js
+npm notice 740B package.json
+npm notice 652B template-mantine/package.json
+npm notice 71B template-mantine/src/app.css
+npm notice 2.0kB template-mantine/src/App.tsx
+npm notice 787B template-mantine/src/main.tsx
+npm notice 684B template-mui/package.json
+npm notice 71B template-mui/src/app.css
+npm notice 2.0kB template-mui/src/App.tsx
+npm notice 1.1kB template-mui/src/main.tsx
+npm notice 20B template/_gitignore
+npm notice 472B template/index.html
+npm notice 554B template/package.json
+npm notice 1.4kB template/README.md
+npm notice 189B template/src/app.css
+npm notice 1.7kB template/src/App.tsx
+npm notice 474B template/src/main.tsx
+npm notice 2.0kB template/src/trades.ts
+npm notice 420B template/tsconfig.json
+npm notice 685B template/vite.config.ts
+npm notice Tarball Details
+npm notice name: @ex-grid/create
+npm notice version: 0.0.0-smoke.1798378552994
+npm notice filename: ex-grid-create-0.0.0-smoke.1798378552994.tgz
+npm notice package size: 8.6 kB
+npm notice unpacked size: 25.9 kB
+npm notice shasum: dbfe0f11ca051a1f5b340ba82a2b5b84da183234
+npm notice integrity: sha512-PuG/fZG8s/mkM[...]s7b2dASCbzdNw==
+npm notice total files: 22
+npm notice
+   ex-grid-data-0.0.0-smoke.1798378552994.tgz
+   ex-grid-core-0.0.0-smoke.1798378552994.tgz
+   ex-grid-chart-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-engine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-chart-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-engine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-0.0.0-smoke.1798378552994.tgz
+   ex-grid-board-0.0.0-smoke.1798378552994.tgz
+   ex-grid-react-0.0.0-smoke.1798378552994.tgz
+   ex-grid-chart-react-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-react-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-react-0.0.0-smoke.1798378552994.tgz
+   ex-grid-board-react-0.0.0-smoke.1798378552994.tgz
+   ex-grid-mantine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-chart-mantine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-mui-0.0.0-smoke.1798378552994.tgz
+   ex-grid-chart-mui-0.0.0-smoke.1798378552994.tgz
+   ex-grid-data-xlsx-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-mantine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-mui-0.0.0-smoke.1798378552994.tgz
+   ex-grid-pivot-xlsx-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-mantine-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-mui-0.0.0-smoke.1798378552994.tgz
+   ex-grid-sheet-xlsx-0.0.0-smoke.1798378552994.tgz
+   ex-grid-create-0.0.0-smoke.1798378552994.tgz
+== what each tarball holds
+== an application that takes them from the tarballs alone
+
+added 129 packages in 10s
+npm package check: the packed data and sheet engine packages ran on Node.
+== what an application downloads
+
+added 5 packages in 1s
+### What an application downloads
+
+Bundled and minified with esbuild from the packed packages, React left out. 0.7.0 is the newest release the registry held an hour before this. What comes later is loaded a part at a time, when a chart first asks for it.
+
+| What it imports | 0.0.0-smoke.1798378552994, gzipped | 0.7.0, gzipped | Change | 0.0.0-smoke.1798378552994, before gzip | Later, gzipped |
+|---|---:|---:|---:|---:|---:|
+| `ExGrid` from `@ex-grid/react` | 281.4 kB | 307.4 kB | -8.4% | 974.3 kB | nothing |
+| `ExChart` from `@ex-grid/chart-react` | 215.8 kB | 349.4 kB | -38.2% | 677.1 kB | 77.4 kB |
+| both | 462.8 kB | 542.4 kB | -14.7% | 1500.1 kB | 77.3 kB |
+
+== the applications @ex-grid/create writes
+   builtin: written
+
+added 30 packages in 5s
+
+> starter-builtin@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 411 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-xUFGos60.css     73.36 kB │ gzip:  12.62 kB
+dist/assets/index-DH9NRZM5.js   1,253.95 kB │ gzip: 372.65 kB
+
+✓ built in 558ms
+   builtin: installed and built
+   builtin: opened in Chrome, and it stands
+   mantine: written
+
+added 51 packages in 5s
+
+> starter-mantine@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 1346 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-Db65p_ym.css    349.64 kB │ gzip:  52.66 kB
+dist/assets/index-5rHsLzTw.js   1,361.88 kB │ gzip: 403.92 kB
+
+✓ built in 698ms
+   mantine: installed and built
+   mantine: opened in Chrome, and it stands
+   mui: written
+
+added 110 packages in 5s
+
+> starter-mui@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 1309 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.35 kB
+dist/assets/index-DsTmXPBR.css     81.73 kB │ gzip:  13.91 kB
+dist/assets/index-BhZROyS9.js   1,501.87 kB │ gzip: 452.11 kB
+
+✓ built in 651ms
+   mui: installed and built
+   mui: opened in Chrome, and it stands
+npm package check: 25 packages at 0.0.0-smoke.1798378552994, taken as a Consumer takes them, and what @ex-grid/create writes, built and opened.
