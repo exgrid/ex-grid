@@ -305,14 +305,18 @@ jobs:
 
       - name: Layers 1 and 2
         if: env.COVERAGE != 'true'
-        run: dotnet test half.slnf --no-build
+        run: dotnet test --solution half.slnf --no-build
 
+      # Each assembly writes its report into a folder of its own: by default every one of them writes into the same
+      # folder, where a report replaces the last one of its name. `dotnet test` would then merge them, which is
+      # ReportGenerator's work, below.
       - name: Layers 1 and 2, with coverage
         if: env.COVERAGE == 'true'
         run: >
-          dotnet test half.slnf --no-build
-          -p:TestingPlatformCommandLineArguments="--coverage --coverage-output-format cobertura
-          --coverage-output coverage.cobertura.xml --coverage-settings ${{ github.workspace }}/dotnet/tests/coverage.settings.xml"
+          dotnet test --solution half.slnf --no-build
+          --results-directory-layout per-module --no-artifact-post-processing
+          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          --coverage-settings ${{ github.workspace }}/dotnet/tests/coverage.settings.xml
 
       # `dotnet test` ran each target on a runtime that exists, and this reads back which: the runner's first line
       # names it, so a roll-forward left in the environment cannot make a net11.0 assembly pass on .NET 10 (ADR-0560).
@@ -335,14 +339,20 @@ jobs:
             done
           done
           echo "$ran test assemblies, each on its own runtime"
+          echo "ASSEMBLIES=$ran" >> "$GITHUB_ENV"
 
+      # Held to the number of assemblies that ran: a figure read from fewer reports looks like any other.
       - name: Merge coverage
         if: env.COVERAGE == 'true'
-        run: >
-          dotnet reportgenerator
-          -reports:"tests/*/bin/*/*/TestResults/coverage.cobertura.xml"
-          -targetdir:coverage
-          -reporttypes:"MarkdownSummaryGithub;Badges;TextSummary"
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          reports=(TestResults/*/*/coverage.cobertura.xml)
+          [[ "${#reports[@]}" -eq "$ASSEMBLIES" ]] || { echo "::error::$ASSEMBLIES test assemblies ran, and ${#reports[@]} coverage reports are here."; exit 1; }
+          dotnet reportgenerator \
+            -reports:"TestResults/*/*/coverage.cobertura.xml" \
+            -targetdir:coverage \
+            -reporttypes:"MarkdownSummaryGithub;Badges;TextSummary"
 
       # The same reports, once per product: its packages by their exact names, so ExGrid's
       # figure never takes in ExGrid.Data's. The total above is all ten.
@@ -352,7 +362,7 @@ jobs:
           set -euo pipefail
           product() {
             dotnet reportgenerator \
-              -reports:"tests/*/bin/*/*/TestResults/coverage.cobertura.xml" \
+              -reports:"TestResults/*/*/coverage.cobertura.xml" \
               -targetdir:"coverage/products/$1" \
               -assemblyfilters:"$2" \
               -reporttypes:"TextSummary"

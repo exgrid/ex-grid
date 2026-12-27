@@ -3,8 +3,11 @@
 import type { Box } from '../metrics';
 import { elementAt } from '../must';
 import type { SeriesPiece } from '../scene';
+import { stageScene } from '../scenes/stages';
 import type { ChosenPoints } from '../selected-points';
-import type { PlacedStage, PlacedStages, StageCorner, StageText } from '../stage-layout';
+import type { PlacedStage, PlacedStages, StageCorner, StageText } from '../placed-stages';
+import { legendMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
@@ -39,3 +42,18 @@ export function stagesChosenMarkup({ stages }: PlacedStages, series: readonly Se
     }).join('');
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
 }
+
+/** Stages one after another (ADR-0952). */
+export const drawing: OwnDrawing = {
+    scene: stageScene,
+    parts: (scene, lineHeight) => {
+        const stages = placedIn(scene, 'stages');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: stagesMarkup(piece, stages.stages.filter(stage => stage.seriesId === piece.id)) })),
+            { key: `names:${name}`, markup: stageLabelsMarkup(stages) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    },
+    chosen: (scene, points) => stagesChosenMarkup(placedIn(scene, 'stages'), seriesIn(scene), points),
+    guide: (scene, index) => stageGuideMarkup(placedIn(scene, 'stages'), index),
+};

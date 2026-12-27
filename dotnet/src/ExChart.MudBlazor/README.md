@@ -67,3 +67,7 @@ Script Cores. The dock takes the bridge's events, so the page writes no code to 
     <ExChart Definition="_definition" Title="Exposure" Chrome="MudChartChrome.Default" />
 </MudExGridPaper>
 ```
+
+The paper is as wide as the chart in it. For a chart as wide as its parent, `Width="ViewportSize.Stretch"`, give the
+paper a width of its own, `Style="width: 100%"`: without one it has none to give, and the chart draws nothing and
+says so in the log.

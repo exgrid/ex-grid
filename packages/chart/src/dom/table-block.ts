@@ -4,6 +4,8 @@
 // scrolled down a long table back to its first row, and dropped the keyboard of one who had tabbed into the
 // scroller to the page's body (#549).
 
+import { setText } from './set-text';
+
 /** A cell of a table drawn in place: its tag, its text, and the scope a heading cell has. */
 export interface TableCell {
     readonly tag: 'th' | 'td';
@@ -80,11 +82,4 @@ function part(parent: Element, index: number, tag: string): Element {
         throw new Error(`Internal: the table block has no ${tag} where it was built.`);
     }
     return child;
-}
-
-/** Writes `text` into `element` only when it differs, so a part that did not change is not touched. */
-export function setText(element: Element, text: string): void {
-    if (element.textContent !== text) {
-        element.textContent = text;
-    }
 }

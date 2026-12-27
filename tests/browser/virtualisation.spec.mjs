@@ -392,7 +392,7 @@ test('Ctrl+A over 10⁶ × 100 is one rectangle, counted as 10⁸, and the next 
  * Counts every crossing between the grid and .NET, in both directions, by a conditional breakpoint
  * that never pauses: on the first statement of each method of the handle Blazor's ExGrid holds on
  * the Script Core (.NET calling JavaScript), and on the one door every call into .NET passes, the
- * Shared Script's `crossingCalls` (ADR-0350 section 7, ADR-0411). The handle is located in the
+ * Shared Script's `crossingCalls`, in its first file (ADR-0350 section 7, ADR-0411, ADR-1023). The handle is located in the
  * source the module was written as, so a moved line cannot silently stop being counted — a site
  * that cannot be placed fails the test. The modules are shipped minified (ADR-0123), possibly under
  * a fingerprinted name: the handle's methods are found in the source its source map carries, and
@@ -403,11 +403,11 @@ async function countGridInterop(page) {
     const client = await page.context().newCDPSession(page);
     const scripts = {};
     client.on('Debugger.scriptParsed', (e) => {
-        const name = /\/_content\/ExGrid\/(ex-grid-core|ex-grid-script)(\.[\w-]+)*\.js(\?v=[0-9a-f]{12})?$/.exec(e.url)?.[1];
+        const name = /\/_content\/ExGrid\/(ex-grid-core|ex-grid-base)(\.[\w-]+)*\.js(\?v=[0-9a-f]{12})?$/.exec(e.url)?.[1];
         if (name) scripts[name] = e;
     });
     await client.send('Debugger.enable');
-    await expect.poll(() => scripts['ex-grid-core'] && scripts['ex-grid-script'], { message: 'the grid\'s modules are loaded' }).toBeTruthy();
+    await expect.poll(() => scripts['ex-grid-core'] && scripts['ex-grid-base'], { message: 'the grid\'s modules are loaded' }).toBeTruthy();
 
     const placed = async (script, line, column, counter) => {
         const { locations } = await client.send('Debugger.getPossibleBreakpoints', {
@@ -455,7 +455,7 @@ async function countGridInterop(page) {
     }
 
     // JS→.NET: the door, once, counted by the method it calls.
-    const shared = scripts['ex-grid-script'];
+    const shared = scripts['ex-grid-base'];
     const { scriptSource } = await client.send('Debugger.getScriptSource', { scriptId: shared.scriptId });
     const doors = [...scriptSource.matchAll(/invokeMethodAsync:\(([\w$]+),\.\.\.[\w$]+\)=>\{/g)];
     expect(doors.length, 'the one door every call into .NET passes').toBe(1);

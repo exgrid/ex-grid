@@ -1,15 +1,19 @@
 // @vitest-environment happy-dom
 // ADR-0949: rows read on several columns. Where a line and a dot are found, which rows a box holds, and in a DOM emulation what a drag leaves of the rows chosen,
 // how the row read stands out and what the chart says of it. How it is laid out, and what the files say, is the shared cases' (tests/cases/chart/profiles.json).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import type { ChartProfile, PointColour, ProfileShape } from '../src/model';
 import { defined, elementAt } from '../src/must';
 import { isInBox, lineAt } from '../src/profiles';
-import { buildScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 import { carriedRows, type SelectedPoint } from '../src/selected-points';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

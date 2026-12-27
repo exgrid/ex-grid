@@ -57,7 +57,13 @@ const development = { ASPNETCORE_ENVIRONMENT: 'Development' };
 const REACT_HOST = '../../samples/ExGrid.DemoHost.React';
 // Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest (ADR-0370 section 9).
 const DOTNET = path.join(import.meta.dirname, '..', '..', 'dotnet');
-const dotnetRun = (lane) => (lane.index === 0 ? 'dotnet run' : 'dotnet run --no-build');
+// Built without the hot reload script a Debug build adds to a page since SDK 11 was released: as the page starts, the
+// script asks the server for its settings, and where `dotnet watch` does not run it the answer is a 404 in the console,
+// which fails every test (CON-1). The switch stands here and not in the projects, because `dotnet watch` stops on an
+// exception of its own where a build left the script out (SDK 11.0.101).
+const dotnetRun = (lane) => (lane.index === 0
+    ? 'dotnet run --property:EnableHotReloadInRuntimeConfigDevFile=false'
+    : 'dotnet run --no-build');
 // Which tests a host runs (ADR-0370 section 11): the React host the behaviour specs, the Script Core
 // under the built-in Chrome; both Blazor hosts the Blazor specs, anything that passes through Blazor.
 // Each test's title names one (fixtures.mjs's `hostTag` refuses a test that names neither or both),
@@ -166,7 +172,7 @@ const apiServer = (lane) => {
 const webServer = lanes.flatMap((lane) => [...hostServers(lane), apiServer(lane)]);
 
 // The tests that judge the grid beside a scroll bar that occupies layout, which a headless Firefox does not show.
-const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
+const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|beside no scrollbar and above one|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
 
 // Firefox lets a script read the clipboard only behind a menu the user answers, which no test can, unless its own test
 // preference is set; and on Linux it lays its scroll bars over the page unless told not to. What the grid does is the same.

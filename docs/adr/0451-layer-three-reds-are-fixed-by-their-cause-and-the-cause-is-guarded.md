@@ -576,6 +576,41 @@ Playwright's WebKit 27.2 and one in its Firefox 162, and seven reds in five test
 4. **What stands in a `clipPath` has no box in Firefox** (`chart-motion.spec.mjs`, CH-146): the test measured there how far a chart is uncovered, and got nothing. It
    measures a copy of the path in the drawing now, and the chart is uncovered as it is in Chrome.
 
+## A rest the page was too busy to disturb: the hunt of 2026-12-26, begun at 19:28 UTC
+
+Run 51997192530, on `main` at 62dac208c. One test was red, in the slowed run, and the red was the product's.
+
+**One turn of the wheel told twice** (`chart-zoom.spec.mjs`, CH-68, React host, Edge): "Told 2 times" where a chart zoomed with Ctrl held tells its page once. A wheel
+is over once it has rested for 200 ms (ADR-0933), and that was a timer. Reproduced in Chrome at a quarter of the CPU, four at a time, in 5 runs of 24: in all five the next
+notch had been turned 91 to 199 ms after the one before it, while the page was still drawing, and the timer ran out before the page heard of it. The browser keeps what
+is done on a busy page and hands it over once the page is free, but the timers that ran out meanwhile are called first: measured on a page kept busy for 350 ms, a wheel's
+turn is heard one to three frames after them in Chrome and up to two in Firefox. So a reader on a slow machine had the page told, and a server asked, in the middle of a turn.
+
+**The same mechanism elsewhere.** Every timer in what the packages ship was read. One more gave a wrong outcome: a long press (ADR-0700 section 6) was a timer of 500 ms, so on a
+page busy for longer a tap lifted after 200 ms, and a swipe that had begun after 100, opened the Selection's actions. The Search Box and the Filter Row (ADR-0852, ADR-0853) ask once
+typing has rested for 250 ms by a timer too, and could ask once more than was meant. The others wait for something else than the user (a day's end, a pace the grid keeps),
+or put right what they did as soon as what the user did is heard (a message shown on a cell the pointer has left).
+
+**The fix.** What waits for the user to rest waits with one function, `onceRested` (`packages/shared/src/rest.ts`): it is over once its time has passed and the page was free to hear
+the user for the last 80 ms of it, five frames. On a page that is free that is no later than before. Where the page was busy it listens again first, twelve times at the most, so a page that is never
+free still answers. Frames were weighed and not taken: a page in the background has none. A long press is judged by the times the browser gives its events as well, so a finger
+lifted before 500 ms is a tap and one lifted after them is a long press, whenever the page hears either.
+
+**The guard.** The lint refuses a timer with a delay in what ships (`ex-grid/no-timer-for-rest`) unless its line says what it waits for. Layer 2 keeps the page busy for one of five
+lengths from each millisecond of a wait. In layer 3 `busy.mjs` keeps a page busy from a gesture until its next event waits: the second notch of a wheel, and the lift of a tap. Both tests were red in
+every run on the code before, with the Hunt's own words for the wheel, and are green in every run on this one, at a quarter of the CPU too. The test that was red turns its six notches with every rest held,
+because how soon a script's notches follow one another is the machine's.
+
+**The engines' run of the same day** (52006346100, begun at 20:46 UTC on the same commit): seven jobs of eight were green, WebKit's all, and one test was red in Firefox, the test's own.
+
+**A press at a place that had moved** (`pivot.spec.mjs`, ADR-0362, WebAssembly host, MudBlazor): "Book" was missing from the rows. The test reads where Book's tick stands, chooses Move Down in another
+field's menu and presses at that place. It chose the command with a locator's click, which first scrolls what it presses into view, and in Firefox the pane under the menu with it. Until
+ExPivot's calculated fields the pane had nothing to scroll; their button made it 11 pixels too tall for the test's window, so from then on the tick stood 11 pixels higher and the press landed between two
+fields: red in 12 runs of 12 with Firefox 157. A mouse pressed on the command scrolls nothing there, and the pivot answers as it should. The test presses the command where it stands now, as a person does.
+
+Pressed slowly and fast, the test had missed alike, and what it compares was equal: its other assertion caught it. So `slowAndFast` now reads what stands at each place as it takes it, and names a press that
+reached something else; with the old click it says so in Firefox ("the press on Book reached nothing to press").
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

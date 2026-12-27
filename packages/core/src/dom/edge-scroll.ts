@@ -38,6 +38,7 @@ export class EdgeScroll<Row> {
             return;
         }
         this.#at = { x: viewportX, y: viewportY, rows, stepXPx };
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a pace of the grid's own, not a rest
         this.#cancelTick ??= this.#grid.reports.clock.setTimer(this.#onTick, edgeScrollTickMs);
     }
 
@@ -55,6 +56,7 @@ export class EdgeScroll<Row> {
         this.#cancelTick = undefined;
         const edge = this.#at;
         if (this.#grid.destroyed || !this.#grid.presses.dragging || edge === undefined || this.#grid.scroll.geometry === undefined) return;
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a pace of the grid's own, not a rest
         this.#cancelTick = this.#grid.reports.clock.setTimer(this.#onTick, edgeScrollTickMs);
         // No rows to step is no vertical move at all: through a compressed mapping a step of nothing could
         // come back an ulp away, and the rows would drift under a Heading drag (ADR-0053).

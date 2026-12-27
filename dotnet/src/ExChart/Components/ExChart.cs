@@ -5,6 +5,7 @@ using global::ExGrid;
 using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace ExChart.Components;
@@ -31,6 +32,7 @@ namespace ExChart.Components;
 public sealed class ExChart : ComponentBase, IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<ExChart> Logger { get; set; } = default!;
 
     /// <summary>The chart, in the data's terms; or null when it is read from a <see cref="Spec"/> through
     /// <see cref="Sources"/>. A new instance is a new definition, and crosses to the browser again; the same one handed
@@ -48,8 +50,13 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// <summary>The Chart Source of each Data Handle <see cref="Spec"/> names, null for a handle the host does not know.</summary>
     [Parameter] public Func<string, IChartSource?>? Sources { get; set; }
 
-    /// <summary>The drawing's width in CSS pixels; geometry is a C# parameter, never only a stylesheet value (ADR-0027).</summary>
-    [Parameter] public double Width { get; set; } = 800;
+    /// <summary>
+    /// The drawing's width: a number of CSS pixels, since geometry is a C# parameter and never only a stylesheet value (ADR-0027), or
+    /// <see cref="ViewportSize.Stretch"/>, as wide as its parent and drawn again as that changes (ADR-1022). The browser tells
+    /// the chart that width, and until it first has, the chart keeps its height and draws nothing. A parent as wide as its
+    /// contents has none to give. A <see cref="Spec"/> is then asked of its sources at the pixels of a chart 1,920 wide.
+    /// </summary>
+    [Parameter] public ViewportSize Width { get; set; } = 800;
 
     /// <summary>The drawing's height in CSS pixels.</summary>
     [Parameter] public double Height { get; set; } = 400;
@@ -318,8 +325,12 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private static readonly ChartDefinition Unread = new(ChartAxis.Numbers(), []);
 
     // The device pixels a plot of the chart's width could have, at the two device pixels a CSS pixel ExChart counts in
-    // (ADR-0254): the source thins to them, and the plot thins on top if it is narrower.
-    private int SourcePixels => Math.Max(1, (int)Math.Ceiling(Width * 2));
+    // (ADR-0254): the source thins to them, and the plot thins on top if it is narrower. A Stretch width is the browser's to know, so what is
+    // asked never depends on when it was told (ADR-1022, spine rule 6).
+    private int SourcePixels => Math.Max(1, (int)Math.Ceiling((Width.IsStretch ? StretchSourceWidth : Width.Px) * 2));
+
+    // How wide a chart as wide as its parent is taken for as its sources are asked: a full high-definition screen.
+    private const double StretchSourceWidth = 1920;
 
     // Asked from OnParametersSet, which does not wait for the answer: what the answer throws fails the component, as a
     // handler's exception does.
@@ -505,7 +516,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private string OptionsJson() => ChartWire.Json(json =>
     {
         json.WriteStartObject();
-        json.WriteNumber("width", Width);
+        if (Width.IsStretch)
+            json.WriteString("width", "stretch");
+        else
+            json.WriteNumber("width", Width.Px);
         json.WriteNumber("height", Height);
         json.WriteString("density", ChartWire.Camel(Density));
         WriteText(json, "title", Title);
@@ -597,6 +611,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteNull("razorSlots");
         }
         json.WriteStartArray("hears");
+        if (Width.IsStretch)
+            json.WriteStringValue("parentWithoutWidth");
         if (OnSeriesVisibilityChanged.HasDelegate)
             json.WriteStringValue("seriesVisibilityChanged");
         // Read through a source, the range the user narrows to is asked for again, whoever else hears it.
@@ -622,11 +638,23 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // from since, whose positions and Row Keys mean what they did (ADR-0938). A chart that never stands still would otherwise take no click.
     private bool IsOfThis(int generation) => _drawn is { } drawn && drawn.Began <= generation;
 
+    // A Stretch chart whose parent gives it no width, as the script heard it: once each time Width is set so (ADR-1022). Named
+    // through the host's logger, never thrown, because a layout can pass through this state.
+    private Task NameAParentWithoutWidth()
+    {
+        Logger.LogWarning(
+            "ExChart: Width is Stretch, but the chart's parent is only as wide as its contents, as an inline block or an inline flex box is, so it has no " +
+            "width to give the chart. Give the parent a width of its own: pixels, a percentage, a grid track, or a flex item that grows (ADR-1022).");
+        return Task.CompletedTask;
+    }
+
     // What to hand the Consumer for an event the chart raised.
     private Func<Task>? Prepare(string kind, JsonElement payload)
     {
         switch (kind)
         {
+            case "parentWithoutWidth":
+                return NameAParentWithoutWidth;
             case "seriesVisibilityChanged":
             {
                 var change = new SeriesVisibility(Text(payload.GetProperty("key")), payload.GetProperty("hidden").GetBoolean());

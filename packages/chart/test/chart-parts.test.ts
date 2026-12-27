@@ -2,16 +2,20 @@
 // ADR-0950: the parts of a whole. Whether an area says its value whatever the tree, and in a DOM emulation what the pointer, a click and the keys do on a
 // treemap and a sunburst. How they are laid out, and what the files say, is the shared cases' (tests/cases/chart/parts.json).
 import { densityText } from '@ex-grid/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { ChartPart, PartShape } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
-import { middleOfPart, type PlacedPart, type PlacedParts } from '../src/part-layout';
-import { buildScene } from '../src/scene';
+import { middleOfPart, type PlacedPart, type PlacedParts } from '../src/placed-parts';
+import { buildScene } from '../src/whole-scene';
 import type { SelectedPoint } from '../src/selected-points';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

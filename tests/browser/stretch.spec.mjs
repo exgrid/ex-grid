@@ -130,3 +130,108 @@ test.describe('in a box that follows the window', () => {
         await expect(gridElement(grid)).toHaveAttribute('aria-activedescendant', /-r2c1$/);
     });
 });
+
+// A grid as tall as its rows (ADR-1021). What the height is made of is layer 2's (packages/core/test/grid-rows-height.test.ts); here is that the browser
+// lays the rows out in just that box: whole, with no scrollbar beside them, whatever its horizontal one takes.
+test.describe('as tall as its rows', () => {
+    const grid = (page) => page.locator('#rows-box .ex-grid');
+
+    /** The box the rows stand in, its scrollbars, the last row painted, and what stands under the grid. */
+    const laidOut = (page) => grid(page).evaluate((root) => {
+        const scroller = root.querySelector('.ex-scroller');
+        const { top, bottom } = scroller.getBoundingClientRect();
+        const rows = [...root.querySelectorAll('.ex-row')];
+        return {
+            height: bottom - top,
+            across: scroller.offsetHeight - scroller.clientHeight,
+            down: scroller.offsetWidth - scroller.clientWidth,
+            rows: rows.length,
+            // Between the last row and the box's inner edge.
+            left: top + scroller.clientHeight - Math.max(...rows.map((row) => row.getBoundingClientRect().bottom)),
+            scrolls: scroller.scrollHeight - scroller.clientHeight,
+            gap: document.getElementById('under-the-rows').getBoundingClientRect().top - bottom,
+        };
+    });
+
+    test('every row stands whole in a box that ends with the last, beside no scrollbar and above one, and past the most it scrolls (VZ-86, ADR-1021) @behaviour', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto('/stretch?parent=rows');
+        await expect(grid(page).locator('.ex-row')).toHaveCount(4);
+        const under = [];
+        for (const count of [4, 9, 1]) {
+            await page.getByRole('button', { name: `${count} rows`, exact: true }).click();
+            await expect.poll(() => laidOut(page)).toMatchObject({ rows: count, down: 0, across: 0, left: 0, scrolls: 0 });
+            const { height, gap } = await laidOut(page);
+            under.push(gap);
+            expect(height, `${count} rows`).toBe(await grid(page).locator('.ex-header').evaluate((header) => header.getBoundingClientRect().height) + (count * ROW));
+        }
+        expect(new Set(under.map(Math.round)).size).toBe(1);
+
+        // Narrow, the columns scroll across: the strip that takes stands under the last row and not over it.
+        await page.getByRole('button', { name: 'Narrow' }).click();
+        await expect.poll(async () => (await laidOut(page)).across).toBeGreaterThan(0);
+        for (const count of [4, 9]) {
+            await page.getByRole('button', { name: `${count} rows`, exact: true }).click();
+            await expect.poll(() => laidOut(page)).toMatchObject({ rows: count, down: 0, left: 0, scrolls: 0 });
+        }
+
+        await page.getByRole('button', { name: '500 rows' }).click();
+        await expect.poll(async () => (await laidOut(page)).height).toBe(300);
+        const tall = await laidOut(page);
+        expect(tall.down).toBeGreaterThan(0);
+        expect(tall.rows).toBeLessThanOrEqual(Math.ceil(300 / ROW) + 2);
+    });
+});
+
+// Charts as wide as their parents (ADR-1022). What a chart draws at a width it is told is layer 2's (packages/chart/test/chart-stretch.test.ts); here is that the
+// browser tells it, and that its drawing never holds a track or a flex item open.
+test.describe('charts as wide as their parents', () => {
+    /** Each chart's drawing beside the room its root has. */
+    const widths = (page, box) => page.locator(`${box} .ex-chart`).evaluateAll((charts) => charts.map((chart) => ({
+        room: Math.floor(chart.getBoundingClientRect().width), drawn: Number(chart.querySelector('.ex-chart-svg').getAttribute('width')),
+    })));
+    const fits = async (page, box) => {
+        await expect.poll(async () => (await widths(page, box)).every(({ room, drawn }) => room === drawn), { message: `${box} drawn as wide as its room` }).toBe(true);
+        return (await widths(page, box)).map(({ drawn }) => drawn);
+    };
+
+    test('a chart follows its track both ways, gives way to a panel, and is drawn in a tab once that is opened (CH-168, ADR-1022) @behaviour', async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 1000 });
+        await page.goto('/stretch?parent=charts');
+        const roomy = await fits(page, '#chart-tracks');
+        expect(roomy[0]).toBeGreaterThan(roomy[1] * 1.9);
+
+        await page.setViewportSize({ width: 700, height: 1000 });
+        await expect.poll(async () => (await widths(page, '#chart-tracks'))[0].room).toBeLessThan(roomy[0]);
+        const tight = await fits(page, '#chart-tracks');
+        expect(tight[0]).toBeGreaterThan(tight[1] * 1.9);
+        await page.setViewportSize({ width: 1400, height: 1000 });
+        await expect.poll(async () => (await widths(page, '#chart-tracks')).map(({ drawn }) => drawn)).toEqual(roomy);
+
+        const [alone] = await fits(page, '#chart-flex');
+        await page.getByRole('button', { name: 'Open panel' }).click();
+        await expect.poll(async () => (await widths(page, '#chart-flex'))[0].drawn).toBe(alone - 300);
+        await page.getByRole('button', { name: 'Close panel' }).click();
+        await expect.poll(async () => (await widths(page, '#chart-flex'))[0].drawn).toBe(alone);
+
+        const hidden = page.locator('#chart-tab .ex-chart-svg');
+        await expect(hidden.locator('g, path')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Show tab' }).click();
+        await expect(hidden).toHaveAttribute('width', '480');
+        await expect(hidden.locator('path').first()).toBeVisible();
+    });
+
+    test('a parent as wide as its contents is named, a hidden tab is not, and the chart is drawn once it is given a width (CH-168, ADR-1022) @behaviour', async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 1000 });
+        await page.goto('/stretch?parent=charts');
+        const [chart, named] = [page.locator('#chart-inline .ex-chart-svg'), page.locator('#charts-without-width')];
+        await expect(named).toHaveText('In an inline block');
+        await expect(chart.locator('g, path')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Give it a width' }).click();
+        await fits(page, '#chart-inline');
+        await expect(chart.locator('path').first()).toBeVisible();
+        await page.getByRole('button', { name: 'Show tab' }).click();
+        await expect(page.locator('#chart-tab .ex-chart-svg')).toHaveAttribute('width', '480');
+        await expect(named).toHaveText('In an inline block');
+    });
+});

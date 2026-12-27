@@ -4,6 +4,7 @@
 // is where it is changed. The fields are out of the tab order, as every header control is (ADR-0080): Tab goes from one to
 // the next, and the column menu is the keyboard's way to the same condition.
 
+import { onceRested } from '../../../shared/src/rest';
 import { filterSummaryOf, filterTextOf, readFilterText, type FilterTextColumn } from '../chrome/filter-text';
 import { refusalText } from '../chrome/operand-reading';
 import type { FilterSpec } from '../query/filter';
@@ -260,7 +261,7 @@ export class FilterRow {
     #typed(field: Field): void {
         this.#stopRest();
         this.#mark(field, undefined);
-        this.#rest = { name: field.shown.name, cancel: this.#clock.setTimer(() => { this.#ask(field); }, restMs) };
+        this.#rest = { name: field.shown.name, cancel: onceRested(this.#clock, restMs, () => { this.#ask(field); }) };
         this.#hooks.waited();
     }
 

@@ -2,7 +2,7 @@
 // the bridge to .NET, bundled into one module the ExSheet package ships, so a Blazor Consumer installs nothing from npm.
 // The grid it draws through and the data they read come from the Shared Script ExGrid ships (ADR-0411).
 
-import { stampAgainst } from '@ex-grid/blazor-shared';
+import { sharedStamp, stampAgainst } from '@ex-grid/blazor-shared';
 
 export { attach, attachWithFunctions, labelIds } from './blazor-sheet';
 
@@ -16,5 +16,5 @@ declare const EX_SHARED_EXPECTED_SHA256: string;
 /** Answers the module's stamp (ADR-0123), or, when the Shared Script the browser handed it is another build's, a text
  * that is no stamp, so that the component refuses it as it refuses a module of another version (ADR-0411). */
 export function stamp(): string {
-    return stampAgainst(EX_SOURCE_SHA256, EX_SHARED_EXPECTED_SHA256);
+    return stampAgainst(EX_SOURCE_SHA256, EX_SHARED_EXPECTED_SHA256, sharedStamp());
 }

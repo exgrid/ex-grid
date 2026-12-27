@@ -1975,7 +1975,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly stripeRows?: boolean;
     readonly summaryFigures?: readonly SummaryFigure[];
     readonly temporal?: TemporalLike;
-    readonly viewportHeight?: ViewportSize;
+    readonly viewportHeight?: ViewportHeight;
     readonly viewportWidth?: ViewportSize;
     readonly virtualiseColumns?: boolean;
     readonly writeReadCellCap?: number;
@@ -3510,6 +3510,11 @@ export interface ViewPlace {
     readonly focus: CellPosition;
     readonly range: SelectionRange;
 }
+
+// @public
+export type ViewportHeight = ViewportSize | 'rows' | {
+    readonly rowsUpTo: number;
+};
 
 // @public
 export type ViewportSize = number | 'stretch';

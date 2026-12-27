@@ -1374,11 +1374,41 @@ const pastMenuWithoutCircuit = async (page) => {
 };
 
 /**
+ * Reads what stands at each of `places` now, and answers what later finds the presses made at one of them that reached something else: a place is read once,
+ * and what moves under it meanwhile is pressed in its stead.
+ */
+async function missedPresses(page, places) {
+    await alterPage(page, (read) => {
+        // The control there by its caption, whichever element draws it now. A menu's backdrop says nothing of itself: the pivot hands on what is pressed on it.
+        const standing = (x, y) => {
+            const element = document.elementsFromPoint(x, y).find((found) => !found.matches('.ex-pivot-backdrop'));
+            const control = element.closest('button, label, input');
+            return control === null ? `nothing to press (${element.className})` : (control.labels?.[0] ?? control).textContent.trim();
+        };
+        const stood = read.map(({ x, y }) => ({ x, y, is: standing(x, y) }));
+        const missed = [];
+        window.__exMissed = missed;
+        const pressed = (event) => {
+            const place = stood.find(({ x, y }) => Math.abs(event.clientX - x) <= 1 && Math.abs(event.clientY - y) <= 1);
+            const reached = standing(event.clientX, event.clientY);
+            if (place !== undefined && reached !== place.is) missed.push(`the press on ${place.is} reached ${reached}`);
+        };
+        document.addEventListener('pointerdown', pressed, true);
+        return () => {
+            document.removeEventListener('pointerdown', pressed, true);
+            delete window.__exMissed;
+        };
+    }, places);
+    return () => page.evaluate(() => window.__exMissed);
+}
+
+/**
  * What `steps` leave in the pivot sent at machine speed, and sent one at a time with each answered first
  * (ADR-0240 §8): the Field List's ticks, where the keyboard is, how many menus stand, and Layout ▾'s
  * choices. The pivot raises a layout only once its report has come (ADR-0061), so how many it raised is
  * the speed's, and is not compared. Each step is given the centres of Layout ▾, of the ticks named, and of
- * what `more` locates, by its name.
+ * what `more` locates, by its name. A press at one of them has to reach what stood there as it was read: missed
+ * alike slowly and fast, it leaves both the same, and says nothing.
  */
 async function slowAndFast(page, chrome, ticks, steps, more = {}) {
     const run = async (eachAnswered) => {
@@ -1390,6 +1420,7 @@ async function slowAndFast(page, chrome, ticks, steps, more = {}) {
         for (const [name, locate] of Object.entries(more)) {
             at[name] = await centreOf(locate(page));
         }
+        const missed = await missedPresses(page, Object.values(at));
         await setRoundTrip(150);
         for (const step of steps) {
             await step(at);
@@ -1400,6 +1431,7 @@ async function slowAndFast(page, chrome, ticks, steps, more = {}) {
         }
         await settled(report(page));
         await circuitQuiet();
+        expect(await missed(), 'each press reached what stood at its place').toEqual([]);
         const state = {
             ticks: await fieldsList(page).getByRole('checkbox').evaluateAll((boxes) => boxes.map((b) => b.checked)),
             keyboard: await page.evaluate(() => {
@@ -1481,7 +1513,14 @@ for (const chrome of ['builtin', 'mud']) {
         // answered, it held the tick's click behind it for good (CI on Edge, PR #348, 2026-10-26).
         const slow = await slowAndFast(page, chrome, ['Book'], [
             (at) => page.mouse.click(at.Region.x, at.Region.y),
-            () => page.getByRole('menu', { name: 'Options for Region' }).getByRole('menuitem', { name: 'Move Down' }).click(),
+            // Pressed where it stands, as a person does: a locator's click first scrolls its command into view, and in Firefox the
+            // fields under the menu with it, so the place Book's tick was read at was another's by the next press (2026-12-26).
+            async () => {
+                const command = page.getByRole('menu', { name: 'Options for Region' }).getByRole('menuitem', { name: 'Move Down' });
+                await expect(command).toBeInViewport({ ratio: 0.9 });
+                const { x, y } = await centreOf(command);
+                await page.mouse.click(x, y);
+            },
             (at) => page.mouse.click(at.Book.x, at.Book.y),
         ], { Region: (p) => entry(p, 'Region') });
         expect(slow.rows).toEqual(['Desk', 'Region', 'Book']);

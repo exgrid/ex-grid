@@ -21,9 +21,7 @@
     "./styles.css": "./styles.css"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/index.d.ts",
+    "dist",
     "styles.css"
   ],
   "scripts": {

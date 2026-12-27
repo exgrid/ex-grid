@@ -754,7 +754,8 @@ and a change to one was a change to find in the others. **What a sibling may imp
 `@ex-grid/data` exports what the packages above it read a Snapshot, a decimal, a culture or a JSON document with, and
 a source goes to `packages/shared/` only where exporting it would put into a package's public surface what no
 Consumer asked for. A package that takes one lays its declarations out from `packages/`, not from its own `src/`
-(`rootDir` in its `tsconfig.build.json`, and the path API Extractor starts from).
+(`rootDir` in its `tsconfig.build.json`, and the path API Extractor starts from). *(2026-12-27, [ADR-1020](./1020-an-npm-package-ships-its-modules-as-files-of-their-own.md):
+the file goes into the package's `dist/shared/`, as a module of its own.)*
 
 ### 10. A Script Core is told its locale, and Excel's text is kept where `Intl`'s differs
 

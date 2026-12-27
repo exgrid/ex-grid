@@ -3,7 +3,7 @@
 // component writes, which ex-chart.css and layer 3 read; that a move of the pointer rewrites the tooltip and
 // the guide and nothing else (ADR-0252); and what each gesture raises, in the data's terms (ADR-0272). What
 // the browser tells — a pointer's offsets on the layer it is over — is told here by hand.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { ChartOptions, ChartPointClick, ChartRange, SeriesVisibility } from '../src/dom/chart-element';
@@ -17,6 +17,10 @@ import { dayNumber } from '../src/day-numbers';
 import { distributionOf, type DistributionRule } from '../src/distributions';
 import type { ChartPoint } from '../src/model';
 import type { SelectedPoint } from '../src/selected-points';
+import { takeAllParts } from './taken-parts';
+
+// What a chart draws once its parts have come is what is asked here; late-parts.test.ts holds the time before (ADR-1024).
+beforeAll(takeAllParts);
 
 const mounted: ChartHandle[] = [];
 

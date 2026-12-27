@@ -34,7 +34,8 @@ export type { LabelLeader, PlacedLabel } from './point-labels';
 export type { PlacedReferenceLine, ReferenceLabel, ReferenceStroke } from './reference-lines';
 export type { EventFrame, EventRing, EventStem, EventStrip, PlacedEventMark, ShownEvent } from './event-marks';
 export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
-export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
+export { legendMembers, positionAt, valueAt, yOf } from './scene';
+export { buildScene } from './whole-scene';
 export type {
     ChangeKeyEntry, ChangeWords, ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
     PlacedBar, PlacedBox, PlacedBrick, PlacedCandle, PlacedDot, PlacedJoin, PlacedSpan, PlacedTarget, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
@@ -42,27 +43,27 @@ export type {
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMap, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage, readingOfTask } from './reading';
 export type { FlowRibbon, RingStretch } from './ribbons';
-export type { FlowStop, FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from './flow-layout';
+export type { FlowStop, FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from './placed-flows';
 export type { FlowSide } from './flows';
-export type { GaugeArc, GaugeRim, GaugeText, PlacedDial, PlacedGauge, PlacedGaugeLine, PlacedGaugeReading } from './gauge-layout';
+export type { GaugeArc, GaugeRim, GaugeText, PlacedDial, PlacedGauge, PlacedGaugeLine, PlacedGaugeReading } from './placed-gauge';
 export type { GaugeAsked } from './gauges';
 export { mapOutlines } from './map-outlines';
-export type { MapLine, MapShape, PlacedMap, PlacedMapDisc, PlacedMapName } from './map-layout';
+export type { MapLine, MapShape, PlacedMap, PlacedMapDisc, PlacedMapName } from './placed-map';
 export type { HeldMap } from './maps';
-export type { PlacedPolar, PlacedPolarLine, PlacedPolarPiece, PlacedPolarShape, PolarRing, PolarText } from './polar-layout';
+export type { PlacedPolar, PlacedPolarLine, PlacedPolarPiece, PlacedPolarShape, PolarRing, PolarText } from './placed-polar';
 export type { PolarShape } from './polars';
-export type { PlacedStage, PlacedStages, StageCorner, StageText } from './stage-layout';
-export type { PlacedTask, PlacedTaskGroup, PlacedTaskLink, PlacedTasks, TaskFill, TaskName, TaskText } from './task-layout';
+export type { PlacedStage, PlacedStages, StageCorner, StageText } from './placed-stages';
+export type { PlacedTask, PlacedTaskGroup, PlacedTaskLink, PlacedTasks, TaskFill, TaskName, TaskText } from './placed-tasks';
 export type { HeldTasks, TaskLinkState } from './tasks';
-export type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge, PlacedNodes } from './node-layout';
-export type { PartArc, PartText, PlacedPart, PlacedParts } from './part-layout';
+export type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge, PlacedNodes } from './placed-nodes';
+export type { PartArc, PartText, PlacedPart, PlacedParts } from './placed-parts';
 export type { PartWhole } from './parts';
 export type { PlacedProfile, PlacedProfiles, PlacedScale, ProfileColours, ProfileScale, ProfileTitle } from './profiles';
 export type { PlacedCircle, PlacedSlice } from './round';
 export type { HeatCell, HeatColumn, HeatKey, HeatRow, PlacedHeatMap } from './heat-map';
 export type { ChartReading, ReadingCell, ReadingColumn, ReadingEvent, ReadingLine, ReadingTotal } from './reading';
 export { chartFigures, chartSummary } from './summary';
-export { chartCsvLong, chartCsvWide, chartTable } from './csv';
+export { chartCsvLong, chartCsvWide, chartTable } from './written-chart';
 export type { ChartCsvOptions, ChartTable } from './csv';
 export { SurfaceAxis, SurfaceDefinition, defaultSurfaceView, surfaceBandCount, surfaceSides, trianglesMethod } from './surface';
 export type {
@@ -72,6 +73,8 @@ export type {
 export { surfaceFigures, surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
 export { chartDataOf } from './chart-data';
 export type { ChartData } from './chart-data';
+export { snapshotChartData } from './snapshot-chart-data';
+export type { SnapshotChartData } from './snapshot-chart-data';
 export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, checkChartSpec, readChartSpec, readChartSpecThrough } from './spec';
 export type { ChartPointRows, ChartSourceReading, ChartSpecReadingOptions, ReadChartSpecOptions } from './spec';
 export { chartSourceOver, thinChartData } from './chart-source';

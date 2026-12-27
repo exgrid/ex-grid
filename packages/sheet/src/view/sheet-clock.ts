@@ -43,6 +43,7 @@ export class SheetClock {
         const zone = this.zoneOf(this.#sheet.options);
         if (this.#sheet.options.today !== undefined || zone === undefined) return;
         const due = untilTheDayIsReadAgainMs(momentIn(zone, new Date()));
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- the day's turn, not a rest
         this.#dayTimer = setTimeout(() => {
             this.#dayTimer = undefined;
             if (this.#sheet.destroyed) return;
@@ -55,6 +56,7 @@ export class SheetClock {
     // Moves NOW on as the minute turns: the volatile Formulas are recalculated, and nothing at all where there are none.
     #armTheMinute(): void {
         clearTimeout(this.#minuteTimer);
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- the minute's turn, not a rest
         this.#minuteTimer = setTimeout(() => {
             this.#minuteTimer = undefined;
             if (this.#sheet.destroyed) return;

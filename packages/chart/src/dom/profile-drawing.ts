@@ -1,9 +1,17 @@
 // Rows read on several columns, drawn (ADR-0949): the scales or the frames of the plots, the rows as lines, and the row pointed at over all the others.
 // Rows as dots are written as a scatter's marks are. The DOM grows with the series and the bands of their colours, and not with the rows (CH-3).
+import type { ChartDefinition } from '../definition';
 import type { ChartSeries } from '../model';
-import { elementAt } from '../must';
-import { bandsOf, dotAt, linesOfRows, profilesOf, type PlacedProfile, type PlacedProfiles } from '../profiles';
-import type { ChartScene, SeriesPiece } from '../scene';
+import { defined, elementAt } from '../must';
+import { bandsOf, dotAt, profilesOf, type PlacedProfile, type PlacedProfiles } from '../profiles';
+import { linesOfRows } from '../profile-layout';
+import type { ChartScene, PanelScene, SeriesPiece } from '../scene';
+import { profileScene } from '../scenes/profiles';
+import type { ChosenPoints } from '../selected-points';
+import type { DrawnMarker } from '../series-drawing';
+import { colourKeyMarkup, legendMarkup, seriesMarkup, type DrawingPart } from './chart-drawing';
+import { placedIn, type OwnDrawing } from './own-drawing';
+import { marksOfPoints } from './selection-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 const path = (cls: string, d: string, more: readonly (readonly [string, string])[] = []): string => (d === '' ? '' : element('path', [['class', cls], ...more, ['d', d]]));
@@ -113,3 +121,51 @@ export function rowGuideMarkup(scene: ChartScene, profiles: PlacedProfiles, s: C
     }).join('');
     return element('g', [['class', classes]], path('ex-chart-cell-over ex-chart-cell-over-halo', rings) + (band === undefined ? path('ex-chart-row-ring', rings, [ink]) : path('ex-chart-cell-over', rings)));
 }
+
+// A chart whose rows are read on several columns (ADR-0949): what they stand on, each series once whatever plots it is in, and what is written over them.
+function rowParts(scene: ChartScene, profiles: PlacedProfiles, lineHeight: number): DrawingPart[] {
+    const { name, plot, series, legend } = elementAt(scene.panels, 0);
+    const isOfLines = profiles.as === 'lines';
+    return [
+        { key: `scales:${name}`, markup: scalesMarkup(profiles, lineHeight) },
+        ...series.map(piece => ({
+            key: `series:${piece.id}`, markup: isOfLines ? linesMarkup(profiles, piece, profiles.lines.filter(l => l.seriesId === piece.id))
+                : seriesMarkup({ ...piece, markers: scene.panels.flatMap(p => p.series.filter(s => s.id === piece.id).flatMap(s => s.markers)) }, plot, lineHeight, false),
+        })),
+        ...(isOfLines ? [{ key: `labels:${name}`, markup: scaleLabelsMarkup(profiles, lineHeight) }] : []),
+        { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'heat', isOfLines) })),
+    ];
+}
+
+/** The rows chosen of a chart of Profiles, over all its plots (ADR-0949): each row's line, or its dot in every plot, as it was drawn. The stylesheet pales the others. */
+export function rowsChosenMarkup(definition: ChartDefinition, scene: ChartScene, profiles: PlacedProfiles, chosen: ChosenPoints, lineHeight: number, devicePixelRatio: number): string {
+    const [first] = scene.panels;
+    const drawn = first === undefined || profiles.placed.length === 0 ? '' : first.series.map(piece => {
+        const points = chosen.get(piece.id);
+        const s = defined(definition.series.find(own => own.id === piece.id), `the series '${piece.id}'`);
+        return points === undefined ? '' : profiles.as === 'lines' ? chosenLinesMarkup(profiles, s, piece, points, devicePixelRatio)
+            : seriesMarkup({ ...piece, markers: scene.panels.flatMap((panel, i) => dotsOf(profiles, s, panel, i, piece.id, points, devicePixelRatio)) }, first.plot, lineHeight, false);
+    }).join('');
+    return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
+}
+
+function dotsOf(profiles: PlacedProfiles, s: ChartSeries, { series, plot }: PanelScene, panel: number, id: string, chosen: ReadonlySet<number>, devicePixelRatio: number): readonly DrawnMarker[] {
+    const places = [...chosen].flatMap(i => {
+        const at = dotAt(profiles, panel, plot, elementAt(profilesOf(s), i));
+        return at === null ? [] : [{ i, ...at }];
+    });
+    return marksOfPoints(defined(series.find(own => own.id === id), `the series '${id}' in plot ${String(panel)}`), places, devicePixelRatio);
+}
+
+/** Rows read on several columns (ADR-0949). */
+export const drawing: OwnDrawing = {
+    scene: profileScene,
+    parts: (scene, lineHeight) => rowParts(scene, placedIn(scene, 'profiles'), lineHeight),
+    chosen: (scene, points, { definition, lineHeight, devicePixelRatio }) => rowsChosenMarkup(definition, scene, placedIn(scene, 'profiles'), points, lineHeight, devicePixelRatio),
+    guide: (scene, index, { definition, lineHeight }) => {
+        const mark = elementAt(scene.marks, index);
+        const s = defined(definition.series.find(own => own.id === mark.seriesId), `the series ${mark.seriesId}`);
+        return rowGuideMarkup(scene, placedIn(scene, 'profiles'), s, mark.point, lineHeight);
+    },
+};

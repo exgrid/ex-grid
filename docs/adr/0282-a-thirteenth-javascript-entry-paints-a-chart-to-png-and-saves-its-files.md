@@ -38,6 +38,9 @@ and the list has fifteen.)*
 It runs once per click, never per render; it adds no listener and measures nothing. It reads no
 layout: the SVG carries its own size.
 
+*(2026-12-27, [ADR-1024](1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md): what saves a file is loaded when a page first saves one, so the first
+file of a page is saved after one request, still by one click, and as the chart stood at that click.)*
+
 **Another product that later saves a file** (ExPivot's or ExSheet's CSV) reuses this entry, and widens
 it by rewriting this ADR.
 

@@ -1,13 +1,16 @@
 // Flows between Nodes, drawn (ADR-0951, and as a chord diagram ADR-0953): a band for each, whose height is its value all the way, the Nodes' bars over them, and the names beside those. What a
 // series draws is one path, so that the DOM grows with the names there is room for and not with the flows (CH-3); its bands are pale, and their edges less so, which
 // keeps each to be followed where two cross.
-import type { FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from '../flow-layout';
+import type { FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from '../placed-flows';
 import type { Box } from '../metrics';
 import { elementAt, present } from '../must';
 import { cornersOf, sidesOf, type FlowRibbon, type RibbonSide } from '../ribbons';
 import type { SeriesPiece } from '../scene';
+import { flowScene } from '../scenes/flows';
 import type { ChosenPoints } from '../selected-points';
 import { arcOutline } from './arcs';
+import { legendMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
@@ -92,3 +95,20 @@ export function flowsChosenMarkup(placed: PlacedFlows, series: readonly SeriesPi
     }).join('');
     return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
 }
+
+/** Flows between Nodes (ADR-0951, ADR-0953). */
+export const drawing: OwnDrawing = {
+    scene: flowScene,
+    parts: (scene, lineHeight) => {
+        const flows = placedIn(scene, 'flows');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: flowsMarkup(flows, piece, flows.flows.filter(flow => flow.seriesId === piece.id)) })),
+            // Over what is chosen of the bands, as every kind's text is.
+            { key: `labels:${name}`, markup: flowNodesMarkup(flows) },
+            { key: `names:${name}`, markup: flowLabelsMarkup(flows) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    },
+    chosen: (scene, points) => flowsChosenMarkup(placedIn(scene, 'flows'), seriesIn(scene), points),
+    guide: (scene, index) => flowGuideMarkup(placedIn(scene, 'flows'), index),
+};

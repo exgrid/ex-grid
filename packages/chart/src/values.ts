@@ -234,3 +234,8 @@ export function kindName(kind: SeriesKind): string {
             return unreachable(kind);
     }
 }
+
+/** The horizontal axis' title in the files and the summary: its own, or what its positions are. */
+export function axisTitle(axis: ChartAxis): string {
+    return axis.title.length > 0 ? axis.title : axis.values === 'dates' ? 'Date' : 'X';
+}

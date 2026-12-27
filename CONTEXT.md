@@ -584,9 +584,10 @@ fits in here, not by the size of the data.
 _Avoid_: visible area, visible range, window
 
 **Stretch**:
-A Viewport axis taken from the parent's box instead of declared as a number. The browser reports
+A Viewport axis, or a chart's width, taken from the parent's box instead of declared as a number. The browser reports
 the size, and the parent must have a definite size on that axis
-([ADR-0028](./docs/adr/0028-geometry-is-resolved-once-density-is-only-a-preset.md)). Named
+([ADR-0028](./docs/adr/0028-geometry-is-resolved-once-density-is-only-a-preset.md),
+[ADR-1022](./docs/adr/1022-a-chart-may-be-as-wide-as-its-parent-and-is-told-that-width.md)). Named
 **Fill** until 2026-09-26, when that word went to Excel's gesture.
 _Avoid_: Fill (that is the editing gesture), auto (that is a column width), 100%, responsive
 (that is ADR-0045's "following the box")
@@ -922,11 +923,19 @@ Distinct from a Wrapper, which adapts a design system, not a framework.
 _Avoid_: binding, wrapper, port
 
 **Shared Script**:
-The one module, shipped by the ExGrid package, that holds ExGrid's Script Core and the data it reads for
-every Blazor Framework Adapter on a page: each product's Blazor module imports them from it by one
-address, so a page loads them once and runs one core. A module refuses a Shared Script it was not built
+What the ExGrid package ships of ExGrid's Script Core and the data it reads for every Blazor Framework
+Adapter on a page: each product's Blazor module imports them from it, so a page loads them once and runs
+one core. It is two files, the first of which is all that a product drawing no grid loads
+([ADR-1023](./docs/adr/1023-the-shared-script-is-two-files-and-offers-only-what-a-product-takes.md)). A module refuses a Shared Script it was not built
 against ([ADR-0411](./docs/adr/0411-every-products-blazor-script-imports-the-core-from-one-shared-script-exgrid-ships.md)).
 _Avoid_: vendor bundle, common chunk, runtime
+
+**Late Part**:
+A part of ExChart's Script Core that a page loads when a chart first asks for it: what draws a map, a Gauge or another kind whose plot is its own, what
+the user draws with, what saves a file, and in Blazor a 3D surface. A Consumer names none of them. A chart that waits for one holds its room and draws
+nothing, and one that does not come is said by the chart
+([ADR-1024](./docs/adr/1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md)).
+_Avoid_: plugin, module to register (nothing is registered), lazy chart
 
 **Engine Host**:
 Where a Script Core's engine runs, asked by asynchronous messages whose answers are data: the page's

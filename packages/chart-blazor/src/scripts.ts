@@ -5,9 +5,9 @@
 // that throws or answers what its member does not take refuse the chart in its place, by name, never written another
 // way (spine rule 1).
 
-import { describeAnswer, ScriptFunctionError, scriptFunctionName, type WireScript } from '@ex-grid/blazor-shared';
+import { describeAnswer, ScriptFunctionError, scriptFunctionName, type WireScript } from '@ex-grid/blazor-base';
 
-export { keyOf, ScriptFunctionError, ScriptModules, type WireScript } from '@ex-grid/blazor-shared';
+export { keyOf, ScriptFunctionError, ScriptModules, type WireScript } from '@ex-grid/blazor-base';
 
 /** The Consumer's functions a definition names, loaded, and what to tell when one fails as the chart draws. */
 export interface ScriptCalls {

@@ -1,0 +1,26 @@
+@using ExGrid.Docs.Examples.Data
+
+@foreach (var count in new[] { 3, 8, 60 })
+{
+    <button type="button" style="margin-right: 8px" @onclick="() => Show(count)">@count trades</button>
+}
+<div style="margin: 12px 0">
+    <ExGrid TRow="Trade" Source="_source" Columns="_columns"
+            ViewportHeight="ViewportSize.RowsUpTo(360)" ViewportWidth="ViewportSize.Stretch" />
+</div>
+<p>What stands under the grid follows its last row.</p>
+
+@code {
+    private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(3), rowKey: t => t.Id);
+
+    private readonly GridColumn<Trade>[] _columns =
+    [
+        new("Book", ColumnType.Text, t => t.Book),
+        new("Trader", ColumnType.Text, t => t.Trader),
+        new("Instrument", ColumnType.Text, t => t.Instrument),
+        new("Notional", ColumnType.Number, t => t.Notional, format: v => ((decimal)v).ToString("N0")),
+        new("Price", ColumnType.Number, t => t.Price, format: v => ((decimal)v).ToString("N3")),
+    ];
+
+    private void Show(int count) => _source.ReplaceAll(Trade.Sample(count));
+}

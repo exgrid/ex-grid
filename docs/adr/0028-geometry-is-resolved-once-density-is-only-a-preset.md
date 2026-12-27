@@ -330,3 +330,7 @@ cannot be read as the column width's Auto
 ([ADR-0042](./0042-prereleases-ship-before-sign-off-and-only-a-stable-version-waits-for-it.md)), so
 the rename is made outright rather than behind an obsolete alias. The sections above keep the word
 they were written with; read **Fill** there as **Stretch**.
+
+*Note of 2026-12-27:* a third height stands beside the declared one and Stretch: as tall as the rows, up to a height
+the grid then scrolls in ([ADR-1021](./1021-a-grid-may-be-as-tall-as-its-rows-up-to-a-height-it-then-scrolls-in.md)). A chart's width may be
+Stretch too ([ADR-1022](./1022-a-chart-may-be-as-wide-as-its-parent-and-is-told-that-width.md)).

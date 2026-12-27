@@ -14,6 +14,7 @@ import type { GridSource } from '@ex-grid/core';
 import type { RowKey } from '@ex-grid/core';
 import type { RowKeyOf } from '@ex-grid/core';
 import type { SelectionRange } from '@ex-grid/core';
+import type { Snapshot } from '@ex-grid/data';
 import { TemporalPlainDateLike } from '@ex-grid/data';
 
 // @public
@@ -371,6 +372,7 @@ export interface ChartOptions {
     readonly motion?: ChartMotion;
     readonly onFollowedSeriesChanged?: (series: string | null) => void;
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
+    readonly onParentWithoutWidth?: () => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
     readonly onScaleChanged?: (scale: AxisScale) => void;
@@ -385,7 +387,7 @@ export interface ChartOptions {
     readonly sketches?: readonly Sketch[];
     readonly sync?: ChartSync;
     readonly title?: string;
-    readonly width?: number;
+    readonly width?: number | 'stretch';
     readonly yScale?: AxisScale;
     readonly zoom?: ChartZoom;
 }
@@ -855,6 +857,8 @@ export const chartWordIds: Readonly<{
     oneMoreEvent: "exchart.tooltip.one-more-event";
     moreEvents: "exchart.tooltip.more-events";
     stylesheetNotice: "exchart.notice.stylesheet";
+    partNotLoaded: "exchart.notice.part";
+    notDrawn: "exchart.notice.drawing";
     resetView: "exchart.surface.reset-view";
     contourMap: "exchart.surface.contour-map";
     views: "exchart.surface.views";
@@ -2728,6 +2732,14 @@ export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'meas
 
 // @public
 export const sketchKinds: readonly SketchKind[];
+
+// @public
+export interface SnapshotChartData extends ChartData {
+    readonly version: bigint;
+}
+
+// @public
+export function snapshotChartData(snapshot: Snapshot): SnapshotChartData;
 
 // @public
 export interface SpanEnds {

@@ -6,16 +6,14 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
     <UseAppHost>false</UseAppHost>
     <AssemblyName>ExChart.Components.Tests</AssemblyName>
     <RootNamespace>ExChart.Components.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="2.0.3" />
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
 
@@ -28,6 +26,12 @@
   <ItemGroup>
     <!-- The stream a held message crosses as, as the grid's paste tests stand it in. -->
     <Compile Include="..\ExGrid.Components\Support\FakeJSStream.cs" Link="Support\FakeJSStream.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared cases of a Snapshot read as a Chart Spec's table (ADR-0322): run here against
+         SnapshotChartData and by Vitest against @ex-grid/chart. tests/cases/README.md says what the file holds. -->
+    <None Include="..\..\..\tests\cases\chart-snapshot\**\*" Link="cases\chart-snapshot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

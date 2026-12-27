@@ -5,7 +5,8 @@ import { atMoment, dayNumber } from '../src/day-numbers';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type { ChartSeriesOptions } from '../src/model';
 import { defined, elementAt } from '../src/must';
-import { buildScene, pixelAt, yOf, type ChartScene } from '../src/scene';
+import { pixelAt, yOf, type ChartScene } from '../src/scene';
+import { buildScene } from '../src/whole-scene';
 import {
     endAt, movedSketch, placeSketches, sketchAt, sketchSpace, type PlacedSketch, type PlacedSketches, type SketchPart, type SketchShift, type SketchWords,
 } from '../src/sketch-layout';

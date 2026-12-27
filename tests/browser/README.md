@@ -252,7 +252,9 @@ doing the scaling. From a WSL2 checkout, only the runner and the browsers need t
 Windows. The DemoHost can stay in WSL: Windows reaches `localhost:5299` through WSL's
 localhost forwarding, and `reuseExistingServer` takes the running host.
 
-1. In WSL: `nix develop -c bash -c 'cd dotnet && dotnet run --project samples/ExGrid.DemoHost --urls http://localhost:5299'`
+1. In WSL: `nix develop -c bash -c 'cd dotnet && dotnet run --property:EnableHotReloadInRuntimeConfigDevFile=false --project samples/ExGrid.DemoHost --urls http://localhost:5299'`
+   (the switch is the config's own, and every host started by hand for this suite needs it: without it the page of a
+   Debug build asks for hot reload settings, and the 404 it gets fails every test by CON-1)
 2. Copy this directory to `<dir>\tests\browser` on a Windows path, and the repository root's
    `node_modules`, where the npm workspace installs this suite's dependencies, to
    `<dir>\node_modules`, without `node_modules/.bin`. Playwright is plain JavaScript, so the
@@ -578,7 +580,8 @@ nobody had asked for. What that means when writing a test:
   `document` counts as much as one on `Document.prototype` — must be the ones the app booted
   with. Both readings are taken once every stylesheet the document links has loaded — on
   WebAssembly the packages' stylesheets are rendered into the head after the app boots, and a
-  `<link>` joins `document.styleSheets` only when its file has arrived. A difference fails the
+  `<link>` joins `document.styleSheets` only when its file has arrived. The `modulepreload` links
+  that Vite's loader leaves for a module imported late (ADR-1024) are not compared. A difference fails the
   test by name: "nothing left outside the test's own page". What it
   cannot see — a listener on `window` or `document`, a timer or an observer left running, a
   native outside the list — is held by the rule alone.

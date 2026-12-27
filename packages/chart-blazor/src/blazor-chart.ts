@@ -4,12 +4,13 @@
 // the legend, Chart Filters and what each gesture means are the Script Core's; the data is the Consumer's, in .NET.
 
 import {
-    createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartMotion, type ChartOptions,
-    type ChartPointClick, type ChartRange, type LegendPlacement, type MapOutline, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
+    createChart, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartMotion, type ChartOptions,
+    type ChartPointClick, type ChartRange, type LegendPlacement, type MapOutline, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceOptions,
     type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
+import { saidOfPart, surfaces, type LatePart, type SurfaceElement } from '@ex-grid/chart-later';
 import type { GridDensity } from '@ex-grid/core';
-import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
+import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-base';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
 import { SyncHeld } from './syncs';
@@ -25,12 +26,12 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
+export type ChartHeard = 'parentWithoutWidth' | 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
 export interface WireChartOptions {
-    readonly width: number;
+    readonly width: number | 'stretch';
     readonly height: number;
     readonly density: GridDensity;
     readonly title: string | null;
@@ -273,7 +274,7 @@ export interface WireSurfaceUpdate {
 export interface BlazorSurface {
     /** Takes a {@link WireSurfaceUpdate}, once every update before it is taken. */
     update(json: string): Promise<void>;
-    /** Saves the drawing as it stands (`SurfaceHandle.download`); false while the surface is refused. */
+    /** Saves the drawing as it stands; false while the surface is refused. */
     download(format: ChartFileFormat): Promise<boolean>;
     /** The drawing as it stands as SVG text, or `null` once the surface is stopped or while it is refused: held when it
      * is too large for a message of its own, and .NET takes it with `take`. */
@@ -301,16 +302,26 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
         onSlicesChanged: (slices: readonly SurfaceSlice[]) => { several.raise(slices); },
     });
     const slots = chartRazorSlots(crossing);
-    const place = new Place<SurfaceHandle, SurfaceOptions>(root, (options: SurfaceOptions) => createSurface(root, options));
+    // What draws a surface comes with the first one of the page (ADR-1024).
+    let Surface: typeof SurfaceElement | undefined;
+    const place = new Place<SurfaceElement, SurfaceOptions>(root, (options: SurfaceOptions) => {
+        if (Surface === undefined) throw new Error('Internal: a surface was to be drawn before what draws one had come.');
+        return new Surface(root, options);
+    });
     let definition: SurfaceDefinition | undefined;
+    // The definition that waits for what draws a surface, which did not come: the next update asks for it again, whatever it brings.
+    let owed: { readonly wire: WireSurface; readonly numbered: number } | undefined;
     const take = async (next: WireSurfaceUpdate): Promise<void> => {
         const size = { width: next.options.width + next.options.sliceWidth, height: next.options.height };
         let drawing = definition;
         let drawn = generation;
-        if (next.definition !== undefined) {
-            const wire = next.definition;
-            drawn = generationOf(next);
-            drawing = await place.read(() => surfaceScriptsOf(wire), calls => readSurface(wire, calls), size);
+        const handed = next.definition === undefined ? owed : { wire: next.definition, numbered: generationOf(next) };
+        if (handed !== undefined) {
+            const { wire, numbered } = handed;
+            drawn = numbered;
+            Surface ??= (await place.part(surfaces, size))?.SurfaceElement;
+            owed = Surface === undefined ? handed : undefined;
+            drawing = Surface === undefined ? undefined : await place.read(() => surfaceScriptsOf(wire), calls => readSurface(wire, calls), size);
             if (drawing === undefined) {
                 definition = undefined;
                 return;
@@ -356,9 +367,9 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
     });
 }
 
-/** The drawing's size, which the refusal said in its place takes. */
+/** The drawing's size, which the refusal said in its place takes: as wide as its parent under a Stretch width (ADR-1022). */
 interface Size {
-    readonly width: number;
+    readonly width: number | 'stretch';
     readonly height: number;
 }
 
@@ -374,6 +385,8 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
     readonly #modules = new ScriptModules();
     #drawing: H | undefined;
     #refusal: HTMLElement | undefined;
+    // What keeps the drawing's room while what draws it is on the way (ADR-1024).
+    #room: HTMLElement | undefined;
     #taking = false;
     #disposed = false;
     #size: Size = { width: 0, height: 0 };
@@ -399,6 +412,21 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
         const run = this.#queue.then(step);
         this.#queue = run.then(() => undefined, () => undefined); // oxlint-disable-line ex-grid/no-catch -- the chain only orders the steps; each failure reaches its own caller through `run`
         return run;
+    }
+
+    /** A part of the drawing's own script (ADR-1024), once it has come; undefined where it did not, which is said in the drawing's place, or when the component let go meanwhile. */
+    async part<T>(part: LatePart<T>, size: Size): Promise<T | undefined> {
+        this.#size = size;
+        if (part.held === undefined && this.#drawing === undefined && this.#refusal === undefined) this.#holdRoom();
+        try {
+            const come = await part.take();
+            return this.#disposed ? undefined : come;
+        // oxlint-disable-next-line ex-grid/no-catch -- ADR-1024: said in the drawing's place, and the page hears of it as of any error nobody caught
+        } catch (error: unknown) {
+            reportError(error);
+            this.#refuse(saidOfPart(error));
+            return undefined;
+        }
     }
 
     /**
@@ -429,7 +457,9 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
                 const made = options();
                 if (this.#drawing === undefined) {
                     this.#refusal?.remove();
+                    this.#room?.remove();
                     this.#refusal = undefined;
+                    this.#room = undefined;
                     this.#drawing = this.#create(made);
                 } else {
                     this.#drawing.update(made);
@@ -447,6 +477,7 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
     resize(size: Size): void {
         this.#size = size;
         if (this.#refusal !== undefined) this.#sized(this.#refusal);
+        if (this.#room !== undefined) this.#sized(this.#room);
     }
 
     /** Stops the drawing and empties the element; a step still loading draws nothing once it loads. */
@@ -456,6 +487,15 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
         this.#drawing = undefined;
         this.#root.replaceChildren();
         this.#refusal = undefined;
+        this.#room = undefined;
+    }
+
+    #holdRoom(): void {
+        const room = document.createElement('div');
+        room.setAttribute('aria-busy', 'true');
+        this.#sized(room);
+        this.#root.replaceChildren(room);
+        this.#room = room;
     }
 
     #taken<T>(step: () => T): T {
@@ -490,10 +530,12 @@ class Place<H extends { update(options: O): void; destroy(): void }, O> {
         this.#sized(box);
         this.#root.replaceChildren(box);
         this.#refusal = box;
+        this.#room = undefined;
     }
 
     #sized(box: HTMLElement): void {
-        box.style.width = `${String(this.#size.width)}px`;
+        const { width } = this.#size;
+        box.style.width = width === 'stretch' ? '100%' : `${String(width)}px`;
         box.style.minHeight = `${String(this.#size.height)}px`;
     }
 }
@@ -656,7 +698,7 @@ class Slices {
 
 type SurfaceHandlers = Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged' | 'onSlicesChanged'>>;
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
+type ChartHandlers = Required<Pick<ChartOptions, 'onParentWithoutWidth' | 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -666,6 +708,7 @@ function generationOf(wire: { readonly generation?: number }): number {
 // One function per event, made once, so the chart sees the same handler on every update.
 function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections, drawings: Drawings): ChartHandlers {
     return Object.freeze({
+        onParentWithoutWidth: () => { send('parentWithoutWidth', null); },
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
         onRangeChanged: (range: ChartRange | null) => { ranges.raise(range); },
         onScaleChanged: (scale: AxisScale) => { send('scaleChanged', scale); },
@@ -706,6 +749,7 @@ function chartOptions(
         ...(wire.yScale === null ? {} : { yScale: wire.yScale }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),
         sanitizeFormulas: wire.sanitizeFormulas,
+        ...(hears.has('parentWithoutWidth') ? { onParentWithoutWidth: handlers.onParentWithoutWidth } : {}),
         ...(hears.has('seriesVisibilityChanged') ? { onSeriesVisibilityChanged: handlers.onSeriesVisibilityChanged } : {}),
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),

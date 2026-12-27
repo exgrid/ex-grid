@@ -7,14 +7,16 @@
 //
 // - it holds exactly package.json, README.md, LICENSE and the files its manifest names, and nothing else;
 // - its manifest says the version, MIT and its own directory, and depends on the family at exactly the version;
-// - every module its script and its declarations import is a dependency or a peer dependency it declares;
+// - its dist/ holds the modules its entry points reach, each a file of its own, their source maps and its declarations,
+//   and nothing else (ADR-1020), and every package they import is a dependency or a peer dependency it declares;
 // - a stylesheet it carries is byte for byte the one its product's NuGet package serves, and the stamp in it is the
 //   one the package's script hides its stylesheet notice for (ADR-0123).
 //
 // Then it installs every tarball into an application of its own outside the workspace, with the peers at the
 // versions the workspace builds against, and takes them as that application would: TypeScript checks a module that
 // imports every package, its declarations included (skipLibCheck off); esbuild bundles it with every stylesheet a
-// package exports; and Node runs the packages that compute (consumer/run.mjs).
+// package exports; and Node runs the packages that compute (consumer/run.mjs). It says what an application that draws a
+// grid, a chart or both downloads, beside the newest release's (sizes.mjs): a report, in the run's summary on CI.
 //
 // The Starters under starters/ are packed with them and read back by their own rules, and each is then run from its
 // tarball: it writes its applications outside the workspace, each is installed on the packed family, built, and opened
@@ -28,7 +30,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
-import { filesUnder, packAll, workspace } from './pack.mjs';
+import { filesNamed, filesUnder, packAll, workspace } from './pack.mjs';
+import { followModules } from '../scripts/modules.mjs';
+import { sizesReport } from './sizes.mjs';
 import { stylesheets } from '../scripts/stylesheets.mjs';
 import { checkReactStarter } from '../starters/check-react.mjs';
 
@@ -63,9 +67,10 @@ const MANTINE = { ...WRAPPED, '@mantine/core': '^9.7.0', '@mantine/hooks': '^9.7
 const MUI = { ...WRAPPED, '@mui/material': '^9.5.0', '@emotion/react': '^11.14.0', '@emotion/styled': '^11.14.0' };
 const peersOf = name => (/[/-]mantine$/.test(name) ? MANTINE : /[/-]mui$/.test(name) ? MUI : /[/-]react$/.test(name) ? REACT : {});
 const byName = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
-for (const { name, manifest, tarball } of packed) {
+for (const member of packed) {
+    const { name, tarball } = member;
     const entries = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).split('\n').filter(line => line !== '').toSorted();
-    const expected = ['package.json', 'README.md', 'LICENSE', ...manifest.files].map(file => `package/${file}`).toSorted();
+    const expected = ['package.json', 'README.md', 'LICENSE', ...filesNamed(member)].map(file => `package/${file}`).toSorted();
     if (entries.join('\n') !== expected.join('\n')) {
         refuse(`${name} holds ${entries.join(', ')}, where it should hold exactly ${expected.join(', ')}.`);
     }
@@ -93,17 +98,16 @@ for (const { name, manifest, tarball } of packed) {
     const peers = JSON.stringify(Object.entries(read.peerDependencies ?? {}).toSorted(byName));
     const asked = JSON.stringify(Object.entries(peersOf(name)).toSorted(byName));
     if (peers !== asked) refuse(`${name} declares the peers ${peers}, where its family declares exactly ${asked} (ADR-0530).`);
-    for (const file of ['dist/index.js', 'dist/index.d.ts']) {
-        const source = fs.readFileSync(at(file), 'utf8');
-        // A static import or re-export as a statement of its own; a dynamic import or an import type; a require that
-        // esbuild left for a module it did not bundle; and a declaration file's reference to a package's types.
-        const statements = /^\s*(?:import|export)\b[^'";]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\b(?:__)?require\(\s*['"]([^'"]+)['"]\s*\)|^\/\/\/\s*<reference\s+types=['"]([^'"]+)['"]/gm;
-        const specifiers = [...source.matchAll(statements)].map(match => match.slice(1).find(group => group !== undefined));
-        for (const specifier of new Set(specifiers)) {
-            if (specifier.startsWith('.')) {
-                refuse(`${name}'s ${file} imports ${specifier}, a file of its own, where the build bundles every module it has.`);
-                continue;
-            }
+    // The modules its entry points reach, each of which it carries, with its source map, and nothing else (ADR-1020).
+    const { files: modules, missing } = followModules(path.join(dir, 'package'), 'dist/index.js');
+    const declarations = followModules(path.join(dir, 'package'), 'dist/index.d.ts');
+    for (const { file, specifier } of [...missing, ...declarations.missing]) refuse(`${name}'s ${file} imports ${specifier}, which names no file it carries.`);
+    const reached = new Set([...modules.keys()].flatMap(file => [file, `${file}.map`]).concat([...declarations.files.keys()]));
+    const carriedInDist = filesUnder(at('dist')).map(file => `dist/${file}`);
+    for (const file of carriedInDist.filter(one => !reached.has(one))) refuse(`${name} carries ${file}, which its entry points do not reach.`);
+    for (const file of [...reached].filter(one => !carriedInDist.includes(one))) refuse(`${name} does not carry ${file}.`);
+    for (const [file, specifiers] of [...modules, ...declarations.files]) {
+        for (const specifier of specifiers) {
             const parts = specifier.split('/');
             const imported = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
             if (!declared.has(imported)) refuse(`${name}'s ${file} imports ${specifier}, and ${imported} is neither a dependency nor a peer dependency of it.`);
@@ -122,7 +126,7 @@ for (const { name, manifest, tarball } of packed) {
         const stamp = /\[data-ex-stamp="([0-9a-f]{64})"\]/.exec(fs.readFileSync(at(carried), 'utf8'));
         if (stamp === null) {
             refuse(`${name}'s ${carried} has no stamp rule.`);
-        } else if (stamped.has(name) && !fs.readFileSync(at('dist/index.js'), 'utf8').includes(stamp[1])) {
+        } else if (stamped.has(name) && ![...modules.keys()].some(file => fs.readFileSync(at(file), 'utf8').includes(stamp[1]))) {
             refuse(`${name}'s script does not write its stylesheet's stamp, ${stamp[1]}: what it draws would show its stylesheet notice.`);
         }
     }
@@ -130,10 +134,10 @@ for (const { name, manifest, tarball } of packed) {
 // A Starter holds its command and its templates, whole, and depends on nothing: npm create runs it with nothing
 // installed beside it. Its templates still name 0.0.0-dev for the family, which the command replaces with its own
 // version as it writes an application (starters/create/src/scaffold.ts); its own manifest does not.
-for (const { name, dir: source, manifest, tarball } of packedStarters) {
+for (const starter of packedStarters) {
+    const { name, dir: source, tarball } = starter;
     const entries = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).split('\n').filter(line => line !== '').toSorted();
-    const carried = manifest.files.flatMap(file => (fs.statSync(path.join(source, file)).isDirectory() ? filesUnder(path.join(source, file)).map(inner => `${file}/${inner}`) : [file]));
-    const expected = ['package.json', 'README.md', 'LICENSE', ...carried].map(file => `package/${file}`).toSorted();
+    const expected = ['package.json', 'README.md', 'LICENSE', ...filesNamed(starter)].map(file => `package/${file}`).toSorted();
     if (entries.join('\n') !== expected.join('\n')) {
         refuse(`${name} holds ${entries.join(', ')}, where it should hold exactly ${expected.join(', ')}.`);
     }
@@ -249,6 +253,10 @@ try {
 } catch {
     failures.push('Node could not run the packages that compute (above).');
 }
+console.log('== what an application downloads');
+const sizes = await sizesReport(consumer, version, anHourAgo);
+console.log(sizes);
+if (process.env.GITHUB_STEP_SUMMARY !== undefined) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${sizes}\n`);
 if (process.env.EXGRID_KEEP_CONSUMER === undefined) {
     fs.rmSync(consumer, { recursive: true, force: true });
 } else {

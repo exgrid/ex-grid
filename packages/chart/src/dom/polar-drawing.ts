@@ -1,11 +1,15 @@
 // Names around a middle, drawn (ADR-0960): the rings and the spokes in one path each, the Reference Lines on them, the shapes of Levels with a dot at each value, or the
 // bars of Amounts in one path a series, and over them the numbers of the rings and the names. The DOM grows with the series and the names, and no further.
 import { elementAt } from '../must';
-import { cornersAt, type PlacedPolar, type PlacedPolarPiece, type PolarText } from '../polar-layout';
+import { cornersAt } from '../polar-layout';
+import type { PlacedPolar, PlacedPolarPiece, PolarText } from '../placed-polar';
 import { onCircle } from '../round';
 import type { SeriesPiece } from '../scene';
+import { polarScene } from '../scenes/polar';
 import type { ChosenPoints } from '../selected-points';
-import type { StageCorner } from '../stage-layout';
+import type { StageCorner } from '../placed-stages';
+import { legendMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** How far the outline of the value pointed at stands off its dot, in CSS pixels. */
@@ -86,3 +90,19 @@ export function polarChosenMarkup(polar: PlacedPolar, series: readonly SeriesPie
     }).join('');
     return kept === '' ? '' : element('g', [['class', 'ex-chart-selected']], kept);
 }
+
+/** Values around a middle (ADR-0960). */
+export const drawing: OwnDrawing = {
+    scene: polarScene,
+    parts: (scene, lineHeight) => {
+        const polar = placedIn(scene, 'polar');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `rings:${name}`, markup: polarRingsMarkup(polar) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: polarMarkup(polar, piece, lineHeight) })),
+            { key: `names:${name}`, markup: polarLabelsMarkup(polar) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    },
+    chosen: (scene, points, { lineHeight }) => polarChosenMarkup(placedIn(scene, 'polar'), seriesIn(scene), points, lineHeight),
+    guide: (scene, index, { lineHeight }) => polarGuideMarkup(placedIn(scene, 'polar'), index, lineHeight),
+};

@@ -4,9 +4,8 @@
 import type { Box } from './metrics';
 import type { ChartValue, NodeDrawing } from './model';
 import { elementAt } from './must';
-import {
-    crosses, edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodePlace, type NodeRoom, type NodeText, type PlacedNode, type PlacedNodeEdge,
-} from './node-layout';
+import { crosses, edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodeRoom } from './node-layout';
+import type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge } from './placed-nodes';
 import { hasValues, joinedTo, nodeNotes, piecesOf, valueOf, type NodeGraph } from './nodes';
 import { greatest } from './numbers';
 import { maxRadius, sizeShare } from './point-scales';

@@ -4,7 +4,8 @@
 // drift from it, and carries the stylesheet inside it, since a file has no page to take it from.
 import type { ChartScene } from '../scene';
 import { drawingParts } from './chart-drawing';
-import { stylesheetText } from './shipped-stylesheet';
+import type { OwnDrawing } from './own-drawing';
+import { stylesheetText } from './shipped-stylesheet-text';
 import { element, escapeText, n } from './svg-markup';
 import { wrappedText } from '../wrapped-text';
 
@@ -89,6 +90,8 @@ export function fileNotes(notes: readonly string[], d: { readonly width: number;
 /** What a saved SVG is drawn from. */
 export interface FileDrawing {
     readonly scene: ChartScene;
+    /** What draws a chart whose plot is its kind's own (ADR-1024); `undefined` for any other. */
+    readonly own: OwnDrawing | undefined;
     /** What is written under it: the drawing's Notes, after where in a chart that opens it was taken (ADR-0937). */
     readonly notes: readonly string[];
     readonly width: number;
@@ -119,7 +122,7 @@ export function svgFile(d: FileDrawing): SvgFile {
         + element('title', [], escapeText(d.summary))
         // A file has no page behind it: the background is drawn, so a PNG is not transparent.
         + element('rect', [['class', 'ex-chart-file-background'], ['width', n(d.width)], ['height', n(height)]])
-        + drawingParts(d.scene, d.lineHeight).map(p => p.markup).join('') + d.over + notes.markup;
+        + drawingParts(d.scene, d.lineHeight, d.own).map(p => p.markup).join('') + d.over + notes.markup;
     const text = '<?xml version="1.0" encoding="UTF-8"?>\n' + element('svg', [
         ['xmlns', 'http://www.w3.org/2000/svg'], ['class', 'ex-chart ex-chart-svg ex-chart-file'], ['width', n(d.width)], ['height', n(height)],
         ['viewBox', `0 0 ${n(d.width)} ${n(height)}`], ['style', `font-size:${n(d.fontSize)}px;--ex-chart-line-height:${n(d.lineHeight)}px;${d.theme}`],

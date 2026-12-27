@@ -5,10 +5,11 @@
   "compilerOptions": {
     "types": ["node"],
     "paths": {
-      "@ex-grid/blazor-shared": ["../blazor/src/shared.ts"],
+      "@ex-grid/blazor-base": ["../blazor/src/base.ts"],
       "@ex-grid/core": ["../core/src/index.ts"],
       "@ex-grid/data": ["../data/src/index.ts"],
-      "@ex-grid/chart": ["../chart/src/index.ts"]
+      "@ex-grid/chart": ["../chart/src/index.ts"],
+      "@ex-grid/chart-later": ["../chart/src/dom/late-surface.ts"]
     }
   },
   "include": ["src", "test"]

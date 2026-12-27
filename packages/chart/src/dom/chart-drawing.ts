@@ -12,23 +12,13 @@ import type { ChartReading, ReadingCell } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
-import type { PlacedProfiles } from '../profiles';
 import type { PlacedCircle, PlacedSlice } from '../round';
 import { beyondRadius, dotRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
-import type { PlacedTasks } from '../task-layout';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
 import { arcOutline } from './arcs';
-import { flowLabelsMarkup, flowNodesMarkup, flowsMarkup } from './flow-drawing';
-import { nodeEdgesMarkup, nodeLabelsMarkup, nodesMarkup } from './node-drawing';
-import { partLabelsMarkup, partsMarkup } from './part-drawing';
-import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
-import { gaugeLabelsMarkup, gaugeMarkup, gaugeTracksMarkup } from './gauge-drawing';
-import { mapDiscsMarkup, mapGroundMarkup, mapLabelsMarkup, mapRegionsMarkup } from './map-drawing';
-import { polarLabelsMarkup, polarMarkup, polarRingsMarkup } from './polar-drawing';
-import { stageLabelsMarkup, stagesMarkup } from './stage-drawing';
-import { taskGridMarkup, taskGroupsMarkup, taskLabelsMarkup, taskLinksMarkup, taskNamesMarkup, tasksMarkup } from './task-drawing';
+import type { OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -734,10 +724,6 @@ function cellLabelsMarkup({ rows, columns, cells, diverging }: PlacedHeatMap): s
     }).join('');
 }
 
-// The rows' names beside a chart of tasks, the rules between them, and the axis' names under it (ADR-0962).
-const taskAxesMarkup = (tasks: PlacedTasks, { plot }: PanelScene, { xTicks, xGroups, xAngle }: ChartScene, lineHeight: number): string =>
-    taskGridMarkup(tasks) + taskNamesMarkup(tasks) + element('g', [['class', 'ex-chart-axes']], underMarkup(plot, xTicks, xGroups, lineHeight, xAngle));
-
 // A heat map's names: its rows' beside it, and its positions' under it.
 function heatAxesMarkup({ rows }: PlacedHeatMap, { plot }: PanelScene, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
     return element('g', [['class', 'ex-chart-axes']], rows.map(({ name, y, height }) =>
@@ -812,7 +798,10 @@ export const sliceGuideMarkup = (circle: PlacedCircle, slice: PlacedSlice): stri
 export const leavesOut = ({ left, right }: PanelScene): boolean => [left, right].some(axis => axis !== null && axis.leftOut.length > 0);
 
 /** Every part of the panels, in drawing order and keyed as the screen keeps them: each panel's axes, series and legend, then the keys. */
-export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart[] {
+export function drawingParts(scene: ChartScene, lineHeight: number, own: OwnDrawing | undefined): DrawingPart[] {
+    if (own !== undefined) {
+        return own.parts(scene, lineHeight);
+    }
     const parts: DrawingPart[] = [];
     if (scene.round !== null) {
         return scene.panels.flatMap(panel => [
@@ -822,83 +811,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge, polar, map, tasks } = scene;
-    if (profiles !== null) {
-        return rowParts(scene, profiles, lineHeight);
-    }
-    if (tree !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: partsMarkup(tree, piece, tree.nodes.filter(node => node.seriesId === piece.id)) })),
-            { key: `labels:${name}`, markup: partLabelsMarkup(tree, series) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
-        ]);
-    }
-    if (flows !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: flowsMarkup(flows, piece, flows.flows.filter(flow => flow.seriesId === piece.id)) })),
-            // Over what is chosen of the bands, as every kind's text is.
-            { key: `labels:${name}`, markup: flowNodesMarkup(flows) },
-            { key: `names:${name}`, markup: flowLabelsMarkup(flows) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ]);
-    }
-    if (stages !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: stagesMarkup(piece, stages.stages.filter(stage => stage.seriesId === piece.id)) })),
-            { key: `names:${name}`, markup: stageLabelsMarkup(stages) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ]);
-    }
-    if (gauge !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            { key: `dials:${name}`, markup: gaugeTracksMarkup(gauge) },
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: gaugeMarkup(gauge, piece, gauge.readings) })),
-            { key: `names:${name}`, markup: gaugeLabelsMarkup(gauge) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ]);
-    }
-    if (tasks !== null) {
-        return scene.panels.flatMap(panel => [
-            { key: `axes:${panel.name}`, markup: taskAxesMarkup(tasks, panel, scene, lineHeight) },
-            ...(panel.eventStems.length === 0 ? [] : [{ key: `event-stems:${panel.name}`, markup: eventStemsMarkup(panel) }]),
-            { key: `groups:${panel.name}`, markup: taskGroupsMarkup(tasks) },
-            ...panel.series.map(piece => ({ key: `series:${piece.id}`, markup: tasksMarkup(piece, tasks.tasks.filter(task => task.seriesId === piece.id)) })),
-            // Over what is chosen of the bars, as every kind's text is.
-            { key: `links:${panel.name}`, markup: taskLinksMarkup(tasks) },
-            { key: `labels:${panel.name}`, markup: taskLabelsMarkup(tasks) },
-            { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, [], lineHeight) },
-            ...(scene.eventStrip === null ? [] : [{ key: 'events', markup: eventStripMarkup(scene.eventStrip, lineHeight) }]),
-        ]);
-    }
-    if (map !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            { key: `ground:${name}`, markup: mapGroundMarkup(map) },
-            { key: `regions:${name}`, markup: mapRegionsMarkup(map) },
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: mapDiscsMarkup(map, piece) })),
-            { key: `names:${name}`, markup: mapLabelsMarkup(map) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
-            ...scene.sizeKeys.map(key => ({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) })),
-        ]);
-    }
-    if (polar !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            { key: `rings:${name}`, markup: polarRingsMarkup(polar) },
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: polarMarkup(polar, piece, lineHeight) })),
-            { key: `names:${name}`, markup: polarLabelsMarkup(polar) },
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ]);
-    }
-    if (nodes !== null) {
-        return scene.panels.flatMap(({ name, series, legend }) => [
-            { key: `edges:${name}`, markup: nodeEdgesMarkup(nodes) },
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: nodesMarkup(piece, nodes.nodes.filter(node => node.seriesId === piece.id)) })),
-            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-            { key: `names:${name}`, markup: nodeLabelsMarkup(nodes) },
-            ...scene.sizeKeys.map(key => ({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) })),
-        ]);
-    }
+    const { heatMap } = scene;
     if (heatMap !== null) {
         return scene.panels.flatMap(panel => [
             { key: `axes:${panel.name}`, markup: heatAxesMarkup(heatMap, panel, scene.xTicks, scene.xGroups, lineHeight, scene.xAngle) },
@@ -965,22 +878,6 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         parts.push({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) });
     }
     return parts;
-}
-
-// A chart whose rows are read on several columns (ADR-0949): what they stand on, each series once whatever plots it is in, and what is written over them.
-function rowParts(scene: ChartScene, profiles: PlacedProfiles, lineHeight: number): DrawingPart[] {
-    const { name, plot, series, legend } = elementAt(scene.panels, 0);
-    const isOfLines = profiles.as === 'lines';
-    return [
-        { key: `scales:${name}`, markup: scalesMarkup(profiles, lineHeight) },
-        ...series.map(piece => ({
-            key: `series:${piece.id}`, markup: isOfLines ? linesMarkup(profiles, piece, profiles.lines.filter(l => l.seriesId === piece.id))
-                : seriesMarkup({ ...piece, markers: scene.panels.flatMap(p => p.series.filter(s => s.id === piece.id).flatMap(s => s.markers)) }, plot, lineHeight, false),
-        })),
-        ...(isOfLines ? [{ key: `labels:${name}`, markup: scaleLabelsMarkup(profiles, lineHeight) }] : []),
-        { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'heat', isOfLines) })),
-    ];
 }
 
 // The room a mark takes in a Navigator: a dot, whatever it stands for there.

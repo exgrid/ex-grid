@@ -135,14 +135,14 @@ public class ShippedAssetTests
         {
             var expected = Directory.EnumerateFiles(AssetSources.Folder(package))
                 .Select(file => MinifiedName(Path.GetFileName(file)))
-                .Concat(package == "ExGrid" ? [ScriptCoreModule, SharedScript] : [])
+                .Concat(package == "ExGrid" ? [ScriptCoreModule, SharedBase, SharedScript] : [])
                 .SelectMany(name => new[] { name, $"{name}.map" })
                 .Order(StringComparer.Ordinal);
             var served = Directory.EnumerateFiles(Wwwroot(package))
                 .Select(Path.GetFileName)
                 .Where(name => package != "ExPivot" || name?.StartsWith(PivotScriptModule, StringComparison.Ordinal) != true)
                 .Where(name => package != "ExSheet" || name?.StartsWith(SheetScriptModule, StringComparison.Ordinal) != true)
-                .Where(name => package != "ExChart" || name?.StartsWith(ChartScriptModule, StringComparison.Ordinal) != true)
+                .Where(name => package != "ExChart" || name?.StartsWith(ChartScripts, StringComparison.Ordinal) != true)
                 .Order(StringComparer.Ordinal);
             Assert.Equal(expected, served);
         }
@@ -153,8 +153,11 @@ public class ShippedAssetTests
     private const string ScriptCoreModule = "ex-grid-core.min.js";
 
     /// <summary>The Shared Script, the core and the data it reads, which ExGrid's build bundles beside its bridge and
-    /// every product's Blazor module imports (ADR-0411).</summary>
+    /// every product's Blazor module imports (ADR-0411): its second file, which stands on <see cref="SharedBase"/>.</summary>
     private const string SharedScript = "ex-grid-script.min.js";
+
+    /// <summary>The Shared Script's first file: all of it that a product which draws no grid loads (ADR-1023).</summary>
+    private const string SharedBase = "ex-grid-base.min.js";
 
     /// <summary>ExPivot's Script Core's module, which ExPivot's build bundles from <c>packages/</c> as ExGrid's does
     /// (ADR-0370 section 1). This project does not build ExPivot, so the module is there or not as ExPivot was last
@@ -164,9 +167,10 @@ public class ShippedAssetTests
     /// <summary>ExSheet's, bundled as ExSheet builds and held to its stamp by ExSheet's own tests, as ExPivot's is.</summary>
     private const string SheetScriptModule = "ex-sheet.min.js";
 
-    /// <summary>ExChart's Script Core's module, which ExChart's build bundles the same way; held to its stamp by
-    /// ExChart's own tests.</summary>
-    private const string ChartScriptModule = "ex-chart-core.min.js";
+    /// <summary>What the names of ExChart's scripts begin with: its Script Core's module, which ExChart's build bundles the
+    /// same way, and the two it loads its later parts with, each named by the hash of what it holds (ADR-1024); held to the
+    /// stamp by ExChart's own tests.</summary>
+    private const string ChartScripts = "ex-chart-core";
 
     [Fact] // ADR-0123 / ADR-0350 s7: the bundled module answers the stamp the component is built with, at the version its address carries
     public void The_script_core_module_is_the_one_the_component_was_built_with()
@@ -183,19 +187,32 @@ public class ShippedAssetTests
         Assert.Contains($"sourceMappingURL={ScriptCoreModule}.map", shipped, StringComparison.Ordinal);
     }
 
-    [Fact] // ADR-0411 / ADR-0123: the bridge imports the Shared Script shipped beside it, at an address its stamp names, and expects that stamp
-    public void The_bridge_imports_the_shared_script_shipped_beside_it()
+    [Theory] // ADR-0411 / ADR-0123 / ADR-1023: the bridge imports both files of the Shared Script shipped beside it, at an address its stamp names, and expects that stamp
+    [InlineData(SharedBase)]
+    [InlineData(SharedScript)]
+    public void The_bridge_imports_the_shared_script_shipped_beside_it(string file)
     {
         var bridge = File.ReadAllText(Path.Combine(Wwwroot("ExGrid"), ScriptCoreModule));
-        var shared = File.ReadAllText(Path.Combine(Wwwroot("ExGrid"), SharedScript));
+        var shared = File.ReadAllText(Path.Combine(Wwwroot("ExGrid"), file));
         var banner = Banner.Match(shared);
-        Assert.True(banner.Success, $"{SharedScript} does not open with the banner tools/scripts/build-blazor.mjs writes");
-        Assert.Equal("ex-grid-script.js", banner.Groups["name"].Value);
+        Assert.True(banner.Success, $"{file} does not open with the banner tools/scripts/build-blazor.mjs writes");
+        Assert.Equal(file.Replace(".min.", ".", StringComparison.Ordinal), banner.Groups["name"].Value);
         var stamp = banner.Groups["hash"].Value;
         // The Shared Script answers its stamp, and the bridge expects that stamp of the one it is handed.
         Assert.Contains($"\"{stamp}\"", shared, StringComparison.Ordinal);
         Assert.Contains($"\"{stamp}\"", bridge, StringComparison.Ordinal);
-        Assert.Contains($"from\"./{SharedScript}?v={stamp[..12]}\"", bridge, StringComparison.Ordinal);
-        Assert.Contains($"sourceMappingURL={SharedScript}.map", shared, StringComparison.Ordinal);
+        Assert.Contains($"from\"./{file}?v={stamp[..12]}\"", bridge, StringComparison.Ordinal);
+        Assert.Contains($"sourceMappingURL={file}.map", shared, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-1023: the Shared Script's two files are one build, and the second takes the first from the address every product does
+    public void The_shared_scripts_second_file_imports_the_first()
+    {
+        var first = File.ReadAllText(Path.Combine(Wwwroot("ExGrid"), SharedBase));
+        var second = File.ReadAllText(Path.Combine(Wwwroot("ExGrid"), SharedScript));
+        var stamp = Banner.Match(first).Groups["hash"].Value;
+        Assert.Equal(stamp, Banner.Match(second).Groups["hash"].Value);
+        Assert.Contains($"from\"./{SharedBase}?v={stamp[..12]}\"", second, StringComparison.Ordinal);
+        Assert.DoesNotContain(SharedScript, first.Replace($"{SharedScript}.map", "", StringComparison.Ordinal), StringComparison.Ordinal);
     }
 }

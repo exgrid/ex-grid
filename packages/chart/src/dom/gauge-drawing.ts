@@ -1,12 +1,16 @@
 // A series on dials, drawn (ADR-0959): the track of each and the bands beside it, the arcs or the needles in one path, and over them the lines across and what is
 // written. The DOM grows with the dials there is room for.
-import { needleFoot, type GaugeRim, type GaugeText, type PlacedDial, type PlacedGauge, type PlacedGaugeReading } from '../gauge-layout';
+import { needleFoot } from '../gauge-layout';
+import type { GaugeRim, GaugeText, PlacedDial, PlacedGauge, PlacedGaugeReading } from '../placed-gauge';
 import { elementAt } from '../must';
 import { onCircle } from '../round';
 import type { SeriesPiece } from '../scene';
+import { gaugeScene } from '../scenes/gauge';
 import type { ChosenPoints } from '../selected-points';
-import type { StageCorner } from '../stage-layout';
+import type { StageCorner } from '../placed-stages';
 import { arcOutline } from './arcs';
+import { legendMarkup } from './chart-drawing';
+import { placedIn, seriesIn, type OwnDrawing } from './own-drawing';
 import { element, escapeText, lookClasses, n } from './svg-markup';
 
 /** How far a line across an arc reaches past it on either side, in CSS pixels. */
@@ -83,3 +87,19 @@ export function gaugeChosenMarkup(gauge: PlacedGauge, series: readonly SeriesPie
     }).join('');
     return kept === '' ? '' : element('g', [['class', 'ex-chart-selected']], kept);
 }
+
+/** Values read on dials (ADR-0959). */
+export const drawing: OwnDrawing = {
+    scene: gaugeScene,
+    parts: (scene, lineHeight) => {
+        const gauge = placedIn(scene, 'gauge');
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `dials:${name}`, markup: gaugeTracksMarkup(gauge) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: gaugeMarkup(gauge, piece, gauge.readings) })),
+            { key: `names:${name}`, markup: gaugeLabelsMarkup(gauge) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    },
+    chosen: (scene, points) => gaugeChosenMarkup(placedIn(scene, 'gauge'), seriesIn(scene), points),
+    guide: (scene, index) => gaugeGuideMarkup(placedIn(scene, 'gauge'), index),
+};

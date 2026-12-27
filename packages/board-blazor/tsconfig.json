@@ -5,6 +5,7 @@
   "compilerOptions": {
     "types": ["node"],
     "paths": {
+      "@ex-grid/blazor-base": ["../blazor/src/base.ts"],
       "@ex-grid/blazor-shared": ["../blazor/src/shared.ts"],
       "@ex-grid/board": ["../board/src/index.ts"],
       "@ex-grid/chart": ["../chart/src/index.ts"],

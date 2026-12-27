@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { stylesheetName, stylesheetStamp, stylesheetText } from '../src/dom/shipped-stylesheet';
+import { stylesheetName, stylesheetStamp } from '../src/dom/shipped-stylesheet';
+import { stylesheetText } from '../src/dom/shipped-stylesheet-text';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(here, '../../../dotnet/src/ExChart/Assets/ex-chart.css');

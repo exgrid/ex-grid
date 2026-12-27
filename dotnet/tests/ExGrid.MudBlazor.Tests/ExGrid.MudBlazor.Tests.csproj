@@ -6,21 +6,17 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-    <!-- A failed test's name and message in `dotnet test`'s output, where CI's log shows them;
-         the summary alone names only the assembly. -->
-    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
     <!-- No native apphost, for the reason in dotnet/tests/Directory.Build.targets. -->
     <UseAppHost>false</UseAppHost>
     <RootNamespace>ExGrid.MudBlazor.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="2.0.3" />
-    <!-- Coverage for CI (ADR-0041), on the same Microsoft.Testing.Platform 1.6 line
-         xunit.v3 2.0 runs on; the 18.x extensions move to platform 2. Inert unless
-         the coverage switch is passed. -->
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!-- Coverage for CI (ADR-0041), on the major of Microsoft.Testing.Platform that xunit.v3
+         runs on, 2 for both: the two packages move together. Inert unless the coverage
+         switch is passed. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
 

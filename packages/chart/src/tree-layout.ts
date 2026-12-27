@@ -3,7 +3,8 @@
 // to it by the shared cases under tests/cases/chart/.
 import type { Box, ChartMetricsResolved } from './metrics';
 import { elementAt } from './must';
-import { edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodePlace, type NodeRoom, type NodeText, type PlacedNode, type PlacedNodeEdge } from './node-layout';
+import { edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodeRoom } from './node-layout';
+import type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge } from './placed-nodes';
 import { hasDetail, nodeNotes, treeOf, valueOf, type EdgeAt, type NodeAt, type NodeGraph, type NodeTree } from './nodes';
 import { greatest } from './numbers';
 import { writeValue } from './values';

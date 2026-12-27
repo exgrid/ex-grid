@@ -111,6 +111,11 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   tests and for the samples, tools and layer 3's hosts, which stay `net10.0`. The code is C# 14 under `net10.0`
   and the same source builds under `net11.0`; do not raise `LangVersion`. A test project targets both and each
   assembly runs on its own runtime: `dotnet test` runs both, `-f net10.0` one
+- **`dotnet test` runs the tests on Microsoft.Testing.Platform** (`test.runner` in `global.json`,
+  [ADR-0041](docs/adr/0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s note of 2026-12-26). A solution is
+  named with `--solution`. Every assembly writes its report into the one folder `dotnet/TestResults/`, where a report
+  replaces the last one of its name and nothing says so: a switch that writes one (`--report-xunit-trx`, `--coverage`)
+  goes with `--results-directory-layout per-module`. A `--timeout` bounds the whole run, and after a `--` each assembly
 - **In `dotnet/src`, the runtime never converts a `double` or a `float` to `decimal`, and never parses a date.**
   .NET 11 answers both differently from .NET 10, with no switch back, so the packages read them themselves:
   `DecimalReading.Of` and `DateReading` ([ADR-0560](docs/adr/0560-what-the-packages-compute-does-not-move-with-the-net-they-run-on.md)).
@@ -120,9 +125,10 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   `ExGrid.Components.ExGrid` from `packages/` as it builds (ADR-0350 section 7, ADR-0123's note of 2026-10-26),
   so the default shell carries Node, and the first build runs `npm ci` at the repository's root. The bundle
   is not committed
-- **Node is 26.12.1, the security release of 2026-10-21** (26 is LTS from 2026-10-28 to 2029-04-30). `.node-version` names it for CI's
-  `setup-node`, and the flake takes it from a later nixpkgs than the SDK's (`nixpkgs-node`). Move both
-  together, and the `engines` ranges with them, when the next security release lands. Its npm runs a
+- **Node is 26.15.1, one release past the security release of 2026-12-07** (26 is LTS from 2026-10-28 to 2029-04-30). `.node-version`
+  names it for CI's `setup-node`, and the flake takes it from an input of its own (`nixpkgs-node`; the SDKs are `nixpkgs-dotnet`'s). Move
+  both together, and the `engines` ranges with them, each line to its own security release, when the next one lands: the Upstream
+  Watch says so once a week (`node tools/scripts/node-security.mjs`). Its npm runs a
   dependency's install script only when `allowScripts` in the root `package.json` names the exact version
   (esbuild's two, today): a bumped esbuild warns until `npm install-scripts approve esbuild` is run again
 - **A pin, a declared range and what comes next are three things** ([ADR-0530](docs/adr/0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md)).
@@ -274,7 +280,7 @@ the kind that still look correct on screen**, so review will not catch them.
 starts; they say nothing about whether it does what an ADR decided.
 
 ```sh
-nix develop -c bash -c 'cd dotnet && dotnet test ExGrid.slnx'   # layers 1 and 2, the .NET suites
+nix develop -c bash -c 'cd dotnet && dotnet test --solution ExGrid.slnx'   # layers 1 and 2, the .NET suites
 nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2, the Script Core's
 ```
 

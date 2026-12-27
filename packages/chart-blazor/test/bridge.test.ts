@@ -4,9 +4,11 @@
 // text .NET sent and every other as the Script Core writes it, that a surface axis' writing reaches its ticks as C#
 // writes them, that a click carries back the Row Key and the definition it was taken on, and that nothing crosses
 // once the component has let go.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { takeAllParts } from '../../chart/test/taken-parts';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
 import { datePosition, interpolateNaturalCubicSpline, surfaceMesh } from '@ex-grid/chart';
+import { surfaces } from '@ex-grid/chart-later';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
 import {
     HeldTexts, readDefinition, readOutlines, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireOutline, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
@@ -83,7 +85,12 @@ function desksOf(labels: readonly string[]): WireDefinition {
 
 const roots: HTMLElement[] = [];
 
+// What the bridge does with a chart is told of one that is drawn at once; that its parts come later is chart/test/late-parts.test.ts'.
+beforeAll(takeAllParts);
+
 afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     roots.splice(0);
     document.body.replaceChildren();
 });
@@ -586,6 +593,63 @@ const surfaceWire = (circuit = false, side = 2) => ({
 const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify(surfaceWire(circuit, side));
 
 describe('the surface the component attached', () => {
+    it('ADR-1024, spine rule 1: where what draws a surface did not come, it is said in the surface\'s place, and the next definition asks for it again', async () => {
+        const reported: unknown[] = [];
+        vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });
+        const failure = new TypeError('Failed to fetch dynamically imported module: https://example.com/later.js');
+        const taken = vi.spyOn(surfaces, 'take').mockRejectedValueOnce(failure);
+        const element = root();
+        const surface = await attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        expect(element.textContent).toBe(`A part of this chart could not be loaded (${failure.message}). Reload the page.`);
+        expect([reported, surface.svgText(), await surface.download('svg')]).toEqual([[failure], null, false]);
+        await surface.update(surfaceJson(false));
+        expect(taken).toHaveBeenCalledTimes(2);
+        expect(surface.svgText()).toContain('<svg');
+        expect(element.textContent).not.toContain('could not be loaded');
+        surface.dispose();
+    });
+
+    it('ADR-1024, CH-170: where what draws a surface did not come, an update that brings no definition asks for it again and draws the one it was given', async () => {
+        vi.stubGlobal('reportError', () => undefined);
+        vi.spyOn(surfaces, 'take').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const element = root();
+        const wire = surfaceWire();
+        const resized = JSON.stringify({ circuit: false, options: { ...wire.options, width: 500 } });
+        const surface = await attachSurface(element, new FakeDotNet(), JSON.stringify(wire));
+        await surface.update(resized);
+        expect(element.textContent).toContain('could not be loaded');
+        await surface.update(resized);
+        expect([element.textContent.includes('could not be loaded'), surface.svgText()]).toEqual([false, expect.stringContaining('width="500"')]);
+        surface.dispose();
+    });
+
+    it('ADR-1024, CH-169: a surface\'s room is held, busy and empty, while what draws the first one is on the way', async () => {
+        const come = await surfaces.take();
+        const arrivals: (() => void)[] = [];
+        vi.spyOn(surfaces, 'held', 'get').mockReturnValue(undefined);
+        vi.spyOn(surfaces, 'take').mockReturnValue(new Promise(resolve => { arrivals.push(() => { resolve(come); }); }));
+        const element = root();
+        const { options: { width, sliceWidth, height } } = surfaceWire();
+        const attached = attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        const room = element.firstElementChild;
+        expect([room?.getAttribute('aria-busy'), room?.getAttribute('style'), room?.childElementCount])
+            .toEqual(['true', `width: ${String(width + sliceWidth)}px; min-height: ${String(height)}px;`, 0]);
+        arrivals.forEach(arrive => { arrive(); });
+        const surface = await attached;
+        expect([room?.isConnected, surface.svgText()]).toEqual([false, expect.stringContaining('<svg')]);
+        surface.dispose();
+    });
+
+    it('ADR-1024: nothing is drawn, or said, for a component that let go while what draws its surface was coming', async () => {
+        const reported: unknown[] = [];
+        vi.stubGlobal('reportError', (error: unknown) => { reported.push(error); });
+        const element = root();
+        const surface = await attachSurface(element, new FakeDotNet(), surfaceJson(false));
+        const again = surface.update(surfaceJson(false));
+        surface.dispose();
+        await again;
+        expect([element.childElementCount, reported]).toEqual([0, []]);
+    });
 
     it('ADR-0969, spine rule 6: slices cross whole and numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
         const dotnet = new FakeDotNet();
@@ -1249,6 +1313,33 @@ describe('a chart .NET sends what came alone (ADR-0938)', () => {
         const moved = { ...options, motion: { duration: 250, opening: false } };
         await chart.update(JSON.stringify({ circuit: false, options: moved, definition: beginningAt(9), generation: 3 } satisfies WireChart));
         expect(isMoving()).toBe(true);
+        chart.dispose();
+        vi.unstubAllGlobals();
+    });
+
+    it('ADR-1022: a chart as wide as its parent draws what it is told, and a refusal in its place is as wide', async () => {
+        let report: ((width: number) => void) | undefined;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(tell: ResizeObserverCallback) {
+                report = width => { tell([{ contentBoxSize: [{ inlineSize: width, blockSize: 400 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver); };
+            }
+
+            observe(): void { /* the test reports */ }
+            disconnect(): void { report = undefined; }
+        });
+        const element = root();
+        const stretched: WireChartOptions = { ...options, width: 'stretch', hears: ['parentWithoutWidth'] };
+        const dotnet = new FakeDotNet();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options: stretched, definition: line(), generation: 1 } satisfies WireChart));
+        expect([element.style.width, element.querySelector('.ex-chart-svg')?.getAttribute('width')]).toEqual(['100%', null]);
+        report?.(0);
+        await vi.waitFor(() => { expect(dotnet.heard).toEqual([{ kind: 'parentWithoutWidth', payload: null }]); });
+        report?.(510);
+        await vi.waitFor(() => { expect(element.querySelector('.ex-chart-svg')?.getAttribute('width')).toBe('510'); });
+        const refused = line({ formatScript: { module: '/no-such-module.js', export: 'write' } });
+        await chart.update(JSON.stringify({ circuit: false, options: stretched, definition: refused, generation: 2 } satisfies WireChart));
+        expect(element.querySelector<HTMLElement>('.ex-chart-source-refusal')?.parentElement?.style.width).toBe('100%');
+        expect(report).toBeUndefined();
         chart.dispose();
         vi.unstubAllGlobals();
     });

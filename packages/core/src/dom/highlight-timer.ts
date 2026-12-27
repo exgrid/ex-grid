@@ -37,6 +37,7 @@ export class HighlightTimer<Row> {
         // An end already passed is waited for by a millisecond rather than none, so the timer never fires inside the
         // pass that armed it; a far one is waited for a day at a time, as a timer's delay is bounded.
         const wait = Math.min(Math.max(end - clock.now(), shortestHighlightWaitMs), longestHighlightWaitMs);
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a mark's own end, not a rest
         const cancel = clock.setTimer(() => {
             this.#timer = undefined;
             if (this.#grid.destroyed) return;

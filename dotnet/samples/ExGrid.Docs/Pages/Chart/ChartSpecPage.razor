@@ -19,7 +19,8 @@
             thinned and how many points are missing; a refused one is one sentence, such as
             <code>series[0].values is not part of a Chart Spec</code>. <code>ChartSpec.Read</code> gives the
             <code>ChartDefinition</code> to draw. A table is any <code>IChartData</code>: <code>ChartData.Of</code>
-            builds one from columns, and <code>SnapshotChartData</code> reads a Snapshot by its columns' names.
+            builds one from columns, and <code>SnapshotChartData</code> reads a Snapshot by its columns' names
+            (<code>chartDataOf</code> and <code>snapshotChartData</code> in <code>@@ex-grid/chart</code>).
         </p>
         <p>
             Each series says its Series Kind, so a model cannot draw a rate as if it were a level by accident.
@@ -27,6 +28,21 @@
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
         <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskShapes.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs", "Examples/Chart/FortyYears.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="A file as a table">
+        <p>
+            What <a href="data">Snapshot</a> reads from a CSV, an <code>.xlsx</code>, JSON, Arrow or Parquet is a table a spec
+            draws as it is (ADR-0322): <code>new SnapshotChartData(snapshot)</code>, or <code>snapshotChartData(snapshot)</code> in
+            <code>@@ex-grid/chart</code>. Columns are read by name, a date stands on an axis of dates with its time where it has one, a
+            decimal keeps its digits and a Blank is a gap. Nothing is converted by your application, and in Node.js, where a server
+            checks a spec with <code>answerChartSpec</code>, no global <code>Temporal</code> is needed.
+        </p>
+        <p>
+            Below, a file is read under a Schema and drawn by a spec that names its columns. Change a number, or empty one to see its
+            gap; a value its column cannot read refuses the file, and says where.
+        </p>
+        <DocsExample Builtin="typeof(ChartFromCsv)" Mud="typeof(ChartFromCsvMud)" Files="@(["Examples/Chart/YieldsCsv.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -557,7 +573,8 @@
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and
-            <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width when
+            <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width (at
+            <a href="exchart#as-wide-as-its-parent"><code>ViewportSize.Stretch</code></a>, of a chart 1,920 wide) when
             it is first drawn, and again each time the range changes, by a drag, by a
             <a href="exchart/tooltip#zooming-and-moving">zoom</a> once it is over, under Chart Filters or through <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
             A <a href="exchart/tooltip#periods">period</a> that no one has yet said the beginning of is asked for in two steps: the whole, which says where the data end, and then the period.
@@ -575,7 +592,7 @@
         <p>
             <code>@@ex-grid/chart</code> is ExChart in TypeScript, the package ExChart's React and Blazor packages move onto
             (ADR-0370), built in this repository and published with 0.2.0. <code>readChartSpec(text, tables)</code> reads a
-            spec against a lookup from a Data Handle to a table (<code>chartDataOf</code> builds one from columns), and
+            spec against a lookup from a Data Handle to a table (<code>chartDataOf</code> builds one from columns, <code>snapshotChartData</code> from a Snapshot), and
             <code>answerChartSpec(text, tables, metrics)</code> answers as the tool does: the refusal with its path, or the
             chart said in words with its thinned pixels and its gaps, laid out at the size in <code>metrics</code> or at 800 by 400
             pixels, which it says. Both refuse and say what <code>ChartSpec.Read</code>

@@ -2,19 +2,19 @@
 // of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
-import type { PlacedFlows } from './flow-layout';
+import type { PlacedFlows } from './placed-flows';
 import { defined, elementAt, present } from './must';
-import { countOfNodes, type PlacedNodes } from './node-layout';
+import { countOfNodes, type PlacedNodes } from './placed-nodes';
 import { graphOfNodes, keyOf, treeOf, type NodeGraph } from './nodes';
-import type { PlacedParts } from './part-layout';
+import type { PlacedParts } from './placed-parts';
 import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
 import type { ChartScene } from './scene';
-import type { PlacedGauge } from './gauge-layout';
-import type { PlacedMap } from './map-layout';
-import type { PlacedPolar } from './polar-layout';
-import type { PlacedStage, PlacedStages } from './stage-layout';
-import { countOfTasks, readInOrder, type PlacedTasks } from './task-layout';
+import type { PlacedGauge } from './placed-gauge';
+import type { PlacedMap } from './placed-map';
+import type { PlacedPolar } from './placed-polar';
+import type { PlacedStage, PlacedStages } from './placed-stages';
+import { countOfTasks, readInOrder, type PlacedTasks } from './placed-tasks';
 import { taskCalled, tasksOf } from './tasks';
 import { labelName } from './values';
 

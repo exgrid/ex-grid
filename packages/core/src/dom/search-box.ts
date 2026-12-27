@@ -4,6 +4,7 @@
 // ↓ and as it is left, so the last thing typed is what the rows answer however fast it was typed. Unlike the Formula
 // Bar's fields it is a tab stop of its own, before the grid: no key of the grid's leads into it.
 
+import { onceRested } from '../../../shared/src/rest';
 import { writeStyle } from './own-styles';
 import type { GridClock } from '../source/grid-clock';
 
@@ -145,7 +146,7 @@ export class SearchBox {
 
     #rest(): void {
         this.#stopRest();
-        this.#cancelRest = this.#clock.setTimer(() => { this.flush(); }, restMs);
+        this.#cancelRest = onceRested(this.#clock, restMs, () => { this.flush(); });
         this.#hooks.waited();
     }
 
