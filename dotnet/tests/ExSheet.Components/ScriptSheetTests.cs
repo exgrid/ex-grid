@@ -83,6 +83,11 @@ public class ScriptSheetTests : BunitContext
         Assert.Equal("Budget", Attach().GetProperty("options").GetProperty("ariaLabel").GetString());
     }
 
+    [Fact] // ADR-1021 (VZ-86): a height that follows the rows is ExGrid's alone, and the Sheet refuses it by name
+    public void ADR1021_a_height_that_follows_the_rows_is_refused_by_name() =>
+        Assert.Contains("ExGrid's ViewportHeight alone takes it (ADR-1021)", Assert.ThrowsAny<InvalidOperationException>(() =>
+            Sheet(ps => ps.Add(p => p.ViewportHeight, global::ExGrid.ViewportSize.Rows))).Message, StringComparison.Ordinal);
+
     [Fact] // ADR-0370 section 1: the component's defaults cross, and only the handlers the Consumer bound are heard
     public void ADR0370_the_attach_carries_the_components_defaults_and_the_handlers_bound()
     {
