@@ -575,6 +575,11 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal("Sales by region", options.GetProperty("ariaLabel").GetString());
     }
 
+    [Fact] // ADR-1021 (VZ-86): a height that follows the rows is ExGrid's alone, and the pivot refuses it by name
+    public void ADR1021_a_height_that_follows_the_rows_is_refused_by_name() =>
+        Assert.Contains("ExGrid's ViewportHeight alone takes it (ADR-1021)", Assert.ThrowsAny<InvalidOperationException>(() =>
+            Pivot(SalesData.Bundled(), ps => ps.Add(p => p.ViewportHeight, global::ExGrid.ViewportSize.Rows))).Message, StringComparison.Ordinal);
+
     [Fact] // ADR-0511: the pivot tells its Script Core the culture by the name that carries a Consumer's own conventions
     public void ADR0511_the_locale_carries_the_cultures_own_conventions()
     {
