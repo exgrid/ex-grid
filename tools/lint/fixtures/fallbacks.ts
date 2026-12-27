@@ -116,3 +116,15 @@ export function isOwnSelection(value: unknown): boolean {
 export function isRefusal(error: unknown): boolean {
     return error instanceof TypeError;
 }
+
+export function restedByTimer(over: () => void): void {
+    setTimeout(over, 200); // expect: ex-grid(no-timer-for-rest)
+}
+
+export function restedByClock(clock: { setTimer(callback: () => void, milliseconds: number): () => void }, over: () => void): () => void {
+    return clock.setTimer(over, 500); // expect: ex-grid(no-timer-for-rest)
+}
+
+export function afterTheTask(next: () => void): void {
+    setTimeout(next, 0);
+}

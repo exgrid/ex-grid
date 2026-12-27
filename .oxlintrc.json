@@ -78,6 +78,13 @@
       }
     },
     {
+      // What ships: whether the user has rested is asked of `onceRested` (shared/src/rest.ts), never of a timer.
+      "files": ["packages/*/src/**", "tools/lint/fixtures/**"],
+      "rules": {
+        "ex-grid/no-timer-for-rest": "error"
+      }
+    },
+    {
       // Tests read the shared cases' JSON, whose shape the case format fixes (tests/cases/README.md).
       "files": ["packages/*/test/**"],
       "rules": {

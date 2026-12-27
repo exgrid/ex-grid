@@ -1637,6 +1637,7 @@ export class PivotView {
             return;
         }
         if (this.#redrawTimer !== undefined) return;
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a pace the data is drawn at, not a rest
         this.#redrawTimer = setTimeout(() => {
             this.#redrawTimer = undefined;
             this.#scheduleRedraw();
@@ -1657,6 +1658,7 @@ export class PivotView {
         if (question.settings.today === undefined || this.#options.today !== undefined) return;
         const now = new Date();
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- midnight, not a rest
         this.#todayTimer = setTimeout(() => {
             this.#todayTimer = undefined;
             // A timer may run a moment early, and the wait begins again.

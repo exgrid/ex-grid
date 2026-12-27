@@ -1,3 +1,4 @@
+import { busyAfter } from './busy.mjs';
 import { test, expect, ownContext, settled } from './fixtures.mjs';
 import { BASE_URL } from './hosting.mjs';
 import { inVisualViewport, phone } from './touch.mjs';
@@ -28,6 +29,25 @@ test('RT-2 / ADR-0700 section 4: a tap selects its cell and the field it focuses
         // One edit, at the double-tapped cell: the second lift's compatibility click did not move the Focus.
         await expectActiveDescendant(grid, /r3c3$/u);
         await expect(page.locator('#edit-status')).toHaveText('Edited: —');
+        expect(errors).toEqual([]);
+    } finally {
+        await context.close();
+    }
+});
+
+test('RT-3 / ADR-0700 section 6, spine rule 6: a tap whose lift the page was too busy to hear for longer than a long press selects its cell and opens no menu @behaviour', async ({ browser }) => {
+    const { context, page, grid, centre, touch, errors } = await phone(browser);
+    try {
+        const point = await centre(2, QUANTITY);
+        const busy = await busyAfter(page, 'pointerdown', 700);
+        const pressed = Date.now() / 1000;
+        await touch('touchStart', point, pressed);
+        await busy();
+        // Lifted a tenth of a second later, which the page hears once it is free, behind the timers that ran out.
+        await touch('touchEnd', undefined, pressed + 0.1);
+        await expectActiveDescendant(grid, /r2c3$/u);
+        await settled(grid);
+        await expect(grid.locator(':scope > .ex-popover[role=menu]')).toHaveCount(0);
         expect(errors).toEqual([]);
     } finally {
         await context.close();

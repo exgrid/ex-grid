@@ -115,6 +115,12 @@ ADR-0045 left the numbers to the implementation, to be documented and tested. Th
 A cancelled candidate does nothing when its timer runs out (ADR-0045: "the timer alone must not make a
 cancelled gesture act").
 
+*(2026-12-27: nor does a candidate that ended before its time ran out and is heard of after it. A page that was busy calls
+the timer first, and a tap or a swipe made meanwhile opened the menu. The timer now waits until the page has been free to
+hear the finger, and what ends a contact is judged by the time the browser gives it: held for 500 ms by then it is a long
+press, and before that it is none.
+[ADR-0451](0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md), the hunt of 2026-12-26 begun at 19:28 UTC.)*
+
 *(2026-12-18, the Selection Handle.)* Three more:
 
 | Parameter | Value | Why |

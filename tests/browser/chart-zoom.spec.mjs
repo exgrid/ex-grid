@@ -1,4 +1,5 @@
-import { test, expect, ownContext } from './fixtures.mjs';
+import { busyAfter } from './busy.mjs';
+import { alterPage, test, expect, ownContext } from './fixtures.mjs';
 import { BASE_URL } from './hosting.mjs';
 
 // A chart zoomed about the pointer and moved along its axis (ADR-0933), on /chart-zoom. What a turn of the wheel, two fingers and a key come to, and when the
@@ -24,8 +25,16 @@ async function dates(chart) {
     return Number(to) - Number(from);
 }
 
+/** Lets nothing rest until the test ends: how soon one notch of a wheel follows another is the machine's, and a slow one is as long about it as a wheel rests. */
+const holdRests = (page) => alterPage(page, () => {
+    const { setTimeout: own } = window;
+    window.setTimeout = (run, wait, ...given) => own.call(window, run, wait > 0 ? 3_600_000 : 0, ...given);
+    return () => { window.setTimeout = own; };
+});
+
 test('ADR-0933, CH-68, CH-69: with Ctrl held the wheel zooms about what is under the pointer, and a plain wheel scrolls the page from there @behaviour', async ({ page }) => {
     await page.goto('/chart-zoom');
+    await holdRests(page);
     const chart = page.locator('#prices');
     const at = await within(chart, 0.3, 0.5);
     await page.mouse.move(at.x, at.y);
@@ -46,8 +55,30 @@ test('ADR-0933, CH-68, CH-69: with Ctrl held the wheel zooms about what is under
     await page.mouse.wheel(0, 120);
     await expect.poll(() => scrolled(page)).toBeGreaterThan(top + 60);
     await expect(told(chart)).toHaveText(/^Told 1 times/);
+});
 
-    // One that takes the plain wheel keeps the page where it is.
+test('ADR-0933, CH-68, spine rule 6: a notch made while the page was too busy to hear it is of the same gesture, and the page is told once @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium tells a busy page that input waits');
+    await page.goto('/chart-zoom');
+    const chart = page.locator('#prices');
+    const at = await within(chart, 0.3, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await expect(position(chart)).toHaveCount(1);
+    await page.keyboard.down('Control');
+    // Longer than a wheel rests for. The second notch waits when the timers that ran out are called, and is heard up to three frames after them.
+    const busy = await busyAfter(page, 'wheel', 300);
+    await page.mouse.wheel(0, -100);
+    await busy();
+    await page.mouse.wheel(0, -100);
+    // Ctrl is still held: it is told as the wheel rests, and what a second telling would say is not said.
+    await expect(told(chart)).toHaveText(/^Told \d+ times: \d+ to \d+$/);
+    await expect.poll(() => dates(chart)).toBeLessThan((729 * Math.exp(-0.4)) + 6);
+    await expect(told(chart)).toHaveText(/^Told 1 times/);
+    await page.keyboard.up('Control');
+});
+
+test('ADR-0933, CH-69: one that takes the plain wheel keeps the page where it is @behaviour', async ({ page }) => {
+    await page.goto('/chart-zoom');
     const own = page.locator('#wheel');
     await own.scrollIntoViewIfNeeded();
     const over = await within(own, 0.5, 0.5);

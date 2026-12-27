@@ -76,6 +76,7 @@ function turn(root: HTMLElement, { deltaX = 0, deltaY = 0, deltaMode = 0, ...ini
 const zoomIn = (root: HTMLElement, across = 0.5): MouseEvent => turn(root, { ctrlKey: true, deltaY: -100 }, across);
 const zoomOut = (root: HTMLElement, across = 0.5): MouseEvent => turn(root, { ctrlKey: true, deltaY: 100 }, across);
 const rest = (): void => { vi.advanceTimersByTime(200); };
+const after = (milliseconds: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, milliseconds); });
 
 // A finger at a share of the plot as it stood when the chart was made: a finger stands on the screen, and the plot moves under it as its labels change.
 const stood = new WeakMap<HTMLElement, { readonly x: number; readonly y: number; readonly width: number; readonly height: number }>();
@@ -124,6 +125,20 @@ describe('the wheel (ADR-0933)', () => {
         const range = last(ranges);
         expect(width(range)).toBeCloseTo(1000 * Math.exp(-0.6), -1);
         expect((250 - from(range)) / width(range)).toBeCloseTo(0.25, 2);
+    });
+
+    it('ADR-0933, CH-68, spine rule 6: a turn made while the page was too busy to hear it is of the same gesture, told once', async () => {
+        vi.useRealTimers();
+        const { root, ranges } = mount(line(upTo(1001)));
+        zoomIn(root);
+        // Busy past the time a wheel rests for, and a turn made meanwhile is heard a frame after the timers that ran out.
+        for (const until = performance.now() + 260; performance.now() < until;);
+        await after(16);
+        expect(ranges).toEqual([]);
+        zoomIn(root);
+        await after(400);
+        expect(ranges).toHaveLength(1);
+        expect(width(last(ranges))).toBeCloseTo(1000 * Math.exp(-0.4), -1);
     });
 
     it('ADR-0933, CH-68: zoomed out again to everything raises the whole range, and what was told already is not told again', () => {

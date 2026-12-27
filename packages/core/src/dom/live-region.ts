@@ -60,6 +60,7 @@ export class LiveRegion<Row> {
             if (this.#saysSelection) this.say('');
             return;
         }
+        // oxlint-disable-next-line ex-grid/no-timer-for-rest -- a Selection made after it is said after it
         this.#cancelOwed = this.#grid.reports.clock.setTimer(this.#stoodStill, settleDelayMs);
     }
 

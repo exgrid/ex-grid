@@ -2,6 +2,7 @@
 // long press or a double tap, is taken against the press it was made of; the Selection Handle and the actions button are dragged
 // and tapped here; and the kind of the last pointer says whether touch's handles stand or the mouse's.
 
+import { onceRested } from '../../../shared/src/rest';
 import { isA } from './any-window';
 import { touchParameters, TouchGestures, type TouchCandidate } from './touch-gestures';
 import { cell as cellPosition, sameCell, type CellPosition } from '../selection/cell';
@@ -84,7 +85,7 @@ export class TouchInput<Row> {
 
     constructor(grid: TouchInputHost<Row>) {
         this.#grid = grid;
-        this.#gestures = new TouchGestures((ms, run) => grid.reports.clock.setTimer(run, ms), this.#onLongPress);
+        this.#gestures = new TouchGestures((ms, run) => onceRested(grid.reports.clock, ms, run), this.#onLongPress);
         this.#handles = grid.reports.pointsFinely(grid.root) !== true;
     }
 

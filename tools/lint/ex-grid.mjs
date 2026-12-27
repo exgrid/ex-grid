@@ -217,6 +217,35 @@ const noWindowBoundInstanceof = {
     },
 };
 
+// A timer says only that a time has passed. A page that was busy hears of what the user did meanwhile after the timers that ran out, up to three frames
+// after for a wheel, so a timer taken for "the user has rested" tells it while they have not: a page heard of one zoom twice, and a tap opened the long
+// press's menu (ADR-0451, "A rest the page was too busy to disturb"). What waits for the user to have done nothing waits with `onceRested`.
+const timers = new Set(['setTimeout', 'setInterval', 'setTimer']);
+
+const noTimerForRest = {
+    meta: {
+        type: 'problem',
+        docs: { description: 'Whether the user has rested is asked of `onceRested`, not of a timer.' },
+        messages: {
+            timer: '`{{name}}` runs out before a busy page has heard what the user did meanwhile, so it does not say that they rested. Wait with `onceRested` (shared/src/rest.ts); where the timer waits for something else than the user, or what it does is put right as they are heard, disable this rule on the line with `-- <which>`.',
+        },
+        schema: [],
+    },
+    create(context) {
+        return {
+            CallExpression(node) {
+                const { callee } = node;
+                const called = callee.type === 'MemberExpression' && !callee.computed ? callee.property : callee;
+                const wait = node.arguments[1];
+                // A timer of no delay waits for nobody: it is an order among the page's own tasks.
+                if (called.type === 'Identifier' && timers.has(called.name) && !(wait === undefined || (wait.type === 'Literal' && wait.value === 0))) {
+                    context.report({ node: called, messageId: 'timer', data: { name: called.name } });
+                }
+            },
+        };
+    },
+};
+
 const directive = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\b/;
 
 const disableStatesWhy = {
@@ -257,5 +286,6 @@ export default {
         'no-script-edit': noScriptEdit,
         'no-field-history': noFieldHistory,
         'no-window-bound-instanceof': noWindowBoundInstanceof,
+        'no-timer-for-rest': noTimerForRest,
     },
 };

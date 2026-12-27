@@ -13,7 +13,8 @@
 // a position's pixel is the scene's, and the pointer's is the event's offset on the hit layer it is over,
 // whose own offsets the layer carries. A press taken against one drawing is refused when it is released
 // against another (spine rule 6).
-import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
+import { densityText, systemClock, type DensityText, type GridDensity } from '@ex-grid/core';
+import { onceRested } from '../../../shared/src/rest';
 import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
 import { carriedIndex, carriedPlace } from '../carried';
@@ -2855,8 +2856,8 @@ export class ChartElement {
         this.#awaitEnd('wheel');
     }
 
-    // No browser says when a wheel is let go. It is over once it has rested, or as soon as anything else is done on the page, which is heard before whoever it
-    // is done to: what is told, and in what order, does not depend on how fast it was done (spine rule 6). A key is over when it is let go, however often it
+    // No browser says when a wheel is let go. It is over once it has rested, a page too busy to have heard its next turn not taken for one (onceRested), or as soon as
+    // anything else is done on the page, which is heard before whoever it is done to: what is told, and in what order, does not depend on how fast it was done (spine rule 6). A key is over when it is let go, however often it
     // repeats until then and however long the keyboard waits before it does, which is longer than a wheel rests; let go in another window it is told to nobody
     // here, so it is over as this window loses the keyboard. Heard on the document and the window only while the range is owed.
     #awaitEnd(of: 'wheel' | 'key'): void {
@@ -2876,13 +2877,13 @@ export class ChartElement {
             doc.addEventListener(type, done, true);
         }
         const over = (): void => { this.#settle(); };
-        const rest = of === 'wheel' ? setTimeout(over, wheelRests) : undefined;
+        const stopResting = of === 'wheel' ? onceRested(systemClock, wheelRests, over) : undefined;
         // Not in its capture phase: an element that loses the keyboard to another says nothing of the window.
         const window = of === 'key' ? doc.defaultView : null;
         window?.addEventListener('blur', over);
         this.#stopWheel = () => {
             this.#stopWheel = null;
-            clearTimeout(rest);
+            stopResting?.();
             window?.removeEventListener('blur', over);
             for (const type of heard) {
                 doc.removeEventListener(type, done, true);

@@ -68,7 +68,7 @@ describe('The Filter Row (ADR-0853)', () => {
         view.search('0');
         await type(root, 'Book', 'rat');
         expect([source.snapshot().filter?.columns, root.hasAttribute('data-ex-settled')]).toEqual([{}, false]);
-        told.clock.advance(250);
+        told.clock.pass(250);
         await painted();
         await type(root, 'Notional', '>=100,000');
         await key('Enter');
@@ -88,7 +88,7 @@ describe('The Filter Row (ADR-0853)', () => {
         await type(root, 'Notional', '>5');
         await key('Enter');
         await type(root, 'Notional', '>5x');
-        told.clock.advance(250);
+        told.clock.pass(250);
         await painted();
         expect([field(root, 'Notional').getAttribute('aria-invalid'), field(root, 'Notional').title.includes('5x')]).toEqual(['true', true]);
         await key('Enter');
