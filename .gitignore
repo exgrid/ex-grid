@@ -56,6 +56,8 @@ samples/ExGrid.DemoHost.React/dist/
 # The Script Core's module for Blazor ExGrid, bundled from packages/ as ExGrid builds (ADR-0350 section 7)
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js.map
+dotnet/src/ExGrid/wwwroot/ex-grid-base.min.js
+dotnet/src/ExGrid/wwwroot/ex-grid-base.min.js.map
 dotnet/src/ExGrid/wwwroot/ex-grid-script.min.js
 dotnet/src/ExGrid/wwwroot/ex-grid-script.min.js.map
 # ExPivot's, bundled from packages/ as ExPivot builds (ADR-0370 section 1)

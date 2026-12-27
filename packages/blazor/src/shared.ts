@@ -1,27 +1,43 @@
-// The Shared Script (ADR-0411): the Script Core and the data it reads, every export of each, bundled once into the
-// module ExGrid's package ships beside its bridge. Every product's Blazor module imports `@ex-grid/core` and
-// `@ex-grid/data` from it by one address, so a page with several products loads them once, and their state is one.
-// A product's module names this file `@ex-grid/blazor-shared`, which no package publishes: tools/scripts/build-blazor.mjs
-// resolves it to the Shared Script's address, and each adapter's tsconfig and Vitest config to this file. A name both
-// packages exported would be left out of `export *`; TypeScript refuses that ambiguity here (TS2308).
+// The Shared Script (ADR-0411): the Script Core and the data it reads, and what every Blazor adapter shares, bundled once beside
+// ExGrid's bridge, so a page with several products loads them once, and their state is one. It ships as two files (ADR-1023):
+// base.ts, what a product that draws no grid takes, and this one, the rest. A product's module names it `@ex-grid/blazor-shared`,
+// which no package publishes: tools/scripts/build-blazor.mjs takes each name from the file that has it, and each adapter's
+// tsconfig and Vitest config resolve it to this file.
+//
+// It lists every name a product's module may take, because a file that offers all the core and the data export makes every page
+// load all of them. One that is not listed fails that product's build, and one no product takes fails the test beside
+// tools/scripts/shared-script.mjs.
 
-export * from '@ex-grid/core';
-export * from '@ex-grid/data';
+export * from './base';
 
-/** The SHA-256 of what this module was built from, which each product's module compares with the one it was built
- * with (ADR-0123). The build writes it in. */
+export {
+    actionColumn, answeredSummary, assembleCopySteps, builtInCommandLabel, builtInLabelIds, cellIconDrawings, cellIconSets, cellSparkline,
+    CellTextMetrics, createGrid, declinedSummary, defaultChangeHighlightMs, defaultSummaryFigures, displayText, EditorCompletion, EditorHint,
+    engineFilterOf, exactDecimalDigits, FetchingGridSource, findAllPage, findMatches, findOutcomeText, findPanelLabelIds, foldCase, formulaBarHeight,
+    gridCellMetrics, gridCellTextMeasure, gridChromeSlotNames, gridHeaderRequiredPx, gridInputRoot, GridMetrics, gridNumberOf, gridPaintedFont,
+    GridPointedAt, GridPresentationDefaults, GridSource, gridTextGeometry, GridViewState, GridViewStateJson, GridViewStateJsonError,
+    InMemoryGridSource, instantOf, invariantMarker, joinInputRoot, mapFilterSpecs, markAttribute, markColumn, MergedRanges, onGridCellFontLoaded,
+    onGridFontLoaded, parseClipboard, plainDateOf, plainDateTimeOf, readGridQueryJson, readGridViewStateJson, readTypedValue, refusedCells,
+    reloadNoticeLabelIds, replacedCells, replacedEntry, RowHeights, RowMarkCounts, sameGridFilter, significantDigits, summaryFigureOrder, textOf,
+    typedValueText, writeGridQueryJson, writeGridViewStateJson,
+} from '@ex-grid/core';
+
+export {
+    addCompensated, addDoubleToExtremes, addDoubleToSum, addExactToExtremes, addExactToSum, addToVariance, AggregateAccumulator, aggregateParts,
+    aggregatePartsOf, aggregations, applyChangeBatch, BoardInput, boardKindNames, BoardRefusedError, createSnapshot, decimalAdd, decimalCanonical,
+    decimalCompare, decimalDivide, decimalFromText, decimalOfWhole, decimalText, decimalToNumber, decimalZero, finishExtremes, finishSum, heldCulture,
+    heldCultureName, heldCultureNames, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames, JsonNumber, jsonRawText,
+    jsonStringText, JsonTextError, machineLocale, mergeExtremes, mergeSum, mergeVariance, noCounts, noExtremes, noSum, noVariance, readAggregate,
+    readArrowSnapshot, readJsonText, shapeColumn, SnapshotError, sumToInexact, ticksFromText, ticksOf, ticksOfTemporal, ticksText, toFifteenDigits,
+    writeJsonText,
+} from '@ex-grid/data';
+
+/** The SHA-256 of what the Shared Script was built from, which the build writes in. */
 declare const EX_SHARED_SHA256: string;
 
-/** Answers the Shared Script's stamp (ADR-0123, ADR-0411). */
+/** Answers this file's stamp (ADR-0123, ADR-0411), which a product's module hands `stampAgainst`. */
 export function sharedStamp(): string {
     return EX_SHARED_SHA256;
-}
-
-/** A product module's stamp, `own`, while this Shared Script is the one it was built against, `expected`; otherwise a
- * text that is no stamp, so that the component refuses the module as it refuses another version's (ADR-0411). */
-export function stampAgainst(own: string, expected: string): string {
-    const shared = sharedStamp();
-    return shared === expected ? own : `the Shared Script ${shared}, not ${expected}`;
 }
 
 /** Takes the element a Blazor component rendered for its script: the component marks it Busy and mounting until the
@@ -33,13 +49,8 @@ export function takeMount(root: HTMLElement): void {
 }
 
 export { bridgeTemporal } from './bridge-temporal';
-export { crossingCalls, HeldMessages, inlineBytes, mostHeldBytes, type DotNetCalls, type WireHeld } from './held-messages';
 export { HeldSnapshots, type DotNetStream, type SnapshotsRead } from './snapshots';
 export { awaitPointingScope, holdPointingScope, type PagePointingScope } from './pointing-scopes';
-export {
-    drawnVersionAttribute, RazorSlotHost, slotHostOptionsOf, type HostedSlotKind, type RazorSlotData, type RazorSlotHostOptions, type RazorSlotKind,
-    type SlotHostProduct,
-} from './razor-slot-host';
+export { slotHostOptionsOf } from './razor-slot-host';
 export { gridRazorSlotKinds, isGridRazorSlotName, type GridRazorSlotName } from './grid-razor-slot-kinds';
-export { describeAnswer, keyOf, ScriptFunctionError, scriptFunctionName, ScriptModules, type LoadedScriptFunction, type WireScript } from './script-functions';
 export { WireMetrics, type WireCellMetrics, type WireGlyphWidths, type WirePresentationDefaults } from './wire-metrics';

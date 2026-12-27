@@ -9,6 +9,11 @@ Blazor adapters ship the Script Core, and extends
 [ADR-0123](./0123-shipped-scripts-and-stylesheets-are-minified-and-each-package-asks-for-the-files-it-was-built-with.md)'s
 handshake to a module that imports another.
 
+*Note of 2026-12-27: the Shared Script is two files now, and offers the names a product takes and no others
+([ADR-1023](./1023-the-shared-script-is-two-files-and-offers-only-what-a-product-takes.md)). Sections 1 and 2, and the
+consequences for a page with one product, are read with that change. That a page runs one core, and that a module refuses a
+Shared Script of another build, stand.*
+
 ## Context
 
 On 2026-10-28 (`main` at `4931ac2`):

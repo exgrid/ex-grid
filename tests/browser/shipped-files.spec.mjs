@@ -17,7 +17,8 @@ import { SERVER, BASE_URL } from './hosting.mjs';
 //   words as for a script that did not load. A missing script is layer 2's: a missing file is a
 //   console error of the browser's own.
 // - ADR-0411: a product's module over the Script Core refuses a Shared Script of another build the same way,
-//   though the Shared Script is another package's file, imported by the module rather than by the component.
+//   whichever of its two files it is (ADR-1023), though the Shared Script is another package's, imported by the
+//   module rather than by the component. A page with a chart and no grid asks for the first file alone.
 // - ERR-11: each of the six packages' stylesheet notice — a Wrapper's rendered for the stylesheet its
 //   Chrome brings — hidden by its own stylesheet, shown by another version's, and not shown while no
 //   stylesheet has arrived.
@@ -110,8 +111,8 @@ const olderThanTheStamp = (body) => {
 
 test.describe('ERR-9: the address of each file', () => {
     test(`ERR-9 / ADR-0123: the script and the stylesheets are asked for at ${SERVER ? 'the fingerprinted address' : 'the plain path with the file\'s version'} @blazor`, async ({ page }) => {
-        // The grid over the Script Core: its module, at the address of this host, and the Shared
-        // Script the module imports beside it by the Shared Script's own version (ADR-0411).
+        // The grid over the Script Core: its module, at the address of this host, and the two files of the
+        // Shared Script the module imports beside it by the Shared Script's own version (ADR-0411, ADR-1023).
         // Every request heard from the document's start: the resource timing buffer of a WebAssembly
         // application is full of the runtime's files before the grid asks for its own.
         const asked = [];
@@ -122,8 +123,8 @@ test.describe('ERR-9: the address of each file', () => {
         const links = await page.evaluate(() => [...document.querySelectorAll('head link[rel=stylesheet]')]
             .map((link) => link.getAttribute('href')).filter((href) => /_content\/Ex(Grid|Sheet)\//.test(href)));
         const scripts = asked.map((url) => new URL(url).pathname + new URL(url).search)
-            .filter((path) => /^\/_content\/ExGrid\/ex-grid-(core|script)\.min[^/]*\.js(\?|$)/.test(path));
-        const shared = expect.stringMatching(/^\/_content\/ExGrid\/ex-grid-script\.min\.js\?v=[0-9a-f]{12}$/);
+            .filter((path) => /^\/_content\/ExGrid\/ex-grid-(core|base|script)\.min[^/]*\.js(\?|$)/.test(path)).sort();
+        const shared = ['base', 'script'].map((file) => expect.stringMatching(new RegExp(`^/_content/ExGrid/ex-grid-${file}\\.min\\.js\\?v=[0-9a-f]{12}$`)));
 
         if (SERVER) {
             // A Blazor Web App on MapStaticAssets: the host's fingerprinted files, served immutable.
@@ -131,14 +132,14 @@ test.describe('ERR-9: the address of each file', () => {
                 expect.stringMatching(/^_content\/ExGrid\/ex-grid\.min\.[a-z0-9]+\.css$/),
                 expect.stringMatching(/^_content\/ExSheet\/ex-sheet\.min\.[a-z0-9]+\.css$/),
             ]);
-            expect(scripts).toEqual([expect.stringMatching(/^\/_content\/ExGrid\/ex-grid-core\.min\.[a-z0-9]+\.js$/), shared]);
+            expect(scripts).toEqual([shared[0], expect.stringMatching(/^\/_content\/ExGrid\/ex-grid-core\.min\.[a-z0-9]+\.js$/), shared[1]]);
         } else {
             // A standalone application: the plain path, with the file's content hash.
             expect(links).toEqual([
                 expect.stringMatching(/^_content\/ExGrid\/ex-grid\.min\.css\?v=[0-9a-f]{12}$/),
                 expect.stringMatching(/^_content\/ExSheet\/ex-sheet\.min\.css\?v=[0-9a-f]{12}$/),
             ]);
-            expect(scripts).toEqual([expect.stringMatching(/^\/_content\/ExGrid\/ex-grid-core\.min\.js\?v=[0-9a-f]{12}$/), shared]);
+            expect(scripts).toEqual([shared[0], expect.stringMatching(/^\/_content\/ExGrid\/ex-grid-core\.min\.js\?v=[0-9a-f]{12}$/), shared[1]]);
         }
         // Whichever the address, it is the file the package ships: its stylesheet's notice is hidden.
         await expect(page.locator('.ex-grid > [data-ex-stylesheet="ex-grid.css"]').first()).toBeHidden();
@@ -223,23 +224,41 @@ test.describe('ERR-10: a script that is not the one the grid was built with', ()
     });
 });
 
-test('ADR-0411 / ADR-0123: a Shared Script of another build is refused by ExPivot over the Script Core, said in place of the pivot @blazor', async ({ page }) => {
-    let served = 0;
-    await serveChanged(page, /\/_content\/ExGrid\/ex-grid-script\.min\.js\?v=[0-9a-f]{12}$/, (body) => {
-        served++;
-        const stamp = /^\/\*! ex-grid-script\.js sha256:([0-9a-f]{64}) /.exec(body)?.[1];
-        expect(stamp, 'the Shared Script opens with its stamp').toBeDefined();
+/** Serves the file `name` of the Shared Script with another build's stamp; answers how often it was asked for. */
+async function serveSharedOfAnotherBuild(page, name) {
+    const asked = { times: 0 };
+    await serveChanged(page, new RegExp(`/_content/ExGrid/${name}\\.min\\.js\\?v=[0-9a-f]{12}$`), (body) => {
+        asked.times++;
+        const stamp = new RegExp(`^/\\*! ${name}\\.js sha256:([0-9a-f]{64}) `).exec(body)?.[1];
+        expect(stamp, `${name} opens with its stamp`).toBeDefined();
         return body.replaceAll(stamp, ANOTHER_STAMP);
     });
+    return asked;
+}
 
-    await page.goto('/script-pivot');
+for (const name of ['ex-grid-base', 'ex-grid-script']) {
+    test(`ADR-0411 / ADR-0123: ${name} of another build is refused by ExPivot over the Script Core, said in place of the pivot @blazor`, async ({ page }) => {
+        const served = await serveSharedOfAnotherBuild(page, name);
 
-    const refusal = page.locator('[data-ex-notice="script"]');
-    await expect(refusal).toBeVisible();
-    await expect(refusal).toHaveText(SCRIPT_REFUSED);
-    // ExPivot's module took the Shared Script from ExGrid's folder, once, and nothing attached over it.
-    expect(served).toBe(1);
-    await expect(page.locator('.ex-pivot')).toHaveCount(0);
+        await page.goto('/script-pivot');
+
+        const refusal = page.locator('[data-ex-notice="script"]');
+        await expect(refusal).toBeVisible();
+        await expect(refusal).toHaveText(SCRIPT_REFUSED);
+        // ExPivot's module took the file from ExGrid's folder, once, and nothing attached over it.
+        expect(served.times).toBe(1);
+        await expect(page.locator('.ex-pivot')).toHaveCount(0);
+    });
+}
+
+test('ADR-1023: a page with a chart and no grid asks for the first file of the Shared Script alone @blazor', async ({ page }) => {
+    const asked = [];
+    page.on('request', (request) => { asked.push(new URL(request.url()).pathname); });
+    await page.goto('/chart-candles');
+    await expect(page.locator('.ex-chart svg').first()).toBeVisible();
+
+    const scripts = asked.map((path) => /^\/_content\/Ex\w+\/(ex-[a-z-]+)\.min[^/]*\.js$/.exec(path)?.[1]).filter((name) => name !== undefined);
+    expect(scripts.sort()).toEqual(['ex-chart-core', 'ex-grid-base']);
 });
 
 test.describe('ERR-11: each product\'s stylesheet notice', () => {
