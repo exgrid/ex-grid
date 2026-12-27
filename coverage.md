@@ -11,7 +11,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
 | Data | 96.8% | 89.4% | 94.5% | 89.9% |
-| **Total** | **95.4%** | **87.6%** | **90.5%** | **85.9%** |
+| **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
@@ -56,18 +56,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/27/2026 - 12:41:48 |
+| Generated on: | 12/27/2026 - 13:33:55 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
 | Files: | 826 |
-| **Line coverage:** | 90.5% (126876 of 140179) |
-| Covered lines: | 126876 |
-| Uncovered lines: | 13303 |
+| **Line coverage:** | 90.5% (126881 of 140179) |
+| Covered lines: | 126881 |
+| Uncovered lines: | 13298 |
 | Coverable lines: | 140179 |
 | Total lines: | 195468 |
-| **Branch coverage:** | 85.9% (96712 of 112457) |
-| Covered branches: | 96712 |
+| **Branch coverage:** | 86% (96718 of 112457) |
+| Covered branches: | 96718 |
 | Total branches: | 112457 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|100%||
-|ExBoard.BoardDiff|98.1%|92.1%|
+|ExBoard.BoardDiff|98.1%|92.2%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|82.8%|78.5%|
 |ExBoard.BoardEnteredRow|88.8%|50%|
@@ -1327,7 +1327,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|81.4%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|82%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.StandardInfo|100%||
@@ -1457,11 +1457,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.MudBlazor.ScriptSlotMarkup|100%|100%|
 
 </details>
-<details><summary>ExPivot - 45.9%</summary>
+<details><summary>ExPivot - 46%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExPivot**|**45.9%**|**43.6%**|
+|**ExPivot**|**46%**|**43.8%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|52%|38.8%|
 |ExGrid.Components.HeldCalls|79.3%|64.2%|
@@ -1516,7 +1516,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Chrome.PivotToolbarView|0%||
 |ExPivot.Chrome.PivotValueFieldSettingsView|0%||
 |ExPivot.Chrome.PivotValueFilterView|0%||
-|ExPivot.Components.ExPivot|68.8%|60.9%|
+|ExPivot.Components.ExPivot|69.3%|61.5%|
 |ExPivot.Components.ExPivotFieldList|80%|50%|
 |ExPivot.Components.ExPivotStylesheet|100%||
 |ExPivot.Components.PivotFieldListPlace|100%|83.3%|
@@ -1693,7 +1693,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|73%|80%|
 |ExPivot.Engine.PivotLevelWindow|94.7%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
+|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
 |ExPivot.Engine.PivotNumber|90.9%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
