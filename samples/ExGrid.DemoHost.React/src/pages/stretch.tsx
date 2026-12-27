@@ -69,10 +69,13 @@ const levels = new ChartDefinition({
     series: [{ id: 'npv', name: 'NPV', kind: 'level', points: Array.from({ length: 200 }, (_, x) => ({ x, y: Math.round(1000 * Math.sin(x / 17)) / 10 })) }],
 });
 
-/** Charts as wide as their parents (ADR-1022): two tracks that share the page, an item beside a panel that opens, and one in a tab nobody has opened. */
+/** Charts as wide as their parents (ADR-1022): two tracks that share the page, an item beside a panel that opens, one in a tab nobody has opened, and
+ * one in a box as wide as its contents, which has no width to give until it is given one. */
 function ChartBoxes(): ReactElement {
     const [panel, setPanel] = useState(false);
     const [tab, setTab] = useState(false);
+    const [roomy, setRoomy] = useState(false);
+    const [without, setWithout] = useState<readonly string[]>([]);
     return (
         <>
             <p>
@@ -89,8 +92,15 @@ function ChartBoxes(): ReactElement {
                 {panel ? <aside style={{ flex: '0 0 300px' }}>The panel</aside> : null}
             </section>
             <section id="chart-tab" style={{ display: tab ? 'block' : 'none', width: 480 }}>
-                <ExChart definition={levels} title="In a tab" width="stretch" height={220} />
+                <ExChart definition={levels} title="In a tab" width="stretch" height={220} onParentWithoutWidth={() => { setWithout(heard => [...heard, 'In a tab']); }} />
             </section>
+            <section id="chart-inline" style={{ display: roomy ? 'block' : 'inline-block' }}>
+                <ExChart definition={levels} title="In an inline block" width="stretch" height={220} onParentWithoutWidth={() => { setWithout(heard => [...heard, 'In an inline block']); }} />
+            </section>
+            <p>
+                <button type="button" onClick={() => { setRoomy(true); }}>Give it a width</button>{' '}
+                No width to give: <output id="charts-without-width">{without.join(', ')}</output>
+            </p>
         </>
     );
 }

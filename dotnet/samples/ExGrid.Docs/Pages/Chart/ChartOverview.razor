@@ -35,9 +35,12 @@
         </p>
         <p>
             The browser tells the chart its parent's width, and until it first has, a frame or two after the page is laid out, the chart keeps its height
-            and draws nothing, so nothing under it moves. A chart in a hidden tab waits until the tab is shown. The parent has to have a
-            width of its own: one as wide as its contents, such as an inline block, has none to give, and the chart draws nothing in it.
-            The height stays a number.
+            and draws nothing, so nothing under it moves. A chart in a hidden tab waits until the tab is shown. The height stays a number.
+        </p>
+        <p>
+            <strong>The parent has to have a width of its own.</strong> One as wide as its contents, such as an inline block, has none to give, and a
+            chart first made there draws nothing: Blazor writes a warning to the log that says so, and <code>onParentWithoutWidth</code> hears it in React.
+            <code>MudExGridPaper</code> is one. Give it a width, as <code>Style="width: 100%"</code> does.
         </p>
         <DocsExample Title="Resize the container" Builtin="typeof(ResponsiveChart)" Mud="typeof(ResponsiveChartMud)" Files="@(["Examples/Chart/ChartData.cs"])">
             Narrow the container: the axis writes fewer dates, and the lines are thinned and drawn for the width they have.

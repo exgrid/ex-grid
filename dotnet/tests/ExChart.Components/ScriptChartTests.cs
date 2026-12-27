@@ -6,6 +6,9 @@ using ExChart.Components;
 using ExGrid.Components.Tests.Support;
 using ExGrid.Testing;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using Xunit;
 using ScriptChart = ExChart.Components.ExChart;
@@ -1237,6 +1240,42 @@ public class ScriptChartTests : BunitContext
 
         cut.Render(ps => ps.Add(c => c.Width, 640));
         Assert.Equal("width:640px;min-height:400px", cut.Find(".ex-chart-source-refusal").ParentElement!.GetAttribute("style"));
+    }
+
+    [Fact] // ADR-1022: a parent with no width to give is heard only by a chart as wide as its parent, and is named in the host's log
+    public async Task ADR1022_a_parent_with_no_width_to_give_is_named_in_the_log()
+    {
+        var log = new Warnings();
+        Services.AddLogging(logging => logging.AddProvider(log));
+        var definition = new ChartDefinition(ChartAxis.Numbers(), []);
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, definition).Add(c => c.Width, global::ExGrid.ViewportSize.Stretch));
+        Assert.Equal("""["parentWithoutWidth"]""", Attached(_module, "attachChart").GetProperty("options").GetProperty("hears").GetRawText());
+        await Bridge("attachChart").Value.Heard("parentWithoutWidth", Parsed("null"));
+        Assert.StartsWith("ExChart: Width is Stretch, but the chart's parent is only as wide as its contents", Assert.Single(log.Written), StringComparison.Ordinal);
+
+        cut.Render(ps => ps.Add(c => c.Width, 640));
+        Assert.Equal("[]", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("hears").GetRawText());
+    }
+
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        public List<string> Written { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => categoryName == typeof(ScriptChart).FullName ? this : NullLogger.Instance;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+                Written.Add(formatter(state, exception));
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     [Fact] // ADR-1021: a chart has no rows to be as wide as

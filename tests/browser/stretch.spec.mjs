@@ -220,4 +220,18 @@ test.describe('charts as wide as their parents', () => {
         await expect(hidden).toHaveAttribute('width', '480');
         await expect(hidden.locator('path').first()).toBeVisible();
     });
+
+    test('a parent as wide as its contents is named, a hidden tab is not, and the chart is drawn once it is given a width (CH-168, ADR-1022) @behaviour', async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 1000 });
+        await page.goto('/stretch?parent=charts');
+        const [chart, named] = [page.locator('#chart-inline .ex-chart-svg'), page.locator('#charts-without-width')];
+        await expect(named).toHaveText('In an inline block');
+        await expect(chart.locator('g, path')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Give it a width' }).click();
+        await fits(page, '#chart-inline');
+        await expect(chart.locator('path').first()).toBeVisible();
+        await page.getByRole('button', { name: 'Show tab' }).click();
+        await expect(page.locator('#chart-tab .ex-chart-svg')).toHaveAttribute('width', '480');
+        await expect(named).toHaveText('In an inline block');
+    });
 });

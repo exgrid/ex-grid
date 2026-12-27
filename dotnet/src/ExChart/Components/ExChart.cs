@@ -5,6 +5,7 @@ using global::ExGrid;
 using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace ExChart.Components;
@@ -31,6 +32,7 @@ namespace ExChart.Components;
 public sealed class ExChart : ComponentBase, IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<ExChart> Logger { get; set; } = default!;
 
     /// <summary>The chart, in the data's terms; or null when it is read from a <see cref="Spec"/> through
     /// <see cref="Sources"/>. A new instance is a new definition, and crosses to the browser again; the same one handed
@@ -609,6 +611,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteNull("razorSlots");
         }
         json.WriteStartArray("hears");
+        if (Width.IsStretch)
+            json.WriteStringValue("parentWithoutWidth");
         if (OnSeriesVisibilityChanged.HasDelegate)
             json.WriteStringValue("seriesVisibilityChanged");
         // Read through a source, the range the user narrows to is asked for again, whoever else hears it.
@@ -634,11 +638,23 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // from since, whose positions and Row Keys mean what they did (ADR-0938). A chart that never stands still would otherwise take no click.
     private bool IsOfThis(int generation) => _drawn is { } drawn && drawn.Began <= generation;
 
+    // A Stretch chart whose parent gives it no width, as the script heard it: once each time Width is set so (ADR-1022). Named
+    // through the host's logger, never thrown, because a layout can pass through this state.
+    private Task NameAParentWithoutWidth()
+    {
+        Logger.LogWarning(
+            "ExChart: Width is Stretch, but the chart's parent is only as wide as its contents, as an inline block or an inline flex box is, so it has no " +
+            "width to give the chart. Give the parent a width of its own: pixels, a percentage, a grid track, or a flex item that grows (ADR-1022).");
+        return Task.CompletedTask;
+    }
+
     // What to hand the Consumer for an event the chart raised.
     private Func<Task>? Prepare(string kind, JsonElement payload)
     {
         switch (kind)
         {
+            case "parentWithoutWidth":
+                return NameAParentWithoutWidth;
             case "seriesVisibilityChanged":
             {
                 var change = new SeriesVisibility(Text(payload.GetProperty("key")), payload.GetProperty("hidden").GetBoolean());

@@ -25,7 +25,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
+export type ChartHeard = 'parentWithoutWidth' | 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -657,7 +657,7 @@ class Slices {
 
 type SurfaceHandlers = Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged' | 'onSlicesChanged'>>;
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
+type ChartHandlers = Required<Pick<ChartOptions, 'onParentWithoutWidth' | 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -667,6 +667,7 @@ function generationOf(wire: { readonly generation?: number }): number {
 // One function per event, made once, so the chart sees the same handler on every update.
 function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections, drawings: Drawings): ChartHandlers {
     return Object.freeze({
+        onParentWithoutWidth: () => { send('parentWithoutWidth', null); },
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
         onRangeChanged: (range: ChartRange | null) => { ranges.raise(range); },
         onScaleChanged: (scale: AxisScale) => { send('scaleChanged', scale); },
@@ -707,6 +708,7 @@ function chartOptions(
         ...(wire.yScale === null ? {} : { yScale: wire.yScale }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),
         sanitizeFormulas: wire.sanitizeFormulas,
+        ...(hears.has('parentWithoutWidth') ? { onParentWithoutWidth: handlers.onParentWithoutWidth } : {}),
         ...(hears.has('seriesVisibilityChanged') ? { onSeriesVisibilityChanged: handlers.onSeriesVisibilityChanged } : {}),
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),

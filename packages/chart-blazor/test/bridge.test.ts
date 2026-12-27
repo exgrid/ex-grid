@@ -1264,9 +1264,12 @@ describe('a chart .NET sends what came alone (ADR-0938)', () => {
             disconnect(): void { report = undefined; }
         });
         const element = root();
-        const stretched: WireChartOptions = { ...options, width: 'stretch' };
-        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options: stretched, definition: line(), generation: 1 } satisfies WireChart));
+        const stretched: WireChartOptions = { ...options, width: 'stretch', hears: ['parentWithoutWidth'] };
+        const dotnet = new FakeDotNet();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options: stretched, definition: line(), generation: 1 } satisfies WireChart));
         expect([element.style.width, element.querySelector('.ex-chart-svg')?.getAttribute('width')]).toEqual(['100%', null]);
+        report?.(0);
+        await vi.waitFor(() => { expect(dotnet.heard).toEqual([{ kind: 'parentWithoutWidth', payload: null }]); });
         report?.(510);
         await vi.waitFor(() => { expect(element.querySelector('.ex-chart-svg')?.getAttribute('width')).toBe('510'); });
         const refused = line({ formatScript: { module: '/no-such-module.js', export: 'write' } });

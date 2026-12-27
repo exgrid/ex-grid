@@ -12,6 +12,9 @@ const pressed = (element: Element): void => {
     for (const type of ['mousedown', 'mouseup', 'click']) element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
 };
 
+// Pages of 10 rows at 40px, of 10 at 20px and of 5 at the grid's height.
+const heightsByPage = (trade: Trade): number | undefined => (trade.notional < 10_000 ? 40 : trade.notional < 20_000 ? 20 : undefined);
+
 const at = (viewportHeight: unknown) => () => mount({ columns, rows: trades(1), viewportHeight: viewportHeight as ViewportHeight });
 
 describe('viewportHeight \'rows\'', () => {
@@ -84,6 +87,23 @@ describe('viewportHeight \'rows\'', () => {
         await painted();
         expect(rowsOf(root)).toHaveLength(5);
         expect(scrollerOf(root)).toContain('height: 264px;');
+    });
+
+    it('ADR-1021 ADR-0870: where the rows have heights of their own, a short last page keeps the height of the page before it, however it was come to', async () => {
+        const { root, view } = mount<Trade>({ columns, source: GridSource.from(trades(25), { rowHeightOf: heightsByPage }), rowHeight: 24, viewportHeight: 'rows', pageSize: 10 });
+        await painted();
+        expect(scrollerOf(root)).toContain('height: 424px;');
+        const [back, next] = ['‹', '›'].map(text => defined([...root.querySelectorAll('.ex-pager button')].find(button => button.textContent === text), text));
+        for (const [button, height, rows] of [[next, 224, 10], [next, 224, 5], [back, 224, 10], [back, 424, 10]] as const) {
+            pressed(defined(button, 'a pager button'));
+            await painted();
+            expect(rowsOf(root)).toHaveLength(rows);
+            expect(scrollerOf(root)).toContain(`height: ${height}px;`);
+        }
+        // One page alone, not full, has the room of its own rows and no more.
+        view.update({ columns, source: GridSource.from(trades(4), { rowHeightOf: () => 12 }), rowHeight: 24, viewportHeight: 'rows', pageSize: 10 });
+        await painted();
+        expect(scrollerOf(root)).toContain('height: 72px;');
     });
 
     it('ADR-1021 ADR-0852: the bands above the header are counted, and stand above the scroller', async () => {

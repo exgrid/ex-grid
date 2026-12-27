@@ -27,6 +27,12 @@ from it (ADR-0254, ADR-0255). Scaling the finished SVG would scale its text.
 - **The drawing never holds its parent open.** The root is `width: 100%` and `contain: inline-size`, so what is in it counts for nothing in the width of a flex item or a grid track. Without that, a
   track never narrows again: two tracks that share a window 1,400 pixels wide stood at 880 and 440, and still did with the window at 700, where they are now 403 and 202.
 
+**A parent with no width to give is named**, as ADR-0028 names one with no height. A parent that takes its width from its contents, such as an inline block, an inline flex box or a flex
+item that does not grow, has none to give, and a chart that was never told a width draws nothing in it. The browser reports such a box as 0 wide with the chart's height, and a hidden
+tab's as 0 by 0, so the two are told apart. `onParentWithoutWidth` hears it once each time the width is set to `'stretch'`, until the chart is told one, and Blazor's chart writes a warning through `ILogger` then. A panel that opens
+from no width passes through the same state and is named too, which is why nothing is thrown. `MudExGridPaper` is such a parent, as wide as its contents by ADR-0030's design: its `Style` or `Class`
+gives it a width.
+
 **The height stays a number.** A chart has a height because somebody chose one, and a parent's height is most often its content's.
 
 **A chart that reads Chart Sources in .NET asks them at one width.** A source thins to the chart's device pixels (ADR-0344), and .NET is not told the width: it is the browser's, and what
@@ -44,8 +50,3 @@ wider than 1,920 CSS pixels draws up to two of its device pixels from one of the
 - **A second parameter in Blazor**, `Stretch="true"` beside `Width`, which could contradict it. `ExChart.Width` takes ADR-0028's `ViewportSize` in place of a `double`, as the grid's, ExPivot's
   and ExSheet's widths do. `Width="720"` and a `double` still compile. It is a breaking change for code that reads the property, or hands it by name as an object.
 - **The same for ExSurface and a Board.** A surface's width is shared with the slices beside it, and a Board divides its width among its views. Neither was asked for.
-
-## What a reader may notice
-
-A parent that takes its width from its contents, such as an inline block or a flex item that does not grow, has none to give: the chart stands at no width and draws nothing. Give such a parent a
-width, or let the item grow.

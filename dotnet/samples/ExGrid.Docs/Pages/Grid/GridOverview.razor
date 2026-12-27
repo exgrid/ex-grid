@@ -61,7 +61,7 @@
             scrollbars, never measured, and is right in the first paint. The status line and a pager stand under it, as they do under a declared height: the
             empty strip under the last row below is the one kept for the <a href="exgrid/selection#status-bar-figures">Selection's figures</a>, and
             <code>ShowSelectionSummary="false"</code> takes it away. A result with no rows keeps the room of three for the message that says so,
-            and a pager's last page the height of a full one. A column's menu opens inside the grid's own box and scrolls where that is low: a grid whose readers filter
+            and a pager's short last page the height of the page before it, so the pager stays where it was pressed. A column's menu opens inside the grid's own box and scrolls where that is low: a grid whose readers filter
             down to a row or two is easier to use at a declared height. ExPivot and ExSheet take no such height.
         </p>
         <DocsExample Title="Three results of different lengths" Builtin="typeof(RowsHeight)" Mud="typeof(RowsHeightMud)"

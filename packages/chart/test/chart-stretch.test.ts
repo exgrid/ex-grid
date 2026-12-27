@@ -23,12 +23,12 @@ class Observed {
     unobserve(): void { throw new Error('A chart lets its observer go whole.'); }
     disconnect(): void { this.connected = false; }
 
-    /** What the browser reports of the box, which it does of one still observed alone. */
-    report(width: number): void {
+    /** What the browser reports of the box, which it does of one still observed alone: a hidden one's has neither width nor height. */
+    report(width: number, height = width === 0 ? 0 : 400): void {
         if (!this.connected) return;
-        const box = { inlineSize: width, blockSize: width === 0 ? 0 : 400 };
+        const box = { inlineSize: width, blockSize: height };
         const target = defined(this.target, 'the element observed');
-        this.#tell([{ target, contentRect: new DOMRect(0, 0, width, 400), borderBoxSize: [box], contentBoxSize: [box], devicePixelContentBoxSize: [box] }], this);
+        this.#tell([{ target, contentRect: new DOMRect(0, 0, width, height), borderBoxSize: [box], contentBoxSize: [box], devicePixelContentBoxSize: [box] }], this);
     }
 }
 
@@ -110,6 +110,61 @@ describe('ADR-1022: a chart as wide as its parent', () => {
         const before = drawn(root);
         told(0);
         expect(drawn(root)).toBe(before);
+    });
+
+    it('ADR-1022: a parent with no width to give is heard once, until the chart is told one, and a hidden tab\'s box is not this', () => {
+        let heard = 0;
+        const { root } = draw({ width: 'stretch', onParentWithoutWidth: () => { heard++; } });
+        told(0);
+        expect(heard).toBe(0);
+        for (const height of [340, 372]) observer().report(0, height);
+        expect(heard).toBe(0);
+        vi.runAllTimers();
+        observer().report(0, 340);
+        vi.runAllTimers();
+        expect([heard, svg(root).children.length]).toEqual([1, 1]);
+        told(640);
+        const before = drawn(root);
+        // A panel folded to no width once the chart is drawn is a box that changes nothing.
+        observer().report(0, 340);
+        vi.runAllTimers();
+        expect([heard, drawn(root) === before]).toEqual([1, true]);
+    });
+
+    it('ADR-1022: a parent with no width to give is heard again when the width is set to stretch again, and the chart keeps the width it had', () => {
+        let heard = 0;
+        const { root, update } = draw({ width: 'stretch', onParentWithoutWidth: () => { heard++; } });
+        observer().report(0, 340);
+        vi.runAllTimers();
+        update({ width: 500 });
+        const before = drawn(root);
+        update({});
+        observer().report(0, 340);
+        vi.runAllTimers();
+        expect([heard, drawn(root) === before]).toEqual([2, true]);
+    });
+
+    it('ADR-1022: a box hidden, or given a width, before it is told is not named', () => {
+        let heard = 0;
+        draw({ width: 'stretch', onParentWithoutWidth: () => { heard++; } });
+        observer().report(0, 340);
+        observer().report(0);
+        vi.runAllTimers();
+        observer().report(0, 340);
+        observer().report(640);
+        vi.runAllTimers();
+        expect(heard).toBe(0);
+        expect(bad({ onParentWithoutWidth: 'log' })).toThrow('An ExChart\'s onParentWithoutWidth is a function.');
+    });
+
+    it('ADR-1022: a contain the page gave the element stays the page\'s while the chart is of a declared width', () => {
+        const element = document.createElement('div');
+        element.style.setProperty('contain', 'layout');
+        document.body.append(element);
+        const chart = createChart(element, { definition: prices });
+        expect(element.style.getPropertyValue('contain')).toBe('layout');
+        chart.destroy();
+        expect(element.style.getPropertyValue('contain')).toBe('layout');
     });
 
     it('ADR-1022: a width the parent took is no news to the Consumer, and what the user narrowed stays', () => {

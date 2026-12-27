@@ -4,7 +4,7 @@
 
 <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => _narrow = !_narrow">@(_narrow ? "Widen container" : "Narrow container")</MudButton>
 <div style="@($"margin-top: 12px; width: {(_narrow ? "340px" : "100%")}; max-width: 100%")">
-    <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <MudExGridPaper Style="width: 100%" Elevation="0" Outlined="true">
         <ExChart Definition="Definition" Title="Exposure profile" Width="ViewportSize.Stretch" Height="320" Chrome="MudChartChrome.Default" />
     </MudExGridPaper>
 </div>

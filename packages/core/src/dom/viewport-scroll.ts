@@ -295,15 +295,22 @@ export class ViewportScroll<Row> {
             return;
         }
         pager.keepInResult();
-        const { rowHeightPx } = options.metrics;
         const rows = this.#stackedRows();
-        // The last page of several keeps the height of a full one, so that the pager stays under the pointer that turns it.
-        const leastRows = this.#grid.totalRows === 0 ? roomOfNoRows : Math.min(this.#grid.totalRows, options.pageSize ?? 0); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0015: a grid with no pager has no page to keep the height of
-        const neededPx = barPx + bandHeightPx + Math.max(ViewportGeometry.contentHeightOf(rows), leastRows * rowHeightPx) + gutterPx;
+        const leastPx = this.#grid.totalRows === 0 ? roomOfNoRows * options.metrics.rowHeightPx : this.#pageBeforePx(rows);
+        const neededPx = barPx + bandHeightPx + Math.max(ViewportGeometry.contentHeightOf(rows), leastPx) + gutterPx;
         const heightPx = Math.min(neededPx, declared);
         // A menu or a panel stands in the Viewport's room: while one does, a filter it applies takes none of that away.
         this.#outerHeightPx = popovers.kind === undefined ? heightPx : Math.max(heightPx, Math.min(this.#outerHeightPx, declared));
         this.#showsEveryRow = neededPx <= declared;
+    }
+
+    // The least room a short last page takes: that of the page before it, so that the pager stays under the pointer that turns the
+    // pages (ADR-1021). Read from the heights the source names, so it is the same however the page was come to; 0 for a full page and for one alone.
+    #pageBeforePx(shown: StackedRows): number {
+        const { pageSize } = this.#grid.options;
+        const { firstRow } = this.#grid.pager;
+        if (pageSize === undefined || firstRow === 0 || shown.totalRowCount === pageSize) return 0;
+        return ViewportGeometry.contentHeightOf({ ...shown, totalRowCount: pageSize, heightsFrom: firstRow - pageSize });
     }
 
     // The rows the scrollbar spans, the whole result or one page of it (ADR-0015), and the heights of those that have one of

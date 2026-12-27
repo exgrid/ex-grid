@@ -31,8 +31,8 @@ The questions the issue left open:
   filter that left none (ADR-0859), and so does the loading mark. A source that fetches says how many rows there are with its first Window, and the height follows it then.
 - **The status line and the pager** stand under the Viewport and are not part of its height. That is so for a declared height already (ADR-0015, ADR-0130), and the grid as a
   whole takes the room of the Viewport and of what stands under it.
-- **Pages.** Under a pager the height is that of the page shown. The last page, which is usually short, keeps the height of a full one, so the pager stays under the pointer that
-  turns it.
+- **Pages.** Under a pager the height is that of the page shown. A short last page is no lower than the page before it, so the pager stays under the pointer that
+  turns it. That page's height is worked out too, from the heights the source names, so it is the same however the last page was come to.
 - **A menu or a panel open in the grid** stands in the Viewport's room. While one is open the Viewport does not get lower, or a filter applied from the menu would
   take the room from under it. It follows the rows again once the menu has closed.
 
