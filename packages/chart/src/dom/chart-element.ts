@@ -44,7 +44,7 @@ import type { ScenePlace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
-import { countsDays, heldPositions } from '../tasks';
+import { countsDays, isMilestone } from '../tasks';
 import { labelName, writeValue } from '../values';
 import { noneUpdated, updatedPoints, type UpdatedPoints } from '../updates';
 import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, windowOn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
@@ -519,7 +519,8 @@ export class ChartElement {
     #unseen: ChartDefinition | null = null;
     // The first and the last position it held with nothing narrowed, and where each button's period begins, kept while what they are counted from stands (ADR-0939).
     #seenHeld: Stretch | null = null;
-    #countedFrom: { readonly range: ChartRange; readonly definition: ChartDefinition; readonly end: number | null } | null = null;
+    // The period counted last, where it came to begin, between which positions the data stood then, and where it was counted back from.
+    #countedFrom: { readonly period: ChartPeriod; readonly from: number; readonly held: Stretch; readonly end: number } | null = null;
     #periodsFrom: { readonly from: readonly unknown[]; readonly starts: ReadonlyMap<ChartPeriodChoice, number | null> } | null = null;
     // A wheel that has not rested yet or a key not let go, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
     #stopWheel: (() => void) | null = null;
@@ -531,11 +532,9 @@ export class ChartElement {
     #navigator: ChartNavigator | null = null;
     // What the user draws on it (ADR-0942), once there is something to draw and what draws it has come (ADR-1024).
     #pad: SketchPad | null = null;
-    // The parts it asked for that have not come yet, the one that did not come and why, and whether its plots held the keyboard as it began to wait for one (ADR-1024).
+    // The parts it asked for that have not come yet, those that did not come or could not be drawn with and what is said of that, and whether its plots held the keyboard as it began to wait for one (ADR-1024).
     readonly #asked = new Set<LatePart<unknown>>();
-    #failed: { readonly part: LatePart<unknown>; readonly reason: string } | null = null;
-    // Why it could not be drawn once its part had come, until it is.
-    #undrawn: string | null = null;
+    readonly #failed = new Map<LatePart<unknown>, { readonly said: string; readonly reason: string }>();
     #hadKeyboard = false;
     #frameDrag: FrameDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
@@ -713,6 +712,7 @@ export class ChartElement {
     update(options: ChartOptions): void {
         this.#alive();
         const { definition, opened: left = [] } = this.#options;
+        const waited = this.#isWaiting;
         const next = ChartElement.#checked(options);
         const updates = next.definition === definition ? undefined : next.definition.updatesSince(definition);
         const press = updates === undefined ? null : this.#gripped();
@@ -729,18 +729,16 @@ export class ChartElement {
         const carried = handed ? this.#selected : ChartElement.#carried(definition, this.#options.definition, this.#selected);
         const moved = carried !== this.#selected;
         this.#selected = carried;
-        this.#rebuild(press);
-        this.#layPad();
-        // One that did not come, and that the chart has no use for now, is no longer spoken of.
-        this.#failed = this.#failed !== null && this.#partsNeeded.includes(this.#failed.part) ? this.#failed : null;
-        if (this.#isWaiting) {
-            this.#mover.stop();
-        } else if (definition !== this.#options.definition && this.#hasDrawn) {
-            this.#mover.change(definition, this.#options.definition, this.#options.motion, this.#scene.panels.some(p => [p.left, p.right].some(axis => axis?.logarithmic === true)));
+        try {
+            this.#drawUpdated(definition, press);
+        } catch (error) {
+            // Its caller hears of it. A chart that waited has no drawing to go on showing: it waits on, and says why.
+            const own = this.#ownPartOf(this.#built.definition);
+            if (waited && own !== undefined) {
+                this.#sayUndrawn(own, error);
+            }
+            throw error;
         }
-        this.#openFirst();
-        this.#takeSync();
-        this.#paint();
         this.#askForParts();
         // The strip went from under the pointer that held it: what it came to is told.
         if (this.#frameDrag !== null && this.#navigator === null) {
@@ -754,6 +752,24 @@ export class ChartElement {
             this.raiseSelection();
         }
         this.#tellFollowed();
+    }
+
+    // Draws the options just taken over what was drawn of `before`.
+    #drawUpdated(before: ChartDefinition, press: (() => void) | null): void {
+        // What came, here or to another chart since, is tried again now.
+        this.#forget(part => part.held !== undefined);
+        this.#rebuild(press);
+        this.#layPad();
+        // One that did not come, and that the chart has no use for now, is no longer spoken of.
+        this.#forget(part => !this.#partsNeeded.includes(part));
+        if (this.#isWaiting) {
+            this.#mover.stop();
+        } else if (before !== this.#options.definition && this.#hasDrawn) {
+            this.#mover.change(before, this.#options.definition, this.#options.motion, this.#scene.panels.some(p => [p.left, p.right].some(axis => axis?.logarithmic === true)));
+        }
+        this.#openFirst();
+        this.#takeSync();
+        this.#paint();
     }
 
     /**
@@ -820,6 +836,9 @@ export class ChartElement {
         }
         // Taken now: the file is of the chart as it stands at the click, whatever it is handed while what draws or saves it is on the way (ADR-1024).
         const write = this.#fileAsItStands(format);
+        // What an earlier file was refused for goes, where the chart is drawn without it.
+        this.#forget(part => !this.#isWaiting && !this.#partsNeeded.includes(part));
+        this.#paintNotes();
         const missing = [savers, ...(format === 'csv' ? [] : this.#partsOfPicture)].filter(({ held }) => held === undefined);
         if (missing.length > 0) {
             // One the chart is drawn with, and that did not come before, it is drawn with as well.
@@ -834,7 +853,7 @@ export class ChartElement {
     // Whether the chart still stands once the parts have come. Of one that has gone there is nothing to save, whether they came or not.
     async #standsOnce(parts: readonly LatePart<unknown>[]): Promise<boolean> {
         try {
-            await Promise.all(parts.map(part => this.#load(part)));
+            await Promise.all(parts.map(part => this.#load(part, () => true)));
         // oxlint-disable-next-line ex-grid/no-catch -- a chart that has gone saves nothing, which the answer says (ADR-0282); any other failure is the caller's
         } catch (error) {
             if (!this.#destroyed) {
@@ -1073,12 +1092,11 @@ export class ChartElement {
 
     get #notesNow(): readonly string[] {
         const missing = this.#pad === null ? 0 : this.#pad.missing;
-        const [failed, undrawn] = [this.#failed, this.#undrawn];
         const { notes } = this.#scene;
-        return missing === 0 && failed === null && undrawn === null ? notes : [
-            ...notes, ...missingSaid(missing, this.#wording), ...(failed === null ? [] : [this.#word(chartWordIds.partNotLoaded, failed.reason)]),
-            ...(undrawn === null ? [] : [this.#word(chartWordIds.notDrawn, undrawn)]),
-        ];
+        // What saves files and shows the table is used from when it has come, to whichever chart; any other part from the chart's next update, or once another part comes.
+        const failed = new Set([...this.#failed].filter(([part, { said }]) => part !== savers || part.held === undefined || said === chartWordIds.notDrawn)
+            .map(([, { said, reason }]) => this.#word(said, reason)));
+        return missing === 0 && failed.size === 0 ? notes : [...notes, ...missingSaid(missing, this.#wording), ...failed];
     }
 
     // ---- The parts it is drawn with that come when they are asked for (ADR-1024) ----
@@ -1089,9 +1107,15 @@ export class ChartElement {
         return kind === undefined ? undefined : ownDrawings[kind];
     }
 
-    // Whether what lays the chart out has not come: until it has, nothing is drawn and nothing is read.
+    // That part, once the chart may be drawn with it: one that failed here is tried again with the next update, whichever chart it came to since.
+    #ownHeld(definition: ChartDefinition): OwnDrawing | undefined {
+        const part = this.#ownPartOf(definition);
+        return part === undefined || this.#failed.has(part) ? undefined : part.held;
+    }
+
+    // Whether the chart stands without what lays it out, which has not come or failed here: until it has it, nothing is drawn and nothing is read.
     get #isWaiting(): boolean {
-        return this.#built.own === undefined && this.#ownPartOf(this.#options.definition) !== undefined;
+        return this.#built.own === undefined && this.#ownPartOf(this.#built.definition) !== undefined;
     }
 
     // Whether the user may draw on it, the plots being ones a Sketch has a place on.
@@ -1107,8 +1131,7 @@ export class ChartElement {
 
     // The parts the chart is drawn and used with as it stands.
     get #partsNeeded(): readonly LatePart<unknown>[] {
-        const { sketches = [] } = this.#options;
-        return [...this.#partsOfPicture, ...((sketches.length > 0 || this.#takesHand) && this.#sketchesNow.length === 0 ? [sketchPads] : []), ...(this.#tableOpen && !this.#thinnedAtSource ? [savers] : [])];
+        return [...this.#partsOfPicture, ...(this.#takesHand && this.#sketchesNow.length === 0 ? [sketchPads] : []), ...(this.#tableOpen && !this.#thinnedAtSource ? [savers] : [])];
     }
 
     // Asks for the parts that are needed and have not come. The chart is drawn again with each as it comes.
@@ -1123,7 +1146,8 @@ export class ChartElement {
     async #drawWith(part: LatePart<unknown>): Promise<void> {
         this.#asked.add(part);
         try {
-            await this.#load(part);
+            // A chart that has come to do without it meanwhile lacks nothing.
+            await this.#load(part, () => this.#partsNeeded.includes(part));
         // oxlint-disable-next-line ex-grid/no-catch -- ADR-1024: the user reads it in the Notes, and the page hears of it as of any error nobody caught
         } catch (error) {
             reportError(error);
@@ -1131,42 +1155,69 @@ export class ChartElement {
         } finally {
             this.#asked.delete(part);
         }
-        this.#redraw();
+        this.#redraw(part);
     }
 
-    // One part, once it has come. Where it does not, the Notes say why, and the next update asks again.
-    async #load<T>(part: LatePart<T>): Promise<T> {
+    // One part, once it has come. Where it does not and is `missed`, the Notes say why, and the next update asks again.
+    async #load<T>(part: LatePart<T>, missed: () => boolean): Promise<T> {
+        // Asked for again, it is on its way as it was at first: what was said of it goes.
+        if (this.#failed.delete(part)) {
+            this.#paint();
+        }
         try {
-            const loaded = await part.take();
-            this.#failed = this.#failed?.part === part ? null : this.#failed;
-            return loaded;
+            return await part.take();
         } catch (error) {
-            this.#failed = { part, reason: reasonOf(error) };
-            if (!this.#destroyed) {
+            // What was said meanwhile, of another definition that could not be drawn, stands until the next update.
+            if (!this.#destroyed && missed() && !this.#failed.has(part)) {
+                this.#failed.set(part, { said: chartWordIds.partNotLoaded, reason: reasonOf(error) });
                 this.#paint();
             }
             throw error;
         }
     }
 
-    // Draws the chart with what has come, everything else as it stood: nothing is taken from its options again, and nobody is told of a change. A drawing that
-    // fails, as one with a writer of the page's may, is said here, no caller being there to hear of it (spine rule 1).
-    #redraw(): void {
+    // Lets go of what is said of the parts that failed and are `such`.
+    #forget(such: (part: LatePart<unknown>) => boolean): void {
+        for (const part of [...this.#failed.keys()].filter(such)) {
+            this.#failed.delete(part);
+        }
+    }
+
+    // Draws the chart with `part`, which has come, everything else as it stood: nothing is taken from its options again, and nobody is told of a change. A drawing
+    // that fails, as one with a writer of the page's may, is said here, no caller being there to hear of it (spine rule 1).
+    #redraw(part: LatePart<unknown>): void {
         if (this.#destroyed) {
             return;
         }
+        this.#failed.delete(part);
         try {
             this.#rebuild();
+            this.#layPad();
+            this.#openFirst();
+            this.#paint();
         // oxlint-disable-next-line ex-grid/no-catch -- ADR-1024: the user reads it in the Notes, and the page hears of it as of any error nobody caught
         } catch (error) {
-            this.#undrawn = reasonOf(error);
+            this.#sayUndrawn(part, error);
             reportError(error);
         }
-        this.#layPad();
-        this.#openFirst();
-        this.#paint();
         this.#askForParts();
         this.#tellFollowed();
+    }
+
+    // Says that the chart could not be drawn with `part`. Where that is what lays it out, it waits on as it did before that came; a chart drawn already stands.
+    #sayUndrawn(part: LatePart<unknown>, error: unknown): void {
+        this.#failed.set(part, { said: chartWordIds.notDrawn, reason: reasonOf(error) });
+        if (part === this.#ownPartOf(this.#options.definition)) {
+            this.#rebuild();
+            // How far it reached was never seen, and is not worked out from what cannot be drawn.
+            this.#unseen = null;
+        }
+        if (this.#isWaiting) {
+            this.#mover.stop();
+            this.#paint();
+        } else {
+            this.#paintNotes();
+        }
     }
 
     // Lays the pad the user's Sketches are on, once there are any or a hand to draw them.
@@ -1181,6 +1232,7 @@ export class ChartElement {
             focusPlots: () => { this.#reader.focus({ preventScroll: true }); }, activeElement: () => this.#activeElement(), keyboardDropped: () => this.#keyboardDropped(),
         });
         this.#pad.take(sketches, onSketchesChanged !== undefined);
+        this.#failed.delete(sketchPads);
     }
 
     get #density(): GridDensity {
@@ -1196,7 +1248,7 @@ export class ChartElement {
     #inputsOf(definition: ChartDefinition): readonly unknown[] {
         const o = this.#options;
         return [definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
-            this.#hidden, this.#scale, o.yScale, o.title, o.description, this.#opened, this.#ownPartOf(definition)?.held,
+            this.#hidden, this.#scale, o.yScale, o.title, o.description, this.#opened, this.#ownHeld(definition),
             // The words, not the caller's function, which a render may make again: they take room in the drawing (ADR-0751).
             ...Object.values(this.#changeWords)];
     }
@@ -1216,7 +1268,6 @@ export class ChartElement {
         this.#built = this.#layout();
         // Laid out: until a layout succeeds, the next update tries it again.
         this.#builtFrom = builtFrom;
-        this.#undrawn = null;
         this.#see();
         this.#table = null;
 
@@ -1252,7 +1303,7 @@ export class ChartElement {
     }
 
     #layout(range: ChartRange | null = this.#range, definition: ChartDefinition = this.#options.definition): Built {
-        return this.#layingOut(range, definition)(this.#ownPartOf(definition)?.held);
+        return this.#layingOut(range, definition)(this.#ownHeld(definition));
     }
 
     // What lays the chart out as it stands at the call, once it is handed what its kind is laid out by.
@@ -2845,17 +2896,28 @@ export class ChartElement {
         return own === null ? theirs : theirs === null ? own : Math.max(own, theirs);
     }
 
-    // Where a period begins: at the first position in it, or, where what stands before that is not known, as early as one may.
-    #startOf(period: ChartPeriod, end: number, isKnown: boolean): number {
-        const { definition } = this.#options;
-        const start = periodStart(period, end, definition.axis.clock);
-        if (!isKnown) {
-            return start;
+    // The first position in the period that begins at `start`: of a task that runs into it and of a sampled series, the beginning itself.
+    #firstFrom(start: number): number {
+        let first = Infinity;
+        const take = (from: number, to: number): void => { first = to < start ? first : Math.min(first, Math.max(from, start)); };
+        for (const { points, tasks, sampler } of this.#options.definition.series) {
+            if (tasks === undefined) {
+                points.forEach(({ x }) => { take(x, x); });
+            } else {
+                // One that has no end yet goes on, and a milestone is a moment.
+                tasks.forEach(task => { take(task.from, isMilestone(task) ? task.from : task.to === null ? Infinity : task.to); });
+            }
+            if (sampler !== undefined) {
+                take(sampler.from, sampler.to);
+            }
         }
-        const first = definition.series.flatMap(s => [
-            ...heldPositions(s), ...(s.sampler === undefined || s.sampler.to < start ? [] : [Math.max(s.sampler.from, start)]),
-        ]).reduce((least, x) => (x >= start && x < least ? x : least), Infinity);
         return first === Infinity ? start : first;
+    }
+
+    // Where a period begins that is counted back to `start`: at the first position in it where the data say which that is, being all there is or reaching back past
+    // it, and else as early as it may. Those a source thinned never say: what they begin with there may be what was left out.
+    #begins(start: number, isWhole: boolean): number {
+        return !this.#thinnedAtSource && (isWhole || this.#extent.from < start) ? this.#firstFrom(start) : start;
     }
 
     // A range that says a period, with where that begins now; any other as it is. The `from` it came with is where it began when the data ended no later, so
@@ -2866,19 +2928,21 @@ export class ChartElement {
         }
         const { to: _, from, ...said } = range;
         const { period } = range;
-        const { definition } = this.#options;
+        const { axis } = this.#options.definition;
         const end = this.#lastDate;
-        if (definition.axis.values !== 'dates') {
+        if (axis.values !== 'dates') {
             return null;
         }
-        // One counted from these data already begins where it did, however often the page renders.
-        const kept = this.#countedFrom;
-        if (kept !== null && kept.range === range && kept.definition === definition && kept.end === end) {
-            return range;
+        if (end === null) {
+            return { ...said, ...(from === undefined ? {} : { from }) };
         }
-        const counted = end === null ? { ...said, ...(from === undefined ? {} : { from }) } : { ...said, from: this.#startOf(period, end, from !== undefined || !this.#isCut) };
-        this.#countedFrom = { range: counted, definition, end };
-        return counted;
+        const start = periodStart(period, end, axis.clock);
+        const held = this.#extent;
+        // One that began as early as it may begins there still, however often the page renders, until its source has answered with other data.
+        const isWhole = from === undefined ? !this.#isCut : from !== start || !alike(this.#countedFrom, { period, from, held, end });
+        const begun = this.#begins(start, isWhole);
+        this.#countedFrom = { period, from: begun, held, end };
+        return { ...said, from: begun };
     }
 
     // The data end elsewhere, here or on a chart it is read together with: a period begins elsewhere too. The user changed nothing, so nothing is raised.
@@ -2901,13 +2965,18 @@ export class ChartElement {
     // Where the period of each button would begin, `null` for one that leaves nothing out; none where it is not known where the data end.
     get #periodStarts(): ReadonlyMap<ChartPeriodChoice, number | null> {
         const { definition } = this.#options;
-        const [{ first }, end, isKnown] = [this.#dates, this.#lastDate, !this.#isCut];
-        const from = [definition, first, end, isKnown];
+        const [{ first }, end, isWhole] = [this.#dates, this.#lastDate, !this.#isCut];
+        const from = [definition, first, end, isWhole];
         if (this.#periodsFrom === null || !from.every((v, i) => v === this.#periodsFrom?.from[i])) {
             this.#periodsFrom = {
                 from,
-                starts: new Map(end === null ? [] : definition.axis.periods.flatMap(period =>
-                    (period === 'all' ? [] : [[period, first !== null && !isBeforePeriod(period, end, first) ? null : this.#startOf(period, end, isKnown)] as const]))),
+                starts: new Map(end === null ? [] : definition.axis.periods.flatMap(period => {
+                    if (period === 'all') {
+                        return [];
+                    }
+                    const start = periodStart(period, end, definition.axis.clock);
+                    return [[period, first !== null && !isBeforePeriod(period, end, first) ? null : this.#begins(start, isWhole)] as const];
+                })),
             };
         }
         return this.#periodsFrom.starts;
@@ -2945,6 +3014,9 @@ export class ChartElement {
 
     // What the chart is zoomed along, from what it is with nothing narrowed: kept while that stands. `null` where there is nothing to zoom.
     get #zoomAxes(): ZoomAxes | null {
+        if (this.#isWaiting) {
+            return null;
+        }
         const o = this.#options;
         const seen = this.#seenHere;
         const from = [o.definition, this.#hidden, this.#scale, o.yScale, this.#width, this.#height, this.#density, o.independentScales, seen?.from, seen?.to, this.#built.own];
@@ -2953,7 +3025,7 @@ export class ChartElement {
             return kept.axes;
         }
         const { view, scene: whole } = this.#unnarrowed;
-        const axes = this.#isWaiting ? null : zoomAxesOf(o.definition, view, whole, seen);
+        const axes = zoomAxesOf(o.definition, view, whole, seen);
         this.#zoomAxesFrom = { from, axes };
         return axes;
     }
@@ -2997,7 +3069,7 @@ export class ChartElement {
     // How far the chart reached with nothing narrowed. Of one narrowed while its drawing was on the way it is worked out once that has come.
     get #reached(): Stretch | null {
         const unseen = this.#unseen;
-        if (unseen !== null && this.#ownPartOf(unseen)?.held !== undefined) {
+        if (unseen !== null && this.#ownHeld(unseen) !== undefined) {
             const { xFrom, xTo } = this.#layout(null, unseen).scene;
             this.#seen = { from: xFrom, to: xTo };
             this.#unseen = null;
@@ -3444,7 +3516,10 @@ export class ChartElement {
         this.#filterError = null;
         // Chart Filters shows the range as it now stands, however it was set (ADR-0273).
         this.#writeFilterTexts();
-        this.#rebuild();
+        // One left waiting by an update that could not be drawn is not tried again before the next (ADR-1024).
+        if (!this.#isWaiting || this.#built.definition === this.#options.definition) {
+            this.#rebuild();
+        }
         this.#paint();
     }
 
@@ -3500,7 +3575,7 @@ export class ChartElement {
     // one is said, never guessed (spine rule 1).
     #applyTypedRange(): void {
         const axis = this.#options.definition.axis;
-        const dateless = this.#scene.xTo < 1;
+        const dateless = (this.#isWaiting ? this.#extent.to : this.#scene.xTo) < 1;
         const from = readEnd(axis, this.#fromText, 'from', dateless);
         const to = readEnd(axis, this.#toText, 'to', dateless);
         if (!from.read || !to.read) {
@@ -3724,9 +3799,9 @@ export class ChartElement {
         return kind === undefined || kind === 'tasks';
     }
 
-    // Whose own its plots are: read from the definition, which says it before what lays the chart out has come (ADR-1024).
+    // Whose own its plots are: read from the definition laid out, which says it before what lays the chart out has come (ADR-1024).
     get #kind(): PlotKind | undefined {
-        return plotKindOf(this.#options.definition);
+        return plotKindOf(this.#built.definition);
     }
 
     #toolbarCommands(): readonly Command[] {
@@ -4059,7 +4134,9 @@ export class ChartElement {
         const isWaiting = this.#isWaiting;
         // Hidden, the plots lose the keyboard, which they are given again with their drawing.
         this.#hadKeyboard ||= isWaiting && this.#holdsKeyboard(stage);
-        if (isWaiting && this.#failed === null && this.#undrawn === null) {
+        // Busy while what draws it is on the way, and not once that is known not to come, or an update could not be drawn.
+        const lacking = [this.#built.definition, this.#options.definition].map(definition => this.#ownPartOf(definition));
+        if (isWaiting && !lacking.some(part => part !== undefined && this.#failed.has(part))) {
             stage.setAttribute('aria-busy', 'true');
         } else {
             stage.removeAttribute('aria-busy');

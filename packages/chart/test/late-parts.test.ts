@@ -2,7 +2,7 @@
 // ADR-1024: the parts of a chart that come when one first asks for them. Here the test says when each comes, and whether: what stands until then, that what is then drawn is
 // what a chart made afterwards draws at once, and what is said of one that did not come. Which files a browser asks for, and when, is layer 3's (late-parts.spec.mjs).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChartDefinition } from '../src/definition';
+import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions } from '../src/dom/chart-element';
 import { japaneseChartWords } from '../src/dom/chart-words';
 import { ChartSync } from '../src/dom/chart-sync';
@@ -95,6 +95,8 @@ const q = (root: ParentNode, selector: string): HTMLElement => present(root.quer
 const stage = (root: HTMLElement): HTMLElement => q(root, '.ex-chart-stage');
 const drawing = (root: HTMLElement): string => q(root, '.ex-chart-svg').innerHTML.replace(/ex-chart-[0-9a-f]+/g, 'ex-chart-n');
 const notes = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('.ex-chart-notes li')].map(note => note.textContent);
+/** How the chart stands: whether its drawing is hidden, whether it is busy, and what is said under it. */
+const stands = (root: HTMLElement): unknown[] => [stage(root).style.visibility, stage(root).getAttribute('aria-busy'), notes(root)];
 const buttons = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('.ex-chart-toolbar button')].map(button => button.textContent);
 
 const names = ['Rates', 'Credit', 'Equities', 'FX'];
@@ -103,6 +105,21 @@ const amounts = (ys: readonly (number | null)[] = [4, 2, 5, 3]): ChartSeriesOpti
 const line = (options: Partial<ChartSeriesOptions> = {}): ChartDefinition => new ChartDefinition({
     axis: { values: 'dates' }, series: [{ id: 'l', name: 'L', kind: 'level', points: [0, 4, 6, 8, 10].map((y, x) => ({ x, y })), ...options }],
 });
+const thirtyDays = (first: number, options: Partial<ChartSeriesOptions> = {}): ChartDefinition =>
+    new ChartDefinition({ axis: { values: 'dates' }, series: [{ ...amounts(), points: Array.from({ length: 30 }, (_, x) => ({ x: first + x, y: x })), ...options }] });
+const thirtyDaysOfWork = (axis: Partial<ChartDefinitionOptions['axis']> = {}): ChartDefinition => new ChartDefinition({
+    axis: { ...axis, values: 'dates' }, tasks: {}, series: [{ id: 't', name: 'T', kind: 'task', tasks: [{ name: 'Design', from: 739_000, to: 739_029 }] }],
+});
+/** A writer of the page's, which fails for as long as the test says so. */
+function writer(fails: boolean): { fails: boolean; readonly format: (value: ChartValue) => string } {
+    const own = { fails, format: (value: ChartValue): string => {
+        if (own.fails) {
+            throw new Error('no such currency');
+        }
+        return `¥${value.toString()}`;
+    } };
+    return own;
+}
 const outlines = mapOutlines(JSON.stringify({ type: 'FeatureCollection', features: names.map((name, i) => ({
     type: 'Feature', properties: { name }, geometry: { type: 'Polygon', coordinates: [[[i * 10, 0], [i * 10 + 10, 0], [i * 10 + 10, 10], [i * 10, 10], [i * 10, 0]]] },
 })) }));
@@ -210,8 +227,12 @@ describe('a part that has not come', () => {
         expect(reported).toEqual([new Error('Failed to fetch')]);
         expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['hidden', null]);
         give({ label: japaneseChartWords });
-        expect(notes(root)).toEqual(['このグラフの一部を読み込めませんでした (Failed to fetch)。ページを再読み込みしてください。']);
+        // On its way again, the chart waits for it as it did at first.
         expect(comingOf(ownDrawings.map).asked).toBe(2);
+        expect([notes(root), stage(root).getAttribute('aria-busy')]).toEqual([[], 'true']);
+        await fail(ownDrawings.map, 'Failed to fetch');
+        expect(notes(root)).toEqual(['このグラフの一部を読み込めませんでした (Failed to fetch)。ページを再読み込みしてください。']);
+        give({ label: japaneseChartWords });
         await come(ownDrawings.map);
         expect([stage(root).style.visibility, notes(root)]).toEqual(['', []]);
 
@@ -219,6 +240,99 @@ describe('a part that has not come', () => {
         await fail(ownDrawings.parts, 'Failed to fetch');
         hand({ definition: line() });
         expect([stage(other).style.visibility, notes(other)]).toEqual(['', []]);
+    });
+
+    it('ADR-1024, CH-169: is waited for as busy whatever else did not come meanwhile', async () => {
+        saving();
+        const { root, chart } = mount({ definition: kinds.map });
+        const saved = chart.download('csv');
+        await Promise.all([expect(saved).rejects.toThrow('offline'), fail(savers, 'offline')]);
+        expect([notes(root), stage(root).getAttribute('aria-busy')]).toEqual([['A part of this chart could not be loaded (offline). Reload the page.'], 'true']);
+        await come(ownDrawings.map);
+        expect([stage(root).getAttribute('aria-busy'), stage(root).style.visibility]).toEqual([null, '']);
+    });
+
+    it('ADR-1024, CH-170: is no longer spoken of once it is asked for again and comes', async () => {
+        const { files } = saving();
+        const { root, chart } = mount({ definition: line() });
+        const failed = chart.download('csv');
+        await Promise.all([expect(failed).rejects.toThrow('offline'), fail(savers, 'offline')]);
+        expect(notes(root)).toEqual(['A part of this chart could not be loaded (offline). Reload the page.']);
+        const saved = chart.download('csv');
+        expect(notes(root)).toEqual([]);
+        await come(savers);
+        await expect(saved).resolves.toBe(true);
+        expect([files.length, notes(root)]).toEqual([1, []]);
+    });
+
+    it('ADR-1024, CH-170: is no longer spoken of once a table is shown with what came to another chart', async () => {
+        const [one, other] = [mount({ definition: line() }), mount({ definition: line() })];
+        q(one.root, '.ex-chart-table-toggle').click();
+        await fail(savers, 'offline');
+        expect(notes(one.root)).toEqual(['A part of this chart could not be loaded (offline). Reload the page.']);
+        q(other.root, '.ex-chart-table-toggle').click();
+        await come(savers);
+        q(one.root, '.ex-chart-table-toggle').click();
+        q(one.root, '.ex-chart-table-toggle').click();
+        expect([notes(one.root), q(one.root, '.ex-chart-table').childElementCount > 0]).toEqual([[], true]);
+    });
+
+    it('ADR-1024, ADR-0942, CH-170: is spoken of while the Sketches it places are not there, though it came to another chart', async () => {
+        const sketches: readonly Sketch[] = [{ id: 'n', kind: 'note', from: { at: 1, value: 4 }, text: 'Here' }];
+        const chart = (): Mounted => mount({ definition: line(), sketches });
+        const [one, updated, opened] = [chart(), chart(), chart()];
+        const both = (): unknown[] => [updated, opened].map(({ root }) => [notes(root), drawing(root).includes('Here')]);
+        await fail(sketchPads, 'offline');
+        one.give({});
+        await come(sketchPads);
+        for (const { root } of [updated, opened]) {
+            q(root, '.ex-chart-table-toggle').click();
+        }
+        expect(both()).toEqual(Array.from({ length: 2 }, () => [['A part of this chart could not be loaded (offline). Reload the page.'], false]));
+        updated.give({});
+        // The table's part lays the other out again as it comes, its Sketches with it.
+        await come(savers);
+        expect(both()).toEqual(Array.from({ length: 2 }, () => [[], true]));
+    });
+
+    it('ADR-1024, CH-170: is spoken of where a file was refused for it, though the table that asked for it first is closed', async () => {
+        const { root, chart } = mount({ definition: line() });
+        q(root, '.ex-chart-table-toggle').click();
+        q(root, '.ex-chart-table-toggle').click();
+        const saved = chart.download('csv');
+        await Promise.all([expect(saved).rejects.toThrow('offline'), fail(savers, 'offline')]);
+        expect(notes(root)).toEqual(['A part of this chart could not be loaded (offline). Reload the page.']);
+    });
+
+    it('ADR-1024, CH-170: is spoken of until the next file is asked for, where the chart it was refused for has changed since', async () => {
+        const { root, chart, give } = mount({ definition: kinds.map });
+        const saved = chart.download('svg');
+        give({ definition: line() });
+        await come(savers);
+        await Promise.all([expect(saved).rejects.toThrow('offline'), fail(ownDrawings.map, 'offline')]);
+        expect(notes(root)).toEqual(['A part of this chart could not be loaded (offline). Reload the page.']);
+        await expect(chart.download('svg')).resolves.toBe(true);
+        expect(notes(root)).toEqual([]);
+    });
+
+    it('ADR-1024, spine rule 6: is nothing to a chart that does without it meanwhile, whether it fails before the chart changes or after', async () => {
+        const [before, after] = [mount({ definition: kinds.map }), mount({ definition: kinds.map })];
+        after.give({ definition: line() });
+        await fail(ownDrawings.map, 'offline');
+        before.give({ definition: line() });
+        expect([notes(before.root), notes(after.root)]).toEqual([[], []]);
+        expect(drawing(after.root)).toBe(drawing(before.root));
+    });
+
+    it('ADR-1024, CH-170: is no longer spoken of by a chart either once it came to another one', async () => {
+        const [one, other] = [mount({ definition: kinds.map }), mount({ definition: kinds.map })];
+        await fail(ownDrawings.map, 'offline');
+        one.give({});
+        await come(ownDrawings.map);
+        expect([notes(one.root), notes(other.root)]).toEqual([[], ['A part of this chart could not be loaded (offline). Reload the page.']]);
+        other.give({});
+        await settled();
+        expect([notes(other.root), stage(other.root).style.visibility]).toEqual([[], '']);
     });
 });
 
@@ -298,14 +412,8 @@ describe('what a chart is while its drawing is on the way', () => {
     });
 
     it('ADR-1024, spine rule 1: that cannot be drawn once its part has come, by a writer of the page that fails, says so and is drawn with the next update that lets it', async () => {
-        let fails = true;
-        const format = (value: ChartValue): string => {
-            if (fails) {
-                throw new Error('no such currency');
-            }
-            return `¥${value.toString()}`;
-        };
-        const dials = new ChartDefinition({ axis: labels, gauge: { as: 'dials' }, series: [{ ...amounts(), format }] });
+        const yen = writer(true);
+        const dials = new ChartDefinition({ axis: labels, gauge: { as: 'dials' }, series: [{ ...amounts(), format: yen.format }] });
         const { root, give } = mount({ definition: dials });
         await come(ownDrawings.gauge);
         expect(reported).toEqual([new Error('no such currency')]);
@@ -313,10 +421,131 @@ describe('what a chart is while its drawing is on the way', () => {
         expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy')]).toEqual(['hidden', null]);
         // Asked again while it still fails, the page is told as of any chart drawn at once.
         expect(() => { give({}); }).toThrow('no such currency');
-        fails = false;
+        expect([stage(root).style.visibility, stage(root).getAttribute('aria-busy'), notes(root)]).toEqual(['hidden', null, ['This chart could not be drawn (no such currency).']]);
+        yen.fails = false;
         give({});
         expect([stage(root).style.visibility, notes(root)]).toEqual(['', []]);
         expect(drawing(root)).toContain('¥4');
+    });
+
+    it('ADR-1024, CH-170, spine rule 1: that did not come here and came to another chart since is drawn by the next update of its own, and by nothing done to the charts beside it', async () => {
+        const sync = new ChartSync();
+        const yen = writer(true);
+        const bars = mount({ definition: thirtyDays(739_000), sync });
+        const { root, give } = mount({ definition: thirtyDaysOfWork({ format: yen.format }), sync });
+        await fail(ownDrawings.tasks, 'offline');
+        const { root: other } = mount({ definition: thirtyDaysOfWork() });
+        await come(ownDrawings.tasks);
+        expect(stage(other).style.visibility).toBe('');
+        const said = ['A part of this chart could not be loaded (offline). Reload the page.'];
+        bars.give({ range: { period: '1 week' } });
+        expect([notes(root), stage(root).style.visibility]).toEqual([said, 'hidden']);
+        expect(() => { give({}); }).toThrow('no such currency');
+        expect([notes(root), stage(root).style.visibility]).toEqual([['This chart could not be drawn (no such currency).'], 'hidden']);
+        yen.fails = false;
+        give({});
+        expect([notes(root), stage(root).style.visibility]).toEqual([[], '']);
+    });
+
+    it('ADR-1024, ADR-0932, spine rule 1: that cannot be drawn once its part has come keeps nothing from the charts read together with it, and is told of once', async () => {
+        const sync = new ChartSync();
+        const heard: unknown[] = [];
+        const [one, other] = [mount({ definition: thirtyDays(739_000), sync, onRangeChanged: range => heard.push(range) }), mount({ definition: thirtyDays(739_000), sync })];
+        const tasks = thirtyDaysOfWork({ periods: ['1 week', 'all'], format: () => { throw new Error('no such calendar'); } });
+        const { root, give } = mount({ definition: tasks, sync });
+        await come(ownDrawings.tasks);
+        const undrawn = [['hidden', null, ['This chart could not be drawn (no such calendar).']], [new Error('no such calendar')]];
+        expect([stands(root), reported]).toEqual(undrawn);
+        // It is refused to an update that draws it no better, and stays as it is.
+        expect(() => { give({}); }).toThrow('no such calendar');
+        expect([stands(root), reported]).toEqual(undrawn);
+
+        const whole = summaryOf(other.root);
+        const reader = q(one.root, '.ex-chart-reader');
+        reader.focus();
+        for (const type of ['keydown', 'keyup']) {
+            reader.dispatchEvent(new KeyboardEvent(type, { key: '+', bubbles: true, cancelable: true }));
+        }
+        await vi.waitFor(() => { expect(heard).toHaveLength(1); });
+        expect(summaryOf(other.root)).not.toBe(whole);
+        expect(summaryOf(other.root)).toBe(summaryOf(one.root));
+        // Data that end later, a period, a reading, and a chart that joins or goes, are the others' alone too.
+        one.give({ definition: thirtyDays(739_010) });
+        one.give({ range: { period: '1 week' } });
+        reader.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        const { root: joined, chart } = mount({ definition: thirtyDays(739_020), sync });
+        chart.destroy();
+        mounted.pop();
+        expect(joined.childElementCount).toBe(0);
+        expect([stands(root), reported]).toEqual(undrawn);
+    });
+
+    it('ADR-1024, CH-170, spine rule 1: that waits and is handed another that cannot be drawn waits on, and keeps nothing from the charts read together with it', async () => {
+        const sync = new ChartSync();
+        const yen = writer(true);
+        const heard: unknown[] = [];
+        const bars = mount({ definition: thirtyDays(739_000), sync, onRangeChanged: range => heard.push(range) });
+        const { root, give } = mount({ definition: thirtyDaysOfWork(), sync });
+        expect(() => { give({ definition: thirtyDays(739_000, { format: yen.format }) }); }).toThrow('no such currency');
+        const undrawn = ['hidden', null, ['This chart could not be drawn (no such currency).']];
+        expect(stands(root)).toEqual(undrawn);
+        q(root, '.ex-chart-table-toggle').click();
+        const reader = q(bars.root, '.ex-chart-reader');
+        reader.focus();
+        for (const type of ['keydown', 'keyup']) {
+            reader.dispatchEvent(new KeyboardEvent(type, { key: '+', bubbles: true, cancelable: true }));
+        }
+        await vi.waitFor(() => { expect(heard).toHaveLength(1); });
+        bars.chart.destroy();
+        mounted.splice(mounted.indexOf(bars.chart), 1);
+        expect(stands(root)).toEqual(undrawn);
+        // What it was waiting for draws it no better, which the page hears; the next update that can be drawn is.
+        await come(ownDrawings.tasks);
+        expect([reported, stands(root)]).toEqual([[new Error('no such currency')], undrawn]);
+        yen.fails = false;
+        give({ definition: thirtyDays(739_000, { format: yen.format }) });
+        expect(stands(root)).toEqual(['', null, []]);
+    });
+
+    it('ADR-1024, CH-170: that waits and is handed another that cannot be drawn is not busy, whichever kind that is, and says why though what it waited for does not come', async () => {
+        const yen = writer(true);
+        await come(ownDrawings.gauge);
+        const undrawn = ['hidden', null, ['This chart could not be drawn (no such currency).']];
+        const handed = [
+            new ChartDefinition({ axis: labels, gauge: { as: 'dials' }, series: [{ ...amounts(), format: yen.format }] }),
+            new ChartDefinition({ axis: { values: 'dates', navigator: true }, series: [{ ...amounts(), format: yen.format }] }),
+        ].map(definition => ({ definition, ...mount({ definition: kinds.map }) }));
+        const pictures = handed.map(({ chart }) => chart.download('svg'));
+        for (const { definition, root, give } of handed) {
+            expect(() => { give({ definition }); }).toThrow('no such currency');
+            expect(stands(root)).toEqual(undrawn);
+        }
+        await Promise.all([...pictures.map(async saved => { await expect(saved).rejects.toThrow('offline'); }), fail(ownDrawings.map, 'offline')]);
+        const tables = handed.map(({ chart }) => chart.download('csv'));
+        expect(handed.map(({ root }) => stands(root))).toEqual([undrawn, undrawn]);
+        await come(savers);
+        await expect(Promise.all(tables)).resolves.toEqual([true, true]);
+        yen.fails = false;
+        for (const { definition, root, give } of handed) {
+            expect(stands(root)).toEqual(undrawn);
+            give({ definition });
+            expect(stands(root)).toEqual(['', null, []]);
+            // It has all that a chart of it has, its Navigator too.
+            expect(root.querySelector('.ex-chart-navigator') !== null).toBe(definition.axis.navigator);
+        }
+    });
+
+    it('ADR-1024, ADR-0942, spine rule 1: a writer of the page that fails as the Sketches come is said under the chart, which stands, and the next update draws it with them', async () => {
+        const yen = writer(false);
+        const { root, give } = mount({ definition: line({ format: yen.format }), sketches: [{ id: 'n', kind: 'note', from: { at: 1, value: 4 }, text: 'Here' }] });
+        yen.fails = true;
+        await come(sketchPads);
+        expect([reported, notes(root), stage(root).style.visibility]).toEqual([[new Error('no such currency')], ['This chart could not be drawn (no such currency).'], '']);
+        expect(drawing(root)).toContain('¥');
+        yen.fails = false;
+        give({});
+        expect(notes(root)).toEqual([]);
+        expect(drawing(root)).toContain('Here');
     });
 });
 
@@ -448,6 +677,21 @@ describe('the table and the files', () => {
         await expect(chart.download('csv')).resolves.toBe(false);
         await expect(mount({ definition: kinds.map }).chart.download('csv')).resolves.toBe(true);
         expect((await elementAt(blobs, 1).text()).trim().split('\n')).toHaveLength(5);
+    });
+
+    it('ADR-1024, CH-170, spine rule 1: of a chart that could not be drawn, a file is of what the page asks for and not of what was drawn before', async () => {
+        const { blobs } = saving();
+        const yen = writer(true);
+        const { root, chart, give } = mount({ definition: line() });
+        give({ definition: new ChartDefinition({ axis: { ...labels, down: true }, stages: { as: 'funnel' }, series: [{ ...amounts([9, 6, 4, 1]), kind: 'stage', format: yen.format }] }) });
+        await Promise.all([come(ownDrawings.stages), come(savers)]);
+        expect(notes(root)).toEqual(['This chart could not be drawn (no such currency).']);
+        yen.fails = false;
+        await Promise.all([chart.download('csv'), chart.download('svg')]);
+        for (const file of await Promise.all(blobs.map(async blob => await blob.text()))) {
+            expect(file).toContain('Equities');
+        }
+        expect(blobs).toHaveLength(2);
     });
 
     it('ADR-1024: one asked for of a chart that has gone since is not saved, whether its part comes or not', async () => {

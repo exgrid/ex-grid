@@ -21,7 +21,7 @@ loads of the grid away, and left ExChart's own module, 278 kB gzipped, with ever
   draw.
 
 Every chart along an axis, a circle and a heat map stay in what a page loads first, and so does everything that says no: a definition is read, checked and
-refused whole before anything is asked for, so a chart that cannot be drawn says so at once and never after a wait.
+refused whole before anything is asked for, so a definition that says what no chart can draw is refused at once and never after a wait.
 
 ### 1. Nothing is declared
 
@@ -53,8 +53,9 @@ again; a browser that keeps what a module's first request came to gives the same
 as every word of the chart is (`exchart.notice.part`).
 
 **A drawing that fails once its part has come is said as well.** It runs after the call that handed the definition in has returned, so an error that a Consumer's own function throws in it, a
-`format` for one, has no caller to reach. The chart stays empty and says "This chart could not be drawn (…)." (`exchart.notice.drawing`), the page hears of the error, and the next
-update draws it anew. An error in a call that draws at once is thrown to its caller, as before.
+`format` for one, has no caller to reach. The chart says "This chart could not be drawn (…)." (`exchart.notice.drawing`), the page hears of the error, and the next update draws the
+chart anew. Where the part was what lays the chart out, it waits on without it until then, but not busy, so the charts it is read together with go on as beside any that waits. A chart
+that was drawn already, and whose Sketches or table came, stands. An error in a call that draws at once is thrown to its caller, as before.
 
 ### 4. In npm, each part is a dynamic import
 
