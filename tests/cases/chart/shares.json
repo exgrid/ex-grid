@@ -808,6 +808,7 @@
               "kind": "level",
               "stacked": true,
               "paired": false,
+              "unmarked": false,
               "value": "60",
               "note": "75%",
               "y": 26
@@ -819,6 +820,7 @@
               "kind": "level",
               "stacked": true,
               "paired": false,
+              "unmarked": false,
               "value": "20",
               "note": "25%",
               "y": 284.75
@@ -881,6 +883,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "20",
               "note": null,
               "y": null
@@ -892,6 +895,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": null,
               "note": "missing",
               "y": null
@@ -937,6 +941,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "0",
               "note": null,
               "y": null
@@ -948,6 +953,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "0",
               "note": null,
               "y": null
@@ -993,6 +999,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "5",
               "note": null,
               "y": null
@@ -1004,6 +1011,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "-5",
               "note": null,
               "y": null
@@ -1036,6 +1044,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "20",
               "note": null,
               "y": null
@@ -1047,6 +1056,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "5",
               "note": null,
               "y": null
@@ -1098,6 +1108,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "60",
               "note": "75%, Budget",
               "y": 26
@@ -1109,6 +1120,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "20",
               "note": "25%, Budget",
               "y": 284.75

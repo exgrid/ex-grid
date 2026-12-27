@@ -848,6 +848,7 @@
               "kind": "level",
               "stacked": true,
               "paired": false,
+              "unmarked": false,
               "value": "0 – 6",
               "note": "7 points, 2499 – 2505",
               "y": 336.5
@@ -859,6 +860,7 @@
               "kind": "level",
               "stacked": true,
               "paired": false,
+              "unmarked": false,
               "value": "0 – 4",
               "note": "7 points, 2499 – 2505",
               "y": 336.5

@@ -753,7 +753,7 @@ describe('createChart', () => {
         expect([...carry.querySelectorAll('.ex-chart-path, .ex-chart-markers')].every(e => e.getAttribute('d') === '')).toBe(true);
         // Only the desk with values of both signs has the line that marks its total.
         expect(q(root, 'path.ex-chart-total:not(.ex-chart-total-halo)').getAttribute('d')?.match(/M/g)).toHaveLength(1);
-        const swatches = [...root.querySelectorAll('.ex-chart-legend-entry')].map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-bars') !== null, e.querySelector('.ex-chart-markers') !== null]);
+        const swatches = [...root.querySelectorAll('.ex-chart-legend-entry')].map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-bars') !== null, e.querySelector('.ex-chart-path') !== null]);
         expect(swatches).toEqual([['limit', false, true], ['carry', true, false], ['trading', true, false]]);
 
         pointer('pointermove', at(root, 0.17));
@@ -1199,6 +1199,23 @@ describe('createChart', () => {
         expect(q(root, '.ex-chart-tooltip').textContent).toBe('3Exposure4no Limit');
     });
 
+    it('ADR-0256: a line has a marker in the legend and the tooltip only where its points have one', () => {
+        const closes = [{ x: 0, y: 1 }, { x: 10, y: 3 }];
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'close', name: 'Close', kind: 'level', points: closes },
+                { id: 'fixing', name: 'Fixing', kind: 'level', points: closes.map(p => ({ x: p.x, y: 4 - p.y })), keys: { colour: 'fixing', marker: 'fixing' } },
+            ],
+        }) });
+        const marked = (entry: string): readonly (readonly [string | null, boolean, boolean])[] => [...root.querySelectorAll(entry)]
+            .map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-path') !== null, e.querySelector('.ex-chart-markers') !== null]);
+        const drawn = [['close', true, false], ['fixing', true, true]];
+        expect(marked('.ex-chart-legend-entry')).toEqual(drawn);
+        pointer('pointermove', at(root, 0));
+        expect([...marked('.ex-chart-tooltip-line')].toSorted(([a], [b]) => (String(a) < String(b) ? -1 : 1))).toEqual(drawn);
+    });
+
     it('ADR-0290: a series nothing joins has its marker alone in the legend and the tooltip, and a line beside it only with its Interpolated curve', () => {
         const keys = { colour: 'quotes' };
         const { root } = mount({ definition: new ChartDefinition({
@@ -1213,7 +1230,7 @@ describe('createChart', () => {
         // The series whose swatch has its marker, and of those the ones with a line.
         const swatches = (entry: string): readonly (readonly (string | null | undefined)[])[] => ['.ex-chart-markers', '.ex-chart-path']
             .map(part => [...root.querySelectorAll(`${entry} ${part}`)].map(e => e.closest(entry)?.getAttribute('data-series')));
-        expect(swatches('.ex-chart-legend-entry')).toEqual([['rate', 'trades', 'quotes'], ['rate', 'quotes']]);
+        expect(swatches('.ex-chart-legend-entry')).toEqual([['trades', 'quotes'], ['rate', 'quotes']]);
         // The last trade stands at the plot's top right corner.
         pointer('pointermove', at(root, 1, 0));
         expect(swatches('.ex-chart-tooltip-line')).toEqual([['trades'], []]);

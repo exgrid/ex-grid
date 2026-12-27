@@ -68,7 +68,8 @@
             <code>dashDotted</code> for a line, <code>circle</code>, <code>square</code>, <code>diamond</code> or
             <code>triangle</code> for a marker. Such a key draws that look whatever the other series carry, so a limit
             whose <code>LineStyleKey</code> is <code>dashed</code> is dashed on every chart (ADR-0811). A Chart Spec
-            says the same with <code>line</code> and <code>marker</code>.
+            says the same with <code>line</code> and <code>marker</code>. A line with no marker key has no marker on its points, and none
+            beside its name in the legend and the tooltip.
         </p>
         <p>
             Keys take their looks in the order they are met, so a chart made again from some of its rows would give the

@@ -461,9 +461,9 @@ function areasMarkup(piece: SeriesPiece, down: boolean): string {
         path('ex-chart-area', d(false)) + path('ex-chart-area ex-chart-area-forecast', d(true)));
 }
 
-// A series' swatch, a line and a half of text wide from `x`: its line with its marker, the marker alone where nothing joins its points (ADR-0290), a bar's box (ADR-0750), an area under its line (ADR-0900), or a
+// A series' swatch, a line and a half of text wide from `x`: its line, with a marker where its points have them, the marker alone where nothing joins them (ADR-0290), a bar's box (ADR-0750), an area under its line (ADR-0900), or a
 // total, a rise and a fall beside one another (ADR-0751).
-function swatchMarkup({ kind, look, stacked, paired, unjoined }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean; readonly paired: boolean; readonly unjoined: boolean }, x: number, mid: number, lineHeight: number): string {
+function swatchMarkup({ kind, look, stacked, paired, unjoined, unmarked }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean; readonly paired: boolean; readonly unjoined: boolean; readonly unmarked: boolean }, x: number, mid: number, lineHeight: number): string {
     const width = lineHeight * 1.5;
     if (stacked) {
         const half = lineHeight * 0.3;
@@ -502,8 +502,8 @@ function swatchMarkup({ kind, look, stacked, paired, unjoined }: { readonly kind
         return path('ex-chart-bars', bar(0, 0, 0.35)) + path(riseClass, bar(1, -0.35, 0)) + path(fallClass, bar(2, -0.35, 0.1));
     }
     const line = element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]]);
-    // A row's line has a value on each scale and no marker (ADR-0949).
-    return kind === 'profile' ? line : (unjoined ? '' : line)
+    // A row's line has a value on each scale and no marker (ADR-0949), and a Level has one only where its points do (ADR-0256).
+    return kind === 'profile' || unmarked ? line : (unjoined ? '' : line)
         + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
 }
 

@@ -20,6 +20,9 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
     /// <summary>Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908).</summary>
     public bool Paired { get; init; }
 
+    /// <summary>Whether it is a Level whose line has no marker on its points, whose swatch is the line alone (ADR-0256).</summary>
+    public bool Unmarked { get; init; }
+
     /// <summary>The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); null on any other.</summary>
     public ReadingCell? Cell { get; init; }
 }
@@ -113,7 +116,7 @@ public static class ChartReadings
         var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
         var lines = p.Series.Select(piece => byId[piece.Id].Kind == SeriesKind.PriceRange
             ? Candle(byId[piece.Id], piece, p, scene, axis, position)
-            : Line(byId[piece.Id], piece, p, axis, position, visible, definition.Series)).ToList();
+            : Line(byId[piece.Id], piece, p, axis, position, visible, definition.Series) with { Unmarked = ChartScene.IsUnmarked(byId[piece.Id], definition) }).ToList();
         return (lines, p.VolumeOf is null
             ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
             : EquatableList<ReadingTotal>.Empty);

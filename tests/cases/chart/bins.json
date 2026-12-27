@@ -637,6 +637,7 @@
             "kind": "amount",
             "stacked": false,
             "paired": false,
+            "unmarked": false,
             "value": "0 – 5",
             "note": "6 points, 0 – 60",
             "y": 168.916666667

@@ -913,6 +913,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                         Stacked = StackedAreas.Is(s),
                         Paired = s.Ends is not null,
                         Unjoined = sharing.All(o => o.Kind == SeriesKind.Observation),
+                        Unmarked = sharing.All(o => IsUnmarked(o, definition)),
                     });
                 }
             panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), TotalLines = totalLines.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList(), ReferenceLines = referenceLines, EventStems = eventStems, EventRings = eventRings, EventFrames = eventFrames });
@@ -1038,7 +1039,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A series' entry in the legend with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
     private static LegendEntry EntryAs(SeriesKind kind, ChartSeries s, Box box, ChartDefinition definition, Dictionary<string, string> keys, IReadOnlyDictionary<string, SeriesLook> looks, HashSet<string> visible) =>
-        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind is SeriesKind.Profile or SeriesKind.Part && s.ColourBy is not null, Unjoined = kind == SeriesKind.Observation };
+        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind is SeriesKind.Profile or SeriesKind.Part && s.ColourBy is not null, Unjoined = kind == SeriesKind.Observation, Unmarked = definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => IsUnmarked(o, definition)) };
 
     // What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.
     private sealed record FramedPieces(List<ChartSeries> Visible, IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat, double From, double To, Box Box,
@@ -2283,9 +2284,13 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // Interpolated series is drawn through, which the markers tell apart from the curve (ADR-0257).
     // A step's ends are always marked: filled and open say which end takes the value (ADR-0253). A point no line
     // reaches is marked whatever this says: it would not be on the chart at all.
-    private static bool Marked(ChartSeries s, List<ChartSeries> visible) =>
+    private static bool Marked(ChartSeries s, IReadOnlyList<ChartSeries> visible) =>
         s.Kind != SeriesKind.Level || s.Keys?.Marker is not null || s.Interpolated
         || visible.Any(o => o.Id != s.Id && o.Interpolated && o.EffectiveKeys.Colour == s.EffectiveKeys.Colour);
+
+    // Whether `s` is a line with no marker on its points, whatever is hidden, which its swatch shows it by. A Level of a Stack is
+    // an area, and around a middle a shape has a dot at every name (ADR-0960).
+    internal static bool IsUnmarked(ChartSeries s, ChartDefinition definition) => definition.Polar is null && !StackedAreas.Is(s) && !Marked(s, definition.Series);
 
     private static SeriesPiece Piece(ChartSeries s, SeriesLook look, bool marked, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, double dpr, int devicePixels, Across across, double maxRadius)
     {
