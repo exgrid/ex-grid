@@ -1,5 +1,1 @@
 #nullable enable
-ExChart.Engine.LegendEntry.Unmarked.get -> bool
-ExChart.Engine.LegendEntry.Unmarked.init -> void
-ExChart.Engine.ReadingLine.Unmarked.get -> bool
-ExChart.Engine.ReadingLine.Unmarked.init -> void

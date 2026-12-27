@@ -3742,3 +3742,6 @@ static ExGrid.Undo.GridStepOutcome.Refused(object? row = null, string? column = 
 ~override ExGrid.RowHeightRun.ToString() -> string
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator !=(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator ==(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool
+ExGrid.ViewportSize.IsRows.get -> bool
+static ExGrid.ViewportSize.Rows.get -> ExGrid.ViewportSize
+static ExGrid.ViewportSize.RowsUpTo(double px) -> ExGrid.ViewportSize

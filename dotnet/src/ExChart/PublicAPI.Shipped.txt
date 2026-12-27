@@ -281,7 +281,6 @@ ExChart.Components.ExChart.Spec.get -> string?
 ExChart.Components.ExChart.Spec.set -> void
 ExChart.Components.ExChart.Title.get -> string?
 ExChart.Components.ExChart.Title.set -> void
-ExChart.Components.ExChart.Width.get -> double
 ExChart.Components.ExChart.Width.set -> void
 ExChart.Components.ExChart.YScale.get -> ExChart.Engine.AxisScale?
 ExChart.Components.ExChart.YScale.set -> void
@@ -541,3 +540,4 @@ static ExChart.ChartSelection.operator ==(ExChart.ChartSelection? left, ExChart.
 static ExChart.Chrome.ChartCommandIds.Period(ExChart.Engine.ChartPeriod! period) -> string!
 static ExChart.SelectedPoint.operator !=(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool
 static ExChart.SelectedPoint.operator ==(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool
+ExChart.Components.ExChart.Width.get -> ExGrid.ViewportSize

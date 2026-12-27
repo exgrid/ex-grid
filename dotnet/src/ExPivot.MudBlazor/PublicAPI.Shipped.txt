@@ -120,3 +120,9 @@ ExPivot.MudBlazor.MudPivotScriptSaveReport.View.set -> void
 ~override ExPivot.MudBlazor.MudPivotScriptEmptyCells.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override ExPivot.MudBlazor.MudPivotScriptGroup.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override ExPivot.MudBlazor.MudPivotScriptSaveReport.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+ExPivot.MudBlazor.MudPivotChrome.CalculatedField(ExPivot.Chrome.PivotCalculatedFieldView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotScriptCalculatedField
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.MudPivotScriptCalculatedField() -> void
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.View.get -> ExPivot.Chrome.PivotCalculatedFieldView!
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.View.set -> void
+~override ExPivot.MudBlazor.MudPivotScriptCalculatedField.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
