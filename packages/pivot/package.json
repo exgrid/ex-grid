@@ -21,9 +21,7 @@
     "./styles.css": "./ex-pivot.min.css"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/index.d.ts",
+    "dist",
     "ex-pivot.min.css",
     "ex-pivot.min.css.map"
   ],
@@ -35,6 +33,7 @@
   },
   "dependencies": {
     "@ex-grid/core": "0.0.0-dev",
+    "@ex-grid/data": "0.0.0-dev",
     "@ex-grid/pivot-engine": "0.0.0-dev"
   }
 }

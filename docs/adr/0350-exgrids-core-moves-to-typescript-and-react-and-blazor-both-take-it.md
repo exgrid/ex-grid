@@ -384,6 +384,9 @@ repository's root, `packages/` holds only what npm publishes, and every C# proje
 Docs Site included, moves to `dotnet/` with `ExGrid.slnx` and `global.json`; layer 3 moves to
 `tests/browser/`.)*
 
+*(2026-12-27, [ADR-1020](./1020-an-npm-package-ships-its-modules-as-files-of-their-own.md): esbuild no longer bundles a package that npm publishes into one
+file. It writes each module as a file of its own, so that a Consumer's bundler leaves out what the application does not reach.)*
+
 *(2026-12-26, the grid and its parts: `GridView`, the class that drew the grid and answered every input, had come
 to 19,389 lines. What it did stands in parts now, each a class in a file of its own in `packages/core/src/dom/`
 that holds the state it alone writes: the scroll, the painters, the keys, the presses, the open edit, the

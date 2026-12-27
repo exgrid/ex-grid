@@ -21,9 +21,7 @@
     "./styles.css": "./ex-chart.min.css"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/index.d.ts",
+    "dist",
     "ex-chart.min.css",
     "ex-chart.min.css.map"
   ],

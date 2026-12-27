@@ -19,7 +19,7 @@ One directory per package:
 | `blazor/` | `@ex-grid/blazor` (private) | Blazor's ExGrid in the browser: the bridge between `ExGrid.Components.ExGrid` in .NET and the core, bundled into the `ex-grid-core.min.js` the ExGrid NuGet package ships as ExGrid builds, beside the Shared Script (`ex-grid-script.min.js`, from `src/shared.ts`), which holds the core and the data for every product's Blazor module (ADR-0411); never published to npm (ADR-0350 section 7). Its value text is held to the C# half by the shared cases of `tests/cases/blazor/` |
 | `mcp/` | `@ex-grid/mcp` | The documentation for a coding agent: a Model Context Protocol server, a program and not a library, that answers from the text of its version, `docs.json`, which the Docs tool writes beside it before it is packed. It bundles the official SDK and declares no dependency, is held to `ExGrid.Mcp` by the shared cases of `tests/cases/mcp/`, and is packed and compared with it by `tools/mcp-package/check.mjs` (ADR-0540) |
 
-`shared/` beside them is no package: it holds the sources more than one package bundles into itself, which each takes by
+`shared/` beside them is no package: it holds the sources more than one package carries in itself, which each takes by
 its relative path (`../../shared/src/…`) and none exports ([ADR-0370](../docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md),
 section 9): .NET's custom number format and text comparison, the checks of `must.ts`, and the definitions of the Chart
 Spec that the AI tools of ExBoard and ExChart both say. It is held by the tests of the packages that take it.
@@ -48,13 +48,19 @@ turns it into the table per product that CI puts into the run's summary and the 
 
 - **How the code is written, and what the lint refuses, is [CONVENTIONS.md](CONVENTIONS.md).** Above
   all: a missing value or a failure is never replaced by a value nobody chose.
-- **A build compiles the declarations with `tsc`, bundles the JavaScript with esbuild, and holds the
+- **A build compiles the declarations with `tsc`, writes each module `src/index.ts` reaches into `dist/` as a
+  file of its own with esbuild ([ADR-1020](../docs/adr/1020-an-npm-package-ships-its-modules-as-files-of-their-own.md)), and holds the
   package's public surface to its report**, `<package>/etc/<name>.api.md`, with API Extractor: the
   counterpart of a NuGet package's `PublicAPI.Unshipped.txt` and its XML doc rule
   ([ADR-0201](../docs/adr/0201-the-public-surface-is-what-consumers-chromes-and-the-sibling-products-use.md)).
   An export that is not in the report, one that is in it and gone, and an exported member without a doc
   comment each fail the build. `npm run api` writes the report instead of comparing it: read its diff,
   because a line you did not mean is a member made public by mistake.
+- **A module does nothing as it is loaded, and a package names every package it takes.** A Consumer's bundler leaves out a
+  module only where leaving it out changes nothing, which `sideEffects` in the manifest promises. The build refuses a
+  source of another package's that is not in `dependencies`. CI's `npm-packages` job says in the run's summary what an
+  application that draws a grid, a chart or both downloads, beside the newest release's figures: read it when a change
+  makes one product import more of another.
 - **What is exported from a package's `src/index.ts` is public, and nothing else is.** A module the
   core uses inside itself is not exported there, however public its own `export` looks.
 - **Layer 1's cases are shared with the C# core.** They live as JSON under
