@@ -31,13 +31,13 @@ async function measure(directory) {
     }));
 }
 
-/** Installs the newest release's packages into an application of its own, and measures it. Answers its version too. */
-async function measureRelease() {
+/** Installs the packages of the newest release the registry held at `before` into an application of its own, and measures it. Answers its version too. */
+async function measureRelease(before) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ex-grid-npm-release-'));
     try {
         fs.writeFileSync(path.join(directory, 'package.json'), '{ "private": true }\n');
         // The peers, React among them, are left out of the bundle, so they need not be installed.
-        execFileSync('npm', ['install', '@ex-grid/react@latest', '@ex-grid/chart-react@latest', '--legacy-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel', 'error'], { cwd: directory, stdio: 'inherit', shell: process.platform === 'win32' });
+        execFileSync('npm', ['install', `--before=${before}`, '@ex-grid/react@latest', '@ex-grid/chart-react@latest', '--legacy-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel', 'error'], { cwd: directory, stdio: 'inherit', shell: process.platform === 'win32' });
         const { version } = JSON.parse(fs.readFileSync(path.join(directory, 'node_modules/@ex-grid/react/package.json'), 'utf8'));
         return { version, sizes: await measure(directory) };
     } finally {
@@ -47,18 +47,19 @@ async function measureRelease() {
 
 const kilobytes = bytes => `${(bytes / 1000).toFixed(1)} kB`;
 
-/** The report, as Markdown: what `consumer`, an application with the packed packages installed, downloads at `version`. */
-export async function sizesReport(consumer, version) {
-    const [sizes, release] = await Promise.all([measure(consumer), measureRelease()]);
+/** The report, as Markdown: what `consumer`, an application with the packed packages installed, downloads at `version`, beside the newest release the
+ * registry held at `before`. */
+export async function sizesReport(consumer, version, before) {
+    const [sizes, release] = await Promise.all([measure(consumer), measureRelease(before)]);
     const rows = sizes.map(({ what, minified, gzipped }, index) => {
-        const { gzipped: before } = release.sizes[index];
-        const change = (gzipped - before) / before * 100;
-        return `| ${what} | ${kilobytes(gzipped)} | ${kilobytes(before)} | ${change > 0 ? '+' : ''}${change.toFixed(1)}% | ${kilobytes(minified)} |`;
+        const { gzipped: released } = release.sizes[index];
+        const change = (gzipped - released) / released * 100;
+        return `| ${what} | ${kilobytes(gzipped)} | ${kilobytes(released)} | ${change > 0 ? '+' : ''}${change.toFixed(1)}% | ${kilobytes(minified)} |`;
     });
     return [
         '### What an application downloads',
         '',
-        `Bundled and minified with esbuild from the packed packages, React left out. ${release.version} is the newest release.`,
+        `Bundled and minified with esbuild from the packed packages, React left out. ${release.version} is the newest release the registry held an hour before this.`,
         '',
         `| What it imports | ${version}, gzipped | ${release.version}, gzipped | Change | ${version}, before gzip |`,
         '|---|---:|---:|---:|---:|',

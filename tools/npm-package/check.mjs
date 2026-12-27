@@ -254,7 +254,7 @@ try {
     failures.push('Node could not run the packages that compute (above).');
 }
 console.log('== what an application downloads');
-const sizes = await sizesReport(consumer, version);
+const sizes = await sizesReport(consumer, version, anHourAgo);
 console.log(sizes);
 if (process.env.GITHUB_STEP_SUMMARY !== undefined) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${sizes}\n`);
 if (process.env.EXGRID_KEEP_CONSUMER === undefined) {
