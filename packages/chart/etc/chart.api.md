@@ -1493,6 +1493,7 @@ export interface LegendEntry {
     readonly paired: boolean;
     readonly stacked: boolean;
     readonly unjoined: boolean;
+    readonly unmarked: boolean;
 }
 
 // @public
@@ -2444,6 +2445,7 @@ export interface ReadingLine {
     readonly note: string | null;
     readonly paired: boolean;
     readonly stacked: boolean;
+    readonly unmarked: boolean;
     readonly value: string | null;
     readonly y: number | null;
 }

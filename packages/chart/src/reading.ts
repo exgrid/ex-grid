@@ -26,7 +26,7 @@ import { nodeName, untitled, wayOf, type FlowSide } from './flows';
 import { middleOfPart, type PlacedPart } from './part-layout';
 import { partShare, writePath, writeWhole } from './parts';
 import { bandsOf, colourSaid, profilesOf, writeColumn, type PlacedProfiles } from './profiles';
-import { yOf, type ChartMark, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
+import { isUnmarked, yOf, type ChartMark, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
@@ -52,6 +52,8 @@ export interface ReadingLine {
     readonly stacked: boolean;
     /** Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908). */
     readonly paired: boolean;
+    /** Whether it is a Level whose line has no marker on its points, whose swatch is the line alone (ADR-0256). */
+    readonly unmarked: boolean;
     /** The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906), or of the row, where a column colours it (ADR-0949); `null` on any other. */
     readonly cell: ReadingCell | null;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
@@ -184,7 +186,7 @@ function heldAt(definition: ChartDefinition, scene: ChartScene, position: number
     const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
     const lines = p.series.map(piece => {
         const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
-        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible, definition.series);
+        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : Object.freeze({ ...line(s, piece, p, axis, position, visible, definition.series), unmarked: isUnmarked(s, definition) });
     });
     return { lines, totals: p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [] };
 }
@@ -570,7 +572,7 @@ function reading(position: string, lines: readonly ReadingLine[], more: number, 
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
-    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, cell: null, value, note, y });
+    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, unmarked: false, cell: null, value, note, y });
 }
 
 // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the

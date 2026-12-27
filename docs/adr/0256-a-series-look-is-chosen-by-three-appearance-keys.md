@@ -44,3 +44,8 @@ never a series' colour.)*
 a line-style key that is a pattern's own name, `solid`, `dashed`, `dotted` or `dashDotted`, takes that slot, and a marker key
 that is a shape's, `circle`, `square`, `diamond` or `triangle`, takes that one, wherever they stand; every other key takes the
 next slot, as above.)*
+
+*(2026-12-27: a swatch is the series as it is drawn, as Excel's legend key is. A line whose points have no marker has none in the
+legend and the tooltip either; until then every line's swatch had a marker, a circle where it had no marker key, so beside a line
+that had one it read as marked too. A Level of a Stack keeps its area, a step its marker, and a shape around a middle the dot it has
+at every name.)*

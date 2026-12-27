@@ -1813,6 +1813,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": "20",
               "note": null,
               "y": null
@@ -1824,6 +1825,7 @@
               "kind": "amount",
               "stacked": false,
               "paired": false,
+              "unmarked": false,
               "value": null,
               "note": "missing",
               "y": null
@@ -1911,6 +1913,7 @@
             "kind": "amount",
             "stacked": false,
             "paired": false,
+            "unmarked": false,
             "value": "20",
             "note": "20%, Budget",
             "y": null

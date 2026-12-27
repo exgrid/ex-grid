@@ -1264,6 +1264,50 @@
       ]
     },
     {
+      "name": "ADR-0256: a line's swatch has a marker only where its points have one, in the legend and whatever is hidden",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {"id": "close", "name": "Close", "kind": "level", "points": [[0, 1], [10, 3]]},
+          {"id": "fixing", "name": "Fixing", "kind": "level", "points": [[0, 2], [10, 1]], "keys": {"colour": "fixing", "marker": "fixing"}},
+          {"id": "quotes", "name": "Quotes", "kind": "level", "points": [[1, 2], [9, 2.5]], "keys": {"colour": "quotes"}},
+          {"id": "curve", "name": "Curve", "kind": "level", "points": [[1, 2], [9, 2.5]], "interpolated": true, "keys": {"colour": "quotes"}},
+          {"id": "rate", "name": "Rate", "kind": "rateOverInterval", "points": [[0, 1], [10, 3]]},
+          {"id": "area", "name": "Area", "kind": "level", "stack": "All", "points": [[0, 1], [10, 1]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 320}, "view": {"hidden": ["quotes", "curve"]}},
+      "expect": [
+        {"at": "panels.0.legend", "map": "id", "is": ["close", "fixing", "quotes", "rate", "area"]},
+        {"at": "panels.0.legend", "map": "unmarked", "is": [true, false, false, false, false]}
+      ]
+    },
+    {
+      "name": "ADR-0256: a line's swatch has a marker only where its points have one, in the tooltip",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {"id": "close", "name": "Close", "kind": "level", "points": [[0, 1], [10, 3]]},
+          {"id": "fixing", "name": "Fixing", "kind": "level", "points": [[0, 2], [10, 1]], "keys": {"colour": "fixing", "marker": "fixing"}}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 320}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 0}},
+      "expect": [
+        {"at": "lines", "map": "id", "is": ["fixing", "close"]},
+        {"at": "lines", "map": "unmarked", "is": [false, true]}
+      ]
+    },
+    {
+      "name": "ADR-0960: a shape around a middle has a dot at every name, and so has its swatch",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Return", "Risk", "Cost"]},
+        "polar": {"to": 5},
+        "series": [{"id": "g", "name": "Global", "kind": "level", "points": [[0, 4], [1, 3], [2, 2]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 320}},
+      "expect": [{"at": "panels.0.legend", "map": "unmarked", "is": [false]}]
+    },
+    {
       "name": "ADR-0256: no colour slot at all is refused",
       "definition": "exposure",
       "appearance": {

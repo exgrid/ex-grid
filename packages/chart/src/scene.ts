@@ -109,6 +109,8 @@ export interface LegendEntry {
     readonly byColour: boolean;
     /** Whether it is of marks nothing joins, whose swatch is the marker alone: Observations (ADR-0290), unless their Interpolated curve shares the entry (ADR-0257). */
     readonly unjoined: boolean;
+    /** Whether it is of Levels whose line has no marker on its points, whose swatch is the line alone (ADR-0256). */
+    readonly unmarked: boolean;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -1271,7 +1273,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 const { series: s } = item;
                 const sharing = definition.series.filter(o => keyOf(o) === keyOf(s));
                 const allHidden = sharing.every(o => !visibleIds.has(o.id));
-                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, byColour: false, unjoined: sharing.every(o => o.kind === 'observation'), hidden: allHidden, box }));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, byColour: false, unjoined: sharing.every(o => o.kind === 'observation'), unmarked: sharing.every(o => isUnmarked(o, definition)), hidden: allHidden, box }));
             } else {
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
@@ -1425,13 +1427,14 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
 }
 
 // A legend's entry with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
-const entryAs = (kind: SeriesKind, { series }: ChartDefinition, keys: ReadonlyMap<string, string>, lookOf: (s: ChartSeries) => SeriesLook, visible: ReadonlySet<string>) =>
+const entryAs = (kind: SeriesKind, definition: ChartDefinition, keys: ReadonlyMap<string, string>, lookOf: (s: ChartSeries) => SeriesLook, visible: ReadonlySet<string>) =>
     ({ item, box }: PlacedItem): readonly LegendEntry[] => {
         if (item.role !== undefined) {
             return [];
         }
         const key = defined(keys.get(item.series.id), item.series.id);
-        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, unjoined: kind === 'observation', hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
+        const sharing = definition.series.filter(o => keys.get(o.id) === key);
+        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, unjoined: kind === 'observation', unmarked: sharing.every(o => isUnmarked(o, definition)), hidden: sharing.every(o => !visible.has(o.id)), box })];
     };
 
 // What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.
@@ -2966,6 +2969,12 @@ function marked(s: ChartSeries, visible: readonly ChartSeries[]): boolean {
     return s.kind !== 'level' || s.keys?.marker !== undefined || s.interpolated
         || visible.some(o => o.id !== s.id && o.interpolated && o.effectiveKeys.colour === s.effectiveKeys.colour);
 }
+
+/**
+ * Whether `s` is a line with no marker on its points, whatever is hidden, which its swatch shows it by. A Level of a Stack is an area,
+ * and around a middle a shape has a dot at every name (ADR-0960).
+ */
+export const isUnmarked = (s: ChartSeries, { polar, series }: ChartDefinition): boolean => polar === undefined && !isStackedLevel(s) && !marked(s, series);
 
 interface PieceParts {
     readonly lines?: readonly (readonly DrawnPoint[])[];
