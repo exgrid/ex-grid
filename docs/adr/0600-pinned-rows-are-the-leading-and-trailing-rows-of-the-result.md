@@ -110,7 +110,9 @@ axes, as the header's corner is.
   its margin box's containing block). Neither adds to the content's height, which the spacer states.
 - **Each band holds its own Selection layers** (shade, pinned, scrolling, and the Row Headings' Heading
   Marks), the same rectangles cut to the band's rows; a range across a band's edge is painted in both, its
-  edge open where it crosses. The Cell Editor and the Keyboard Field stand in the band of the row they are
+  edge open where it crosses. *(2026-12-28: a range that ends at the band's edge has that side of its
+  outline inside, on either side of the edge, and is outlined by the layers over its own rows alone;
+  [ADR-0008](./0008-selection-is-painted-by-an-overlay.md)'s note of that day.)* The Cell Editor and the Keyboard Field stand in the band of the row they are
   over.
 - **A band takes no press.** It is `pointer-events: none`, so a press falls to the rows' layer beneath, which
   reads the cell by arithmetic as it always has (ADR-0004), with the band's pixels answered as the band's

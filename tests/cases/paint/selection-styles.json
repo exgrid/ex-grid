@@ -1,5 +1,5 @@
 {
-  "about": "Where a selected rectangle is painted, as an inline style (ADR-0008, ADR-0053, ADR-0206, ADR-0170): the selection layers' contract, the same under every Framework Adapter (ADR-0350). The C# core's SelectionStyles is a static class; the Script Core's paint/selection-styles.ts has its functions, Focus under the name focusStyle. Every case runs on four columns 100, 80, 120 and 90 px wide, the first pinned, in a 400 px Viewport: column edges at 0, 100, 180, 300 and 390. Rows are 24 px, and the painted slice is rows 10 to 29. The fill handle's cases give it 8 px a side, and name where the readable area begins. The last row is 999 unless a case is about the grid's end.",
+  "about": "Where a selected rectangle is painted, as an inline style (ADR-0008, ADR-0053, ADR-0206, ADR-0170): the selection layers' contract, the same under every Framework Adapter (ADR-0350). The C# core's SelectionStyles is a static class; the Script Core's paint/selection-styles.ts has its functions, Focus under the name focusStyle. Every case runs on four columns 100, 80, 120 and 90 px wide, the first pinned, in a 400 px Viewport: column edges at 0, 100, 180, 300 and 390. Rows are 24 px, and the painted slice is rows 10 to 29. The fill handle's cases give it 8 px a side, and name where the readable area begins. The last row is 999, and every row before it stands with its bottom edge open, unless a case is about what ends the rows.",
   "kind": "scriptCalls",
   "subject": "SelectionStyles",
   "cases": [
@@ -9,12 +9,12 @@
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 1, "rowCount": 3, "columnCount": 2}, {"row": 12, "column": 1},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 100px; top: 48px; width: 200px; height: 72px; --ex-outline-in-l: 1"},
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 1, "rowCount": 3, "columnCount": 2}, {"row": 12, "column": 1},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": null}
       ]
     },
@@ -24,12 +24,12 @@
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 3}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 300px; height: 48px; clip-path: inset(-24px 200px -24px -24px); --ex-outline-in-l: 1"},
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 3}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 300px; height: 48px; clip-path: inset(-24px -24px -24px 100px); --ex-outline-in-l: 1"}
       ]
     },
@@ -39,7 +39,7 @@
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 2, "rowCount": 1, "columnCount": 1}, {"row": 12, "column": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": null}
       ]
     },
@@ -49,12 +49,12 @@
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 2, "rowCount": 1, "columnCount": 1}, {"row": 12, "column": 1},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 180px; top: 48px; width: 120px; height: 24px"},
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 2, "rowCount": 1, "columnCount": 1}, {"row": 12, "column": 1},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 80, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 80, "hasHeader": true}],
           "is": "left: 180px; top: 48px; width: 120px; height: 24px; --ex-outline-in-l: 1"}
       ]
     },
@@ -134,17 +134,17 @@
         {"static": "focus", "args": [
           {"row": 11, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 12, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 12, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 24px; width: 100px; height: 24px; --ex-outline-in-l: 1; --ex-outline-heading-t: 1"},
         {"static": "focus", "args": [
           {"row": 11, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 12, "scrollLeftPx": 0, "hasHeader": false, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 12, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": false}],
           "is": "left: 0px; top: 24px; width: 100px; height: 24px; --ex-outline-in-t: 1; --ex-outline-in-l: 1"},
         {"static": "focus", "args": [
           {"row": 11, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 12, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 12, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": null}
       ]
     },
@@ -154,7 +154,7 @@
         {"static": "copied", "args": [
           {"topRow": 12, "leftColumn": 1, "rowCount": 3, "columnCount": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 100px; top: 48px; width: 200px; height: 72px; --ex-outline-in-t: 1; --ex-outline-in-l: 1"}
       ]
     },
@@ -245,11 +245,11 @@
     {
       "name": "ADR-0857: a range across both pinned blocks is drawn whole in each band, cut where the band ends, the trailing one as far right as it is held",
       "expect": [
-        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
-        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 90px -24px 100px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
-        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+        {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: -90px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px -24px -24px 300px); --ex-outline-in-r: 1"},
         {"static": "tint", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing"],
           "is": "left: 210px; top: 48px; width: 90px; height: 72px"}
@@ -258,9 +258,9 @@
     {
       "name": "ADR-0857: the Focus and the fill handle on a trailing Pinned Column stand where it is held, and nowhere in the scrollable layer",
       "expect": [
-        {"static": "focus", "args": [{"row": 12, "column": 3}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+        {"static": "focus", "args": [{"row": 12, "column": 3}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 210px; top: 48px; width: 90px; height: 24px; --ex-outline-in-r: 1"},
-        {"static": "focus", "args": [{"row": 12, "column": 3}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
+        {"static": "focus", "args": [{"row": 12, "column": 3}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
           "is": null},
         {"static": "handle", "args": [{"topRow": 12, "leftColumn": 3, "rowCount": 1, "columnCount": 1}, "bottomRight", {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, 8, "trailing", {"topPx": 0, "leftPx": 100, "lastRow": 999}],
           "is": "left: 292px; top: 68px; width: 8px; height: 8px"}
@@ -272,32 +272,32 @@
         {"static": "focus", "args": [
           {"row": 20, "column": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 180px; top: 240px; width: 120px; height: 24px; --ex-outline-in-b: 1"},
         {"static": "focus", "args": [
           {"row": 19, "column": 3},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 300px; top: 216px; width: 90px; height: 24px; --ex-outline-in-r: 1"},
         {"static": "focus", "args": [
           {"row": 20, "column": 3},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 300px; top: 240px; width: 90px; height: 24px; --ex-outline-in-r: 1; --ex-outline-in-b: 1"},
         {"static": "box", "args": [
           {"topRow": 19, "leftColumn": 2, "rowCount": 2, "columnCount": 2}, {"row": 19, "column": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 180px; top: 216px; width: 210px; height: 48px; --ex-outline-in-r: 1; --ex-outline-in-b: 1"},
         {"static": "box", "args": [
           {"topRow": 18, "leftColumn": 2, "rowCount": 2, "columnCount": 1}, {"row": 18, "column": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 180px; top: 192px; width: 120px; height: 48px"},
         {"static": "copied", "args": [
           {"topRow": 19, "leftColumn": 2, "rowCount": 2, "columnCount": 2},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 180px; top: 216px; width: 210px; height: 48px; --ex-outline-in-r: 1; --ex-outline-in-b: 1"}
       ]
     },
@@ -307,13 +307,118 @@
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 4}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 390px; height: 48px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 4}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
-          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 19, "scrollLeftPx": 0, "hasHeader": true}],
           "is": "left: 0px; top: 48px; width: 390px; height: 48px; clip-path: inset(-24px -24px -24px 100px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"}
+      ]
+    },
+    {
+      "name": "ADR-0008, ADR-0857: a side against the trailing Pinned Columns keeps its outline inside, where the block would cover half of it, and one short of them stands open",
+      "expect": [
+        {"static": "focus", "args": [
+          {"row": 12, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 90, "hasHeader": true}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 24px; --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
+        {"static": "focus", "args": [
+          {"row": 12, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 24px; --ex-outline-in-r: 1"},
+        {"static": "focus", "args": [
+          {"row": 12, "column": 1},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 100px; top: 48px; width: 80px; height: 24px; --ex-outline-in-l: 1"},
+        {"static": "box", "args": [
+          {"topRow": 12, "leftColumn": 1, "rowCount": 2, "columnCount": 2}, {"row": 12, "column": 1},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 100px; top: 48px; width: 200px; height: 48px; --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
+        {"static": "copied", "args": [
+          {"topRow": 12, "leftColumn": 2, "rowCount": 2, "columnCount": 1},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 48px; --ex-outline-in-r: 1"}
+      ]
+    },
+    {
+      "name": "ADR-0008: a side against the Viewport's right edge keeps its outline inside, and stands open once it is scrolled clear of it",
+      "expect": [
+        {"static": "focus", "args": [
+          {"row": 12, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 300}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 24px; --ex-outline-in-r: 1"},
+        {"static": "focus", "args": [
+          {"row": 12, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 300}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 998, "scrollLeftPx": 10, "hasHeader": true}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 24px"}
+      ]
+    },
+    {
+      "name": "ADR-0008: a side below the last row whose bottom edge stands open keeps its outline inside",
+      "expect": [
+        {"static": "focus", "args": [
+          {"row": 14, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 14, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 96px; width: 120px; height: 24px"},
+        {"static": "focus", "args": [
+          {"row": 15, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 14, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 120px; width: 120px; height: 24px; --ex-outline-in-b: 1"},
+        {"static": "box", "args": [
+          {"topRow": 13, "leftColumn": 2, "rowCount": 3, "columnCount": 1}, {"row": 13, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 14, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 72px; width: 120px; height: 72px; --ex-outline-in-b: 1"},
+        {"static": "copied", "args": [
+          {"topRow": 13, "leftColumn": 2, "rowCount": 3, "columnCount": 1},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "lastOpenRow": 14, "scrollLeftPx": 0, "hasHeader": true}],
+          "is": "left: 180px; top: 72px; width: 120px; height: 72px; --ex-outline-in-b: 1"}
+      ]
+    },
+    {
+      "name": "ADR-0008, ADR-0600: a layer over some of the rows outlines a range that reaches one of them, and none that ends beside them",
+      "expect": [
+        {"static": "focus", "args": [
+          {"row": 11, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": null},
+        {"static": "focus", "args": [
+          {"row": 12, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": "left: 180px; top: 48px; width: 120px; height: 24px; --ex-outline-heading-t: 1"},
+        {"static": "focus", "args": [
+          {"row": 16, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": "left: 180px; top: 144px; width: 120px; height: 24px; --ex-outline-in-b: 1"},
+        {"static": "focus", "args": [
+          {"row": 17, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": null},
+        {"static": "box", "args": [
+          {"topRow": 10, "leftColumn": 2, "rowCount": 3, "columnCount": 1}, {"row": 10, "column": 2},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": "left: 180px; top: 0px; width: 120px; height: 72px; --ex-outline-heading-t: 1"},
+        {"static": "copied", "args": [
+          {"topRow": 17, "leftColumn": 2, "rowCount": 2, "columnCount": 1},
+          {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
+          24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 13, "lastOpenRow": 15, "scrollLeftPx": 0, "hasHeader": true, "rows": {"start": 12, "count": 5}}],
+          "is": null}
       ]
     },
     {

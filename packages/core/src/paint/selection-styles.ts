@@ -27,25 +27,28 @@ import type { RowPlacement } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 
 /**
- * What lies above the selection layer at its edges at the moment (ADR-0008, 2026-10-01): `firstOpenRow`
- * is the first row whose top edge lies below the top of the readable area, `scrollLeftPx` the horizontal
- * scroll offset, which takes a scrollable column's left edge under the Row Headings or the pinned block,
- * and `hasHeader` whether a Heading Mark can replace the covered top side. `lastRow` is the last row the
- * grid scrolls to, the page's under a pager (ADR-0015): nothing of the grid lies below it.
+ * What ends a selection layer at its edges at the moment (ADR-0008, 2026-10-01 and 2026-12-28): `firstOpenRow`
+ * is the first row whose top edge lies below the top of the readable area, and `lastOpenRow` the last one whose
+ * bottom edge lies above its end, with more of the grid below: never the last row the grid scrolls to.
+ * `scrollLeftPx` is the horizontal scroll offset, which takes a scrollable column's edges under the Row Headings
+ * or a pinned block, or to the Viewport's edge, and `hasHeader` whether a Heading Mark can replace the covered
+ * top side. `rows` are the rows the layer is over, where Pinned Rows keep others from it (ADR-0600): a range
+ * with none of them is outlined in the band that holds it alone, and none of its outline shows here.
  */
 export interface OutlineCover {
     readonly firstOpenRow: number;
+    readonly lastOpenRow: number;
     readonly scrollLeftPx: number;
     readonly hasHeader: boolean;
-    readonly lastRow: number;
+    readonly rows?: RowRange | undefined;
 }
 
 /**
  * Where the readable area begins, for a fill handle held at its edge (ADR-0050, item 5): `topPx` is its top in
  * the selection layers' coordinates, measured from the painted slice's top, so the part of the first painted
  * row under the header; and `leftPx` its left in the scrollable layer's, the content's, which is the horizontal
- * scroll offset plus the Row Headings and the pinned block that cover the edge. `lastRow` is
- * {@link OutlineCover}'s.
+ * scroll offset plus the Row Headings and the pinned block that cover the edge. `lastRow` is the last row the
+ * grid scrolls to, the page's under a pager (ADR-0015): nothing of the grid lies below it.
  */
 export interface ReadableEdge {
     readonly topPx: number;
@@ -104,10 +107,7 @@ export function box(
     band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
     if (sameRange(range, cellsOf(focus))) return undefined;
-    const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
-    const side = sideOf(range, columns, band);
-    if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range, side.first, columns, band, cover, true);
+    return outlined(range, columns, placement, painted, band, cover, true);
 }
 
 /**
@@ -189,10 +189,7 @@ export function whole(
 export function copied(
     range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
-    const side = sideOf(range, columns, band);
-    if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range, side.first, columns, band, cover, false);
+    return outlined(range, columns, placement, painted, band, cover, false);
 }
 
 /** The Focus as one layer paints it: its cell, with the sides of its outline that stay inside the cell; `undefined` when
@@ -201,11 +198,7 @@ export function copied(
 export function focusStyle(
     focus: FocusCells, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const cells = cellsOf(focus);
-    const style = whole(cells, columns, placement, painted, band, placement.baseRowHeightPx);
-    const side = sideOf(cells, columns, band);
-    if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(cells, side.first, columns, band, cover, true);
+    return outlined(cellsOf(focus), columns, placement, painted, band, cover, true);
 }
 
 /** Where a Reference Outline is grabbed (ADR-0480): an edge, which moves the Reference, or a corner square, which
@@ -478,22 +471,39 @@ function heldEdgesPx(range: SelectionRange, columns: ColumnGeometry, readable: R
     ];
 }
 
+// A rectangle whose outline the stylesheet draws round it, whole and clipped to the layer's side, with the sides that stay inside.
+function outlined(
+    range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
+    headingMark: boolean,
+): string | undefined {
+    if (cover.rows !== undefined && (bottomRow(range) < cover.rows.start || range.topRow >= cover.rows.start + cover.rows.count)) return undefined;
+    const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
+    const side = sideOf(range, columns, band);
+    if (style === undefined || side === undefined) return undefined;
+    return style + outlineSides(range, side.first, columns, band, cover, headingMark);
+}
+
 // The sides that need their outline inside (ADR-0008, D2, 2026-10-14). A Heading Mark replaces the side
 // hidden beneath a header or Row Headings; a pinned block's boundary and an unheaded grid edge have no
 // replacing mark, so their outline stays inside. Copied Range dashes have no replacing mark. On the last row
 // and the last column nothing lies past the edge: a side drawn there would reach past what the grid scrolls, and
 // give a grid as large as its rows something to scroll to (2026-12-28). So it is in every band: a range across the
 // pinned boundary is drawn whole in each, and the clip that hides a side leaves it among what the browser scrolls.
+// The bottom and the right stay inside too where the readable area ends on them, at pinned rows or columns or at the
+// Viewport's own edge, as the top and the left do where it begins.
 function outlineSides(range: SelectionRange, firstColumn: number, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
     const top = range.topRow < cover.firstOpenRow;
     // The trailing block lies over the scrollable columns, so its own left side is never covered (ADR-0857).
     const left = band !== 'trailing' && (band === 'leading'
         ? columns.offsetPxOf(firstColumn) <= columns.leadWidthPx + flushPx
         : columns.offsetPxOf(firstColumn) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
+    const endPx = Math.min(columns.totalWidthPx, columns.viewportWidthPx) - columns.pinnedTrailingWidthPx;
+    const right = rightColumn(range) === columns.count - 1
+        || (band === 'scrollable' && columns.offsetPxOf(rightColumn(range) + 1) - cover.scrollLeftPx >= endPx - flushPx);
     const headingTop = top && headingMark && cover.hasHeader;
     const headingLeft = left && headingMark && columns.leadWidthPx > 0 && (band === 'leading' || columns.pinnedCount === 0);
     const flags = (top && !headingTop ? 1 : 0) | (left && !headingLeft ? 2 : 0) | (headingTop ? 4 : 0) | (headingLeft ? 8 : 0)
-        | (rightColumn(range) === columns.count - 1 ? 16 : 0) | (bottomRow(range) === cover.lastRow ? 32 : 0);
+        | (right ? 16 : 0) | (bottomRow(range) > cover.lastOpenRow ? 32 : 0);
     return itemAt(outlineSideStyles, flags);
 }
 

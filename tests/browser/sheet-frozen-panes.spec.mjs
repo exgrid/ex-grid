@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.mjs';
-import { sheet, at, cell, clickCell, columnHeader, expectCovers, expectFocusAt, expectSelectionIsCell, goTo, nameBox, toolbarItem } from './sheet-helpers.mjs';
+import { sheet, at, cell, clickCell, columnHeader, expectFocusAt, expectSelectionIsCell, goTo, nameBox, toolbarItem } from './sheet-helpers.mjs';
 
 // Frozen Panes with a real pointer and a real wheel (ADR-0730), on /workbook?freeze=1: the page's toolbar carries
 // Freeze Panes in a View row and fixes no Pinned Rows or Pinned Columns, so what the user freezes is the Sheet's. What
@@ -38,22 +38,6 @@ function placesOf(grid, ...addresses) {
     }), suffixes);
 }
 
-/**
- * Asserts the Selection is the one cell at an address, with every Focus outline the grid paints lying over it: a cell
- * inside the frozen rows is outlined in their band's layer and in the rows' own, one over the other (ADR-0600), so
- * expectSelectionIsCell, which reads one outline, cannot be used there, and an outline drawn off its cell is the
- * defect this file holds.
- */
-async function expectOutlinedAt(grid, address) {
-    await expect(grid.locator('.ex-range')).toHaveCount(0);
-    const outlines = grid.locator('.ex-focus');
-    await expect(outlines.first()).toBeAttached();
-    const count = await outlines.count();
-    for (let index = 0; index < count; index++) {
-        await expectCovers(outlines.nth(index), grid, address, address);
-    }
-}
-
 test('SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B where they stand while the wheel scrolls the rest, and the Selection is painted on its cell inside them (ADR-0730) @behaviour', async ({ page }) => {
     await page.goto('/workbook?freeze=1');
     const grid = sheet(page);
@@ -64,15 +48,15 @@ test('SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B whe
     await choose(page, 'Freeze Panes');
     await expect(grid.locator('.ex-pinned-rows-top .ex-row')).toHaveCount(2);
 
-    // Before any scroll, a cell of a frozen column under the frozen rows, and one inside both: the Focus outline covers
-    // that cell, not the one under it. The Keyboard Field over a frozen cell is held beside the path expectFocusAt
-    // reads, so the Name Box says where the Focus went.
+    // Before any scroll, a cell of a frozen column under the frozen rows, and one inside both: one Focus outline is
+    // painted and covers that cell, not the one under it (ADR-0008, 2026-12-28). The Keyboard Field over a frozen cell
+    // is held beside the path expectFocusAt reads, so the Name Box says where the Focus went.
     await clickCell(grid, 'A4');
     await expect(nameBox(grid)).toHaveValue('A4');
-    await expectOutlinedAt(grid, 'A4');
+    await expectSelectionIsCell(grid, 'A4');
     await clickCell(grid, 'B2');
     await expect(nameBox(grid)).toHaveValue('B2');
-    await expectOutlinedAt(grid, 'B2');
+    await expectSelectionIsCell(grid, 'B2');
     const [a1, b2, c1] = await placesOf(grid, 'A1', 'B2', 'C1');
 
     // Down and right by the wheel, as a user scrolls: rows 1 and 2 keep their place, and so do columns A and B; C1
@@ -95,7 +79,7 @@ test('SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B whe
     // Scrolled, the same holds for a frozen column's cell far down.
     await goTo(grid, 'A60');
     await expect(cell(grid, 'A60')).toHaveText('Row 60');
-    await expectOutlinedAt(grid, 'A60');
+    await expectSelectionIsCell(grid, 'A60');
 
     // Unfreeze Panes lets them go: row 1 scrolls away with the rest when the Focus goes down the Sheet.
     await choose(page, 'Unfreeze Panes');

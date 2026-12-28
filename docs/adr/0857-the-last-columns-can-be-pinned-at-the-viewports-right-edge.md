@@ -65,5 +65,5 @@ A Board's grid (ADR-0342) does not hold it: its View has no such member, and a `
 ## Consequences
 
 - Trailing Pinned Columns are outside virtualisation and cost directly, as leading ones do. Pin a handful at each edge.
-- Where a range ends just before the trailing block at the furthest scroll, the block covers the part of its outline that lies outside the range, one Device Pixel of two.
+- Where a range ends just before the trailing block at the furthest scroll, the block covers the part of its outline that lies outside the range, one Device Pixel of two. *(2026-12-28: no longer. That side stays inside the range while it stands against the block, so all four are equally wide; [ADR-0008](./0008-selection-is-painted-by-an-overlay.md)'s note of that day.)*
 - The C# `ColumnGeometry` keeps the leading block alone: it paints nothing, and its shared cases are unchanged. The new behaviour's cases are the Script Core's (`tests/cases/columns/trailing-geometry.json`). *(2026-12-25: that class is removed, as nothing in .NET had read it since the Script Core drew Blazor's grid; ADR-0350 section 7.)*

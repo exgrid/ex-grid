@@ -1393,7 +1393,8 @@ select.ex-filter-field { padding: 0; }
    replacing mark, so that side stays inside: the core marks it with --ex-outline-in-t or
    --ex-outline-in-l from the geometry it already holds. So it does the bottom side on the last row
    and the right side in the last column, with --ex-outline-in-b and --ex-outline-in-r: nothing
-   lies past them, and a pixel painted there is a pixel the browser scrolls to (2026-12-28). The
+   lies past them, and a pixel painted there is a pixel the browser scrolls to (2026-12-28); and so
+   where pinned rows, trailing pinned columns or the Viewport's own edge would cut that pixel off. The
    outline is a box of its own, so a side can move without moving the range's tint, and its width
    is --ex-outline-width, two Device Pixels by default so every side matches the Heading Mark
    at every scale (ADR-0008 D2 / ADR-0090). Paint only: nothing in C# reads the width. */
@@ -1406,6 +1407,14 @@ select.ex-filter-field { padding: 0; }
     right: calc((1 - var(--ex-outline-in-r, 0)) * (var(--ex-rule-dp, 1px) - var(--ex-outline-width, calc(2 * var(--ex-dp, 1px)))));
     bottom: calc((1 - var(--ex-outline-in-b, 0)) * (var(--ex-rule-dp, 1px) - var(--ex-outline-width, calc(2 * var(--ex-dp, 1px)))));
     border: var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))) solid var(--ex-focus-outline, CanvasText);
+}
+/* A band of Pinned Rows clips at its edge and draws its rule over what it holds there (ADR-0600), so a side that stays inside
+   on that edge stands clear of the rule, or an opaque one would hide half of it (ADR-0008, 2026-12-28). */
+.ex-pinned-rows-bottom :is(.ex-focus, .ex-range-single, .ex-copied-range)::after {
+    top: calc((var(--ex-outline-in-t, 0) - 1) * var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))) + var(--ex-outline-in-t, 0) * var(--ex-rule-width, 1px));
+}
+.ex-pinned-rows-top :is(.ex-focus, .ex-range-single, .ex-copied-range)::after {
+    bottom: calc((1 - var(--ex-outline-in-b, 0)) * (var(--ex-rule-dp, 1px) - var(--ex-outline-width, calc(2 * var(--ex-dp, 1px)))) + var(--ex-outline-in-b, 0) * var(--ex-rule-width, 1px));
 }
 /* A held group row's band is one row and clips at its edge, where its rule is drawn over what it holds (ADR-0711): the
    bottom side stands above that rule, or an opaque one would hide it. A range that goes on below ends past the band. */
