@@ -196,7 +196,10 @@ test.describe('exactly as large as its rows and columns', () => {
     }));
     const none = { across: 0, down: 0, strips: [0, 0] };
 
-    test('a Selection on the last row and column, the fill handle on it and a copy of it give the grid nothing to scroll to, on a page as on the whole (ADR-0008, ADR-0015, ADR-0050) @behaviour', async ({ page }) => {
+    /** Safari and Firefox have no clipboardchange, so a copy draws no Copied Range there (ADR-0170), which CP-32's test holds (copied-range.spec.mjs). */
+    const drawsCopiedRange = (browserName) => browserName === 'chromium';
+
+    test('a Selection on the last row and column, the fill handle on it and a copy of it give the grid nothing to scroll to, on a page as on the whole (ADR-0008, ADR-0015, ADR-0050) @behaviour', async ({ page, browserName }) => {
         await page.goto('/stretch?parent=exact');
         await expect(grid(page).locator('.ex-row')).toHaveCount(4);
         expect(await spare(page)).toEqual(none);
@@ -215,12 +218,14 @@ test.describe('exactly as large as its rows and columns', () => {
         await settled(grid(page));
         expect(await spare(page), 'a range').toEqual(none);
 
-        await page.keyboard.press('ControlOrMeta+c');
-        await expect(grid(page).locator('.ex-copied-range')).toHaveCount(1);
-        await page.keyboard.press('Home');
-        await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r3c0$/);
-        await settled(grid(page));
-        expect(await spare(page), 'the Copied Range').toEqual(none);
+        if (drawsCopiedRange(browserName)) {
+            await page.keyboard.press('ControlOrMeta+c');
+            await expect(grid(page).locator('.ex-copied-range')).toHaveCount(1);
+            await page.keyboard.press('Home');
+            await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r3c0$/);
+            await settled(grid(page));
+            expect(await spare(page), 'the Copied Range').toEqual(none);
+        }
 
         await page.getByRole('button', { name: 'Fill handle', exact: true }).click();
         await select();
@@ -236,7 +241,7 @@ test.describe('exactly as large as its rows and columns', () => {
     // Drawn whole in the pinned layer and in the scrolling one, each clipped to its own part (ADR-0004): only the browser says that a clip leaves
     // what it hides among what it scrolls.
     for (const [side, button] of [['first', 'Pin the first column'], ['last', 'Pin the last column']]) {
-        test(`a whole row selected across a Pinned Column, the ${side}, and a copy of it give the grid nothing to scroll to (ADR-0008, ADR-0004, ADR-0857) @behaviour`, async ({ page }) => {
+        test(`a whole row selected across a Pinned Column, the ${side}, and a copy of it give the grid nothing to scroll to (ADR-0008, ADR-0004, ADR-0857) @behaviour`, async ({ page, browserName }) => {
             await page.goto('/stretch?parent=exact');
             await page.getByRole('button', { name: button, exact: true }).click();
             await grid(page).locator("[id$='-r1c1']").click({ force: true });
@@ -245,12 +250,14 @@ test.describe('exactly as large as its rows and columns', () => {
             await settled(grid(page));
             expect(await spare(page), 'the row').toEqual(none);
 
-            await page.keyboard.press('ControlOrMeta+c');
-            await expect(grid(page).locator('.ex-copied-range')).toHaveCount(2);
-            await page.keyboard.press('ArrowDown');
-            await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r2c1$/);
-            await settled(grid(page));
-            expect(await spare(page), 'the Copied Range').toEqual(none);
+            if (drawsCopiedRange(browserName)) {
+                await page.keyboard.press('ControlOrMeta+c');
+                await expect(grid(page).locator('.ex-copied-range')).toHaveCount(2);
+                await page.keyboard.press('ArrowDown');
+                await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r2c1$/);
+                await settled(grid(page));
+                expect(await spare(page), 'the Copied Range').toEqual(none);
+            }
         });
     }
 });
