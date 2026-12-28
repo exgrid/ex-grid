@@ -23,7 +23,7 @@ import { markedRows, wholeRowRuns } from '../selection/heading-marks';
 /** What painting the Selection asks of the grid. */
 export type SelectionPainterHost<Row> = Pick<GridHost<Row>,
     'bands' | 'buttons' | 'colouring' | 'columnWidths' | 'copies' | 'editor' | 'extent' | 'fillHandle' | 'hover'
-    | 'kept' | 'options' | 'places' | 'point' | 'pointed' | 'referenceDrag' | 'referenceOutlines' | 'root'
+    | 'kept' | 'options' | 'pager' | 'places' | 'point' | 'pointed' | 'referenceDrag' | 'referenceOutlines' | 'root'
     | 'rowHeadings' | 'scroll' | 'state' | 'textFit' | 'totalRows' | 'touch'>;
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
@@ -153,7 +153,7 @@ export class SelectionPainter<Row> {
             focusRow: this.#grid.options.highlightFocusRow,
             focusColumn: this.#grid.options.highlightFocusColumn,
             // Each held, so a pass that changed neither text nor columns finds them the same.
-            colouring: this.#grid.colouring(), extentRows: this.#grid.totalRows, extentColumns: this.#grid.options.columns.length,
+            colouring: this.#grid.colouring(), extentRows: this.#grid.totalRows, lastRow: this.#grid.pager.lastRow, extentColumns: this.#grid.options.columns.length,
             pointer: this.#grid.point.outline,
             outlinedColumns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.kept.columnNames, this.#grid.totalRows),
             pointDashes: this.#grid.pointed.dashes(),
@@ -174,7 +174,7 @@ export class SelectionPainter<Row> {
         const colouring = this.#grid.colouring();
         const copied = this.#grid.copies.outline;
         return selectionLayers(this.#grid.kept.selection, copied === undefined ? [] : copied.rectangles, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, painted,
-            { firstOpenRow, scrollLeftPx: this.#grid.scroll.leftPx, hasHeader: underHeader },
+            { firstOpenRow, scrollLeftPx: this.#grid.scroll.leftPx, hasHeader: underHeader, lastRow: this.#grid.pager.lastRow },
             { hoverRow: this.#hoverRow, focusRow: this.#grid.options.highlightFocusRow, focusColumn: this.#grid.options.highlightFocusColumn, rowCount: extentRows },
             this.#fillPaint(handle, readable), {
                 references: colouring.outlines.flatMap(([range, colour]) => {

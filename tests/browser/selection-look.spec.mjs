@@ -1,4 +1,4 @@
-import { test, expect, alterPage, circuitQuiet, twoFrames, chromeHost, SHEET_COMPRESSED } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, settled, twoFrames, chromeHost, SHEET_COMPRESSED } from './fixtures.mjs';
 import { sheet, cell, clickCell, expectFocusAt, expectCovers, pressAt } from './sheet-helpers.mjs';
 import { painted, runsOf, sameColour, resolvedColour, paints, onDeviceGrid, wholePixelCentres, edgePixels, onDevicePixels } from './pixels.mjs';
 import { gridElement } from './keyboard.mjs';
@@ -129,7 +129,7 @@ test('UX-18: the Focus outline has four equal edges beside a Pinned Column, besi
     expect(new Set(Object.values(found).map((e) => e.left)).size, JSON.stringify(found)).toBe(1);
 });
 
-test('UX-18: with Pinned Columns and no Headings, the Focus outline has four equal edges beside the pinned block, under the header and at the grid\'s left edge (ADR-0008) @behaviour', async ({ page }) => {
+test('UX-18: with Pinned Columns and no Headings, the Focus outline has four equal edges beside the pinned block, under the header, at the grid\'s left edge and on its last cell (ADR-0008) @behaviour', async ({ page }) => {
     await page.goto('/wide');
     const grid = page.locator('.ex-grid').first();
     await expect(grid.locator('.ex-row').first()).toBeVisible();
@@ -143,6 +143,11 @@ test('UX-18: with Pinned Columns and no Headings, the Focus outline has four equ
         await parkPointer(page, grid);
         found[id] = await focusEdges(grid, target);
     }
+    // The grid's last cell, against its bottom and right edges, where nothing lies past it (2026-12-28).
+    await page.keyboard.press('ControlOrMeta+End');
+    await expect(gridElement(grid)).not.toHaveAttribute('aria-activedescendant', /-r3c4$/);
+    await settled(grid);
+    found.last = await focusEdges(grid, grid.locator('.ex-focus'));
     for (const [id, edges] of Object.entries(found)) {
         expect([edges.right, edges.top, edges.bottom], `${id}: ${JSON.stringify(edges)}`).toEqual([edges.left, edges.left, edges.left]);
         expect(edges.left, `${id}: ${JSON.stringify(edges)}`).toBeGreaterThan(0);

@@ -64,6 +64,33 @@ function firstRows(count: number): readonly DemoTrade[] {
     return given;
 }
 
+// Four columns of 150 pixels: as wide together as the Viewport they stand in below.
+const exactColumns: readonly GridColumn<DemoTrade>[] = Object.freeze(
+    tradeColumns.filter(({ name }) => name !== 'TradeDate').map(column => ({ ...column, width: 150 })));
+
+/** A grid whose declared Viewport is exactly its header, its rows and its columns (ADR-0028), so whatever reaches a pixel past
+ * its last row or column would scroll it: whole, a page at a time (ADR-0015), with a fill handle (ADR-0050), and with a
+ * Pinned Column at the left or the right edge (ADR-0004, ADR-0857). */
+function ExactBox(): ReactElement {
+    const [paged, setPaged] = useState(false);
+    const [filled, setFilled] = useState(false);
+    const [pinned, setPinned] = useState<'left' | 'right'>();
+    return (
+        <>
+            <p>
+                <button type="button" onClick={() => { setPaged(!paged); }}>{paged ? 'One page' : 'Pages'}</button>
+                <button type="button" onClick={() => { setFilled(!filled); }}>{filled ? 'No fill handle' : 'Fill handle'}</button>
+                <button type="button" onClick={() => { setPinned('left'); }}>Pin the first column</button>
+                <button type="button" onClick={() => { setPinned('right'); }}>Pin the last column</button>
+            </p>
+            <section id="exact-box">
+                <ExGrid columns={exactColumns} rows={firstRows(paged ? 9 : 4)} rowHeight={24} headerHeight={24} viewportHeight={5 * 24} viewportWidth={600}
+                    {...(paged ? { pageSize: 4 } : {})} pinnedColumnCount={pinned === 'left' ? 1 : 0} pinnedTrailingColumnCount={pinned === 'right' ? 1 : 0} showFillHandle={filled} temporal={Temporal} />
+            </section>
+        </>
+    );
+}
+
 const levels = new ChartDefinition({
     axis: { values: 'numbers', title: 'Day' },
     series: [{ id: 'npv', name: 'NPV', kind: 'level', points: Array.from({ length: 200 }, (_, x) => ({ x, y: Math.round(1000 * Math.sin(x / 17)) / 10 })) }],
@@ -120,7 +147,8 @@ export function Stretch(): ReactElement {
                 parent that does: a sized box, and the rest of a flex column under a toolbar.{' '}
                 <code>?parent=window</code> shows one grid whose box follows the window&apos;s height, and{' '}
                 <code>?parent=auto</code> one whose parent has no height. <code>?parent=rows</code> shows a grid as tall as its
-                rows (ADR-1021), and <code>?parent=charts</code> charts as wide as their parents (ADR-1022).
+                rows (ADR-1021), <code>?parent=exact</code> one whose declared Viewport is exactly its rows and columns (ADR-0028),
+                and <code>?parent=charts</code> charts as wide as their parents (ADR-1022).
             </p>
             {parent === 'auto' ? (
                 <section id="auto-box">
@@ -130,6 +158,8 @@ export function Stretch(): ReactElement {
                 <WindowBox />
             ) : parent === 'rows' ? (
                 <RowsBox />
+            ) : parent === 'exact' ? (
+                <ExactBox />
             ) : parent === 'charts' ? (
                 <ChartBoxes />
             ) : (

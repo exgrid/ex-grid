@@ -60,6 +60,12 @@ export class Pager<Row> {
         return size === undefined ? 0 : this.#index * size;
     }
 
+    /** The last row the grid scrolls to: the page's, or the result's while no pager stands. Nothing of the grid lies below it. */
+    get lastRow(): number {
+        const page = this.rows();
+        return (page === undefined ? this.#grid.totalRows : page.start + page.count) - 1;
+    }
+
     /** The rows of the page shown: none while no pager stands or the page is empty. */
     rows(): RowRange | undefined {
         const size = this.#grid.options.pageSize;

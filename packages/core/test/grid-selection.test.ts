@@ -68,7 +68,7 @@ describe('the Selection in the grid', () => {
 
         press(root, 130, rowY(2));
         await painted();
-        expect(layer(root, 'ex-selection')).toEqual(['ex-focus | left: 120px; top: 48px; width: 100px; height: 24px']);
+        expect(layer(root, 'ex-selection')).toEqual(['ex-focus | left: 120px; top: 48px; width: 100px; height: 24px; --ex-outline-in-r: 1']);
         expect(layer(root, 'ex-selection-pinned')).toEqual([]);
         expect(root.querySelector('.ex-table')?.getAttribute('aria-activedescendant')).toBe(`${prefix(root)}r2c1`);
         expect(root.getAttribute('data-ex-follow-focus')).toBe(`${prefix(root)}r2c1`);
@@ -116,6 +116,18 @@ describe('the Selection in the grid', () => {
         expect([root.hasAttribute('data-ex-settled'), q(root, '.ex-scroller').scrollTop]).toEqual([true, 0]);
     });
 
+    it('ADR-0008, ADR-0015: the outline\'s bottom side stays inside on the last row shown, the page\'s under a pager', async () => {
+        const { root } = mount({ columns, rows: trades(9), rowHeight: 24, viewportHeight: 480, pageSize: 4 });
+        await painted();
+        const focus = (): string | undefined => layer(root, 'ex-selection').find(piece => piece.startsWith('ex-focus'));
+        press(root, 10, rowY(2));
+        await painted();
+        expect(focus()).toBe('ex-focus | left: 0px; top: 48px; width: 120px; height: 24px; --ex-outline-in-l: 1');
+        press(root, 10, rowY(3));
+        await painted();
+        expect(focus()).toBe('ex-focus | left: 0px; top: 72px; width: 120px; height: 24px; --ex-outline-in-l: 1; --ex-outline-in-b: 1');
+    });
+
     it('ADR-0052, ADR-0033: Shift+arrows extend the range, heard once a pass, and announced once it stands still', async () => {
         const listener = heard();
         const { root, told } = mount({ columns, rows: trades(1000), rowHeight: 24, viewportHeight: 480, ...listener });
@@ -128,7 +140,7 @@ describe('the Selection in the grid', () => {
         expect(down.defaultPrevented).toBe(true);
         expect(listener.selections).toHaveLength(2);
         expect(layer(root, 'ex-selection').map(piece => piece.split(' | ')[0])).toEqual(['ex-range-tint', 'ex-range ex-range-single', 'ex-focus']);
-        expect(layer(root, 'ex-selection')[1]).toBe('ex-range ex-range-single | left: 0px; top: 48px; width: 220px; height: 48px; --ex-outline-in-l: 1');
+        expect(layer(root, 'ex-selection')[1]).toBe('ex-range ex-range-single | left: 0px; top: 48px; width: 220px; height: 48px; --ex-outline-in-l: 1; --ex-outline-in-r: 1');
         // Owed for the settle delay: the mark says so, and the region is still quiet.
         expect(q(root, '.ex-announce').textContent).toBe('');
         expect(root.hasAttribute('data-ex-settled')).toBe(false);

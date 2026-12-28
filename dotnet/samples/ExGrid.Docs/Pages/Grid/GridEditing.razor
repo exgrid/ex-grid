@@ -316,8 +316,9 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                 column and one row in the Windows run of 2026-10-11, several in the readings of 2026-10-12, R5). It
                 stays at the edge of the part in view when that first row or column is scrolled away, as Excel's
                 did for a column (R5; for a row by generalisation), and a selection of every cell has none, as
-                Excel showed none (R5). Drag it and the grid raises <code>OnFill</code> with the source range and
-                the target beside it; what a fill means — a copy, a series — is yours.
+                Excel showed none (R5). On the grid's last row and in its last column it lies inside the cell, so
+                it never gives the grid something to scroll to. Drag it and the grid raises <code>OnFill</code> with the
+                source range and the target beside it; what a fill means — a copy, a series — is yours.
             </li>
             <li>
                 <strong><kbd>Delete</kbd></strong> raises <code>OnClear</code>: these cells should hold no value.
