@@ -10,7 +10,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | ExPivot | 93% | 84.2% | 84.8% | 82.4% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
-| Data | 96.8% | 89.4% | 94.5% | 89.9% |
+| Data | 96.8% | 89.4% | 94.4% | 89.9% |
 | **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
@@ -37,14 +37,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-mantine` | ExPivot | 72.9% | 63.3% | 185 |
 | `packages/pivot-mui` | ExPivot | 76.9% | 64.6% | 195 |
 | `packages/pivot-blazor` | ExPivot | 70.5% | 55.5% | 709 |
-| `packages/chart` | ExChart | 95.9% | 91.1% | 23673 |
+| `packages/chart` | ExChart | 95.9% | 91.1% | 23674 |
 | `packages/chart-react` | ExChart | 93.5% | 75.7% | 155 |
 | `packages/chart-mantine` | ExChart | 95.3% | 85.9% | 43 |
 | `packages/chart-mui` | ExChart | 94.2% | 83% | 52 |
 | `packages/chart-blazor` | ExChart | 92.9% | 82.1% | 539 |
 | `packages/board` | ExBoard | 94.9% | 84.8% | 5957 |
 | `packages/board-react` | ExBoard | 92.6% | 73.6% | 41 |
-| `packages/board-blazor` | ExBoard | 86.3% | 68.7% | 336 |
+| `packages/board-blazor` | ExBoard | 86% | 68.7% | 337 |
 | `packages/data` | Data | 97.5% | 90.5% | 7584 |
 | `packages/data-xlsx` | Data | 95.9% | 88.2% | 5018 |
 | `packages/shared` | Data | 96% | 87% | 580 |
@@ -56,18 +56,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/27/2026 - 16:28:13 |
+| Generated on: | 12/28/2026 - 01:14:43 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
 | Files: | 826 |
-| **Line coverage:** | 90.5% (126880 of 140179) |
-| Covered lines: | 126880 |
-| Uncovered lines: | 13299 |
+| **Line coverage:** | 90.5% (126879 of 140179) |
+| Covered lines: | 126879 |
+| Uncovered lines: | 13300 |
 | Coverable lines: | 140179 |
 | Total lines: | 195468 |
-| **Branch coverage:** | 86% (96717 of 112457) |
-| Covered branches: | 96717 |
+| **Branch coverage:** | 86% (96716 of 112457) |
+| Covered branches: | 96716 |
 | Total branches: | 112457 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -840,8 +840,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumns|90%|72.2%|
 |ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
 |ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
+|ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
 |ExGrid.FetchedShapedGrid|63.6%||
@@ -1209,7 +1209,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
+|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
