@@ -179,7 +179,11 @@ the Consumer decides what it means.**
   selection overlay, when the Consumer declares that fill is enabled: for whole columns at the first
   row's top-right corner, and for whole rows at the first column's bottom-left, beside the Heading;
   for every cell, none ("The handle on a whole axis", 2026-10-12, below). **The core owns the
-  drag.** It extends along one axis, like Excel, and paints the target outline. *(Observed 2026-09-29: a
+  drag.** It extends along one axis, like Excel, and paints the target outline. *(2026-12-28: on the
+  grid's last row, the page's under a pager, and in its last column the handle lies wholly inside the
+  range. Centred on the corner, half of it lay past the grid, where the browser counts it as content:
+  a grid exactly as large as its rows and columns took both scrollbars at a press there, as it did for
+  the outline (ADR-0008, the same day).)* *(Observed 2026-09-29: a
   diagonal drag from A1 towards C3 fills one axis only, in Excel — Microsoft 365 on Windows — and in
   Google Sheets alike. Filling down and across takes two drags, as it does here. A two-axis fill was
   asked for and dropped: it is not Excel's, and a series filled both ways would depend on which axis

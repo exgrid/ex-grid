@@ -30,32 +30,38 @@ import type { RowRange } from '../viewport/row-range';
  * What lies above the selection layer at its edges at the moment (ADR-0008, 2026-10-01): `firstOpenRow`
  * is the first row whose top edge lies below the top of the readable area, `scrollLeftPx` the horizontal
  * scroll offset, which takes a scrollable column's left edge under the Row Headings or the pinned block,
- * and `hasHeader` whether a Heading Mark can replace the covered top side.
+ * and `hasHeader` whether a Heading Mark can replace the covered top side. `lastRow` is the last row the
+ * grid scrolls to, the page's under a pager (ADR-0015): nothing of the grid lies below it.
  */
 export interface OutlineCover {
     readonly firstOpenRow: number;
     readonly scrollLeftPx: number;
     readonly hasHeader: boolean;
+    readonly lastRow: number;
 }
 
 /**
  * Where the readable area begins, for a fill handle held at its edge (ADR-0050, item 5): `topPx` is its top in
  * the selection layers' coordinates, measured from the painted slice's top, so the part of the first painted
  * row under the header; and `leftPx` its left in the scrollable layer's, the content's, which is the horizontal
- * scroll offset plus the Row Headings and the pinned block that cover the edge.
+ * scroll offset plus the Row Headings and the pinned block that cover the edge. `lastRow` is
+ * {@link OutlineCover}'s.
  */
 export interface ReadableEdge {
     readonly topPx: number;
     readonly leftPx: number;
+    readonly lastRow: number;
 }
 
 // The sides of the Selection's outline that stay inside the range, as the stylesheet reads them
 // (ex-grid.css): written once, and none when every side lies outside, as Excel's does.
-const outlineSideStyles: readonly string[] = Object.freeze(Array.from({ length: 16 }, (_, flags) =>
+const outlineSideStyles: readonly string[] = Object.freeze(Array.from({ length: 64 }, (_, flags) =>
     ((flags & 1) === 0 ? '' : '; --ex-outline-in-t: 1')
     + ((flags & 2) === 0 ? '' : '; --ex-outline-in-l: 1')
     + ((flags & 4) === 0 ? '' : '; --ex-outline-heading-t: 1')
-    + ((flags & 8) === 0 ? '' : '; --ex-outline-heading-l: 1')));
+    + ((flags & 8) === 0 ? '' : '; --ex-outline-heading-l: 1')
+    + ((flags & 16) === 0 ? '' : '; --ex-outline-in-r: 1')
+    + ((flags & 32) === 0 ? '' : '; --ex-outline-in-b: 1')));
 
 // A pixel's hundredth: a row's top edge or a column's left edge this close to what covers it is flush
 // with it.
@@ -101,7 +107,7 @@ export function box(
     const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range.topRow, side.first, columns, band, cover, true);
+    return style + outlineSides(range, side, columns, band, cover, true);
 }
 
 /**
@@ -186,7 +192,7 @@ export function copied(
     const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range.topRow, side.first, columns, band, cover, false);
+    return style + outlineSides(range, side, columns, band, cover, false);
 }
 
 /** The Focus as one layer paints it: its cell, with the sides of its outline that stay inside the cell; `undefined` when
@@ -199,7 +205,7 @@ export function focusStyle(
     const style = whole(cells, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(cells, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(cells.topRow, side.first, columns, band, cover, true);
+    return style + outlineSides(cells, side, columns, band, cover, true);
 }
 
 /** Where a Reference Outline is grabbed (ADR-0480): an edge, which moves the Reference, or a corner square, which
@@ -327,9 +333,10 @@ export function handleCell(range: SelectionRange, corner: FillHandleCorner): Cel
  * outline's outer corner (ADR-0008). At the top-right of whole columns and the bottom-left of whole rows it is
  * centred on the edge that runs along the range and lies wholly inside the range across the other, so the
  * header and the Row Headings, which stand above the selection layer, cover none of it; and wholly inside the
- * range's last row where a Row Panel is open under it, which covers the half below (ADR-0876). Held at the readable
- * area's edge: a whole column's top never lies above the readable area's top, and a whole row's left in the
- * scrollable layer never lies left of the Row Headings' and the pinned block's edge.
+ * range's last row where a Row Panel is open under it, which covers the half below (ADR-0876). On the grid's last
+ * row and in its last column it lies wholly inside too, or half of it would lie past the grid and scroll it
+ * (2026-12-28). Held at the readable area's edge: a whole column's top never lies above the readable area's top, and
+ * a whole row's left in the scrollable layer never lies left of the Row Headings' and the pinned block's edge.
  */
 export function handleCentrePx(
     range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, placement: RowPlacement, firstPaintedRow: number,
@@ -337,16 +344,15 @@ export function handleCentrePx(
 ): readonly [number, number] {
     const half = sizePx / 2;
     const [leftEdgePx, rightEdgePx] = heldEdgesPx(range, columns, readable);
+    const rightPx = rightEdgePx - (rightColumn(range) === columns.count - 1 ? half : 0);
+    const bottomPx = bottomEdgePx(range, placement, firstPaintedRow, half, readable.lastRow);
     switch (corner) {
         case 'topRight':
-            return [rightEdgePx, Math.max(placement.spanPx(firstPaintedRow, range.topRow), readable.topPx) + half];
+            return [rightPx, Math.max(placement.spanPx(firstPaintedRow, range.topRow), readable.topPx) + half];
         case 'bottomLeft':
-            return [
-                leftEdgePx + half,
-                bottomEdgePx(range, placement, firstPaintedRow, half),
-            ];
+            return [leftEdgePx + half, bottomPx];
         case 'bottomRight':
-            return [rightEdgePx, bottomEdgePx(range, placement, firstPaintedRow, half)];
+            return [rightPx, bottomPx];
         default:
             return unreachable(corner);
     }
@@ -357,9 +363,11 @@ function panelUnder(row: number, placement: RowPlacement): boolean {
     return row >= 0 && placement.spanPx(row, row + 1) > placement.throughPx(row, row);
 }
 
-// Where a mark centred on a range's lower edge has its centre: on it, or `halfPx` inside where a Row Panel covers what is below.
-function bottomEdgePx(range: SelectionRange, placement: RowPlacement, firstPaintedRow: number, halfPx: number): number {
-    return placement.throughPx(firstPaintedRow, bottomRow(range)) - (panelUnder(bottomRow(range), placement) ? halfPx : 0);
+// Where a mark centred on a range's lower edge has its centre: on it, or `halfPx` inside where a Row Panel covers what is below, and
+// on `lastRow`, below which the grid has nothing.
+function bottomEdgePx(range: SelectionRange, placement: RowPlacement, firstPaintedRow: number, halfPx: number, lastRow?: number): number {
+    const inside = bottomRow(range) === lastRow || panelUnder(bottomRow(range), placement);
+    return placement.throughPx(firstPaintedRow, bottomRow(range)) - (inside ? halfPx : 0);
 }
 
 /**
@@ -472,16 +480,19 @@ function heldEdgesPx(range: SelectionRange, columns: ColumnGeometry, readable: R
 
 // The sides that need their outline inside (ADR-0008, D2, 2026-10-14). A Heading Mark replaces the side
 // hidden beneath a header or Row Headings; a pinned block's boundary and an unheaded grid edge have no
-// replacing mark, so their outline stays inside. Copied Range dashes have no replacing mark.
-function outlineSides(topRow: number, firstColumn: number, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
-    const top = topRow < cover.firstOpenRow;
+// replacing mark, so their outline stays inside. Copied Range dashes have no replacing mark. On the last row
+// and the last column nothing lies past the edge: a side drawn there would reach past what the grid scrolls, and
+// give a grid as large as its rows something to scroll to (2026-12-28).
+function outlineSides(range: SelectionRange, side: Side, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
+    const top = range.topRow < cover.firstOpenRow;
     // The trailing block lies over the scrollable columns, so its own left side is never covered (ADR-0857).
     const left = band !== 'trailing' && (band === 'leading'
-        ? columns.offsetPxOf(firstColumn) <= columns.leadWidthPx + flushPx
-        : columns.offsetPxOf(firstColumn) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
+        ? columns.offsetPxOf(side.first) <= columns.leadWidthPx + flushPx
+        : columns.offsetPxOf(side.first) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
     const headingTop = top && headingMark && cover.hasHeader;
     const headingLeft = left && headingMark && columns.leadWidthPx > 0 && (band === 'leading' || columns.pinnedCount === 0);
-    const flags = (top && !headingTop ? 1 : 0) | (left && !headingLeft ? 2 : 0) | (headingTop ? 4 : 0) | (headingLeft ? 8 : 0);
+    const flags = (top && !headingTop ? 1 : 0) | (left && !headingLeft ? 2 : 0) | (headingTop ? 4 : 0) | (headingLeft ? 8 : 0)
+        | (side.last === columns.count - 1 ? 16 : 0) | (bottomRow(range) === cover.lastRow ? 32 : 0);
     return itemAt(outlineSideStyles, flags);
 }
 

@@ -10,7 +10,7 @@ import type { GridHost } from './grid-host';
 
 /** What the cells' places ask of the grid. */
 export type CellPlacesHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'bands' | 'columnWidths' | 'editor' | 'scroll'>;
+    'bandHeightPx' | 'bands' | 'columnWidths' | 'editor' | 'pager' | 'scroll'>;
 
 /** Where a cell stands in the grid's box, which cells stand first in view, and what is drawn over the rows' edges. */
 export class CellPlaces<Row> {
@@ -47,12 +47,13 @@ export class CellPlaces<Row> {
     }
 
     /** Where the readable area begins over the painted rows, for a handle held at its edge: its top below the first
-     * painted row's top, and its left in the content's coordinates. */
+     * painted row's top, and its left in the content's coordinates; and the last row there is to scroll to. */
     readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge {
         const columns = this.#grid.columnWidths.styles.geometry;
         return {
             topPx: Math.max(0, -geometry.scrolledTopPxOf(visible.start, this.#grid.scroll.topPx)),
             leftPx: Math.min(Math.max(this.#grid.scroll.leftPx, 0), columns.maxScrollLeftPx) + columns.pinnedWidthPx,
+            lastRow: this.#grid.pager.lastRow,
         };
     }
 

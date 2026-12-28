@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.mjs';
+import { test, expect, settled } from './fixtures.mjs';
 import { expectKeyboardOn, gridElement } from './keyboard.mjs';
 
 // ViewportSize.Stretch on the height (ADR-0028, rewritten 2026-09-26), against the /stretch page:
@@ -180,6 +180,57 @@ test.describe('as tall as its rows', () => {
         const tall = await laidOut(page);
         expect(tall.down).toBeGreaterThan(0);
         expect(tall.rows).toBeLessThanOrEqual(Math.ceil(300 / ROW) + 2);
+    });
+});
+
+// A declared Viewport exactly as large as the header, the rows and the columns (ADR-0028). Which side of an outline stays inside is layer 1's
+// (tests/cases/paint/selection-styles.json); here is that the browser finds nothing painted past the last row and column for it to scroll to.
+test.describe('exactly as large as its rows and columns', () => {
+    const grid = (page) => page.locator('#exact-box .ex-grid');
+
+    /** How far the browser could scroll the rows, and the strips its scrollbars take, across and down. */
+    const spare = (page) => grid(page).locator('.ex-scroller').evaluate((scroller) => ({
+        across: scroller.scrollWidth - scroller.clientWidth,
+        down: scroller.scrollHeight - scroller.clientHeight,
+        strips: [scroller.offsetWidth - scroller.clientWidth, scroller.offsetHeight - scroller.clientHeight],
+    }));
+    const none = { across: 0, down: 0, strips: [0, 0] };
+
+    test('a Selection on the last row and column, the fill handle on it and a copy of it give the grid nothing to scroll to, on a page as on the whole (ADR-0008, ADR-0015, ADR-0050) @behaviour', async ({ page }) => {
+        await page.goto('/stretch?parent=exact');
+        await expect(grid(page).locator('.ex-row')).toHaveCount(4);
+        expect(await spare(page)).toEqual(none);
+        const last = grid(page).locator("[id$='-r3c3']");
+        const select = async () => {
+            await last.click({ force: true });
+            await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r3c3$/);
+            await settled(grid(page));
+        };
+
+        await select();
+        expect(await spare(page), 'the Focus').toEqual(none);
+
+        await page.keyboard.press('Shift+ArrowUp');
+        await expect(grid(page).locator('.ex-range-single')).toHaveCount(1);
+        await settled(grid(page));
+        expect(await spare(page), 'a range').toEqual(none);
+
+        await page.keyboard.press('ControlOrMeta+c');
+        await expect(grid(page).locator('.ex-copied-range')).toHaveCount(1);
+        await page.keyboard.press('Home');
+        await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r3c0$/);
+        await settled(grid(page));
+        expect(await spare(page), 'the Copied Range').toEqual(none);
+
+        await page.getByRole('button', { name: 'Fill handle', exact: true }).click();
+        await select();
+        await expect(grid(page).locator('.ex-fill-handle')).toHaveCount(1);
+        expect(await spare(page), 'the fill handle').toEqual(none);
+
+        await page.getByRole('button', { name: 'Pages', exact: true }).click();
+        await expect(grid(page).locator('.ex-pager')).toBeVisible();
+        await select();
+        expect(await spare(page), 'the last row of a page').toEqual(none);
     });
 });
 

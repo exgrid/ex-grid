@@ -277,6 +277,26 @@ whole, since the Focus is Excel's active cell everywhere
     standing beside each other. A side against the pinned block, or the grid's edge with no Heading
     there, still stays inside: no Heading Mark stands there to replace it. This replaces that part
     of the 2026-10-01 rule; R5 (2) pictured one line of two Device Pixels at the Headings.
+  - *(2026-12-28: the grid's edge is its last row and its last column as well.)* The rule above was
+    built for the top and the left side alone. On the last row the bottom side, and in the last
+    column the right one, still lay one pixel past the edge, where the grid has nothing for it to
+    stand on:
+    - The browser counts that pixel as content. A grid whose declared Viewport is exactly its
+      header, its rows and its columns took both scrollbars at the press of a cell there, and their
+      strips covered half a row (measured in Chrome at a scale of 1: 121 px to scroll in a 120 px
+      box, and 601 in 600).
+    - In a grid with a scrollbar already, or one as tall as its rows
+      ([ADR-1021](./1021-a-grid-may-be-as-tall-as-its-rows-up-to-a-height-it-then-scrolls-in.md)), the box cut that
+      pixel off, so the side was one Device Pixel wide where the others are two (UX-18).
+
+    So the bottom side on the last row, and the right side in the last column, lie inside too, for
+    the Focus, a single range and the Copied Range
+    ([ADR-0170](./0170-a-copy-outlines-its-range-with-dashes-while-the-clipboard-still-holds-it.md)).
+    They still cover the gridline there. Under a pager
+    ([ADR-0015](./0015-paging-is-another-driver-for-range-requests.md)) the last row is the page's. It
+    does not depend on how the grid stands scrolled, or on whether its rows fill the Viewport.
+    Clipping the overlay at the scroll content's edge was the other way, and was not taken: it would
+    leave the thin side.
 - **The Focus cell is not tinted, and a selection of one cell is not tinted at all.** The
   Consequences above say "this is also what Excel looks like" of the translucent fill. That holds
   for the range and not for the active cell: Excel leaves the active cell untinted inside a tinted
