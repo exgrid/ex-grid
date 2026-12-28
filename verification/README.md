@@ -6,8 +6,8 @@ here (ADR-0205's note of 2026-12-27).
 
 **A path that names a folder of this directory is the same path there.** An ADR, a test or a comment that says
 `verification/2026-09-27-windows-excel/behaviours.md` means that file. This repository's history was not rewritten, so
-every record up to 0.7.0's sign-off can also be read here at that version's tag:
-[`verification/` at v0.7.0](https://github.com/exgrid/ex-grid/tree/v0.7.0/verification).
+every record up to 0.8.0's sign-off can also be read here at that version's tag:
+[`verification/` at v0.8.0](https://github.com/exgrid/ex-grid/tree/v0.8.0/verification).
 
 What this directory holds:
 

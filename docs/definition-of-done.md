@@ -119,7 +119,7 @@ Without that directory, the verification did not happen.
 "Where the records are kept".)* The directory is written in the working tree, as every command of section 22 names it, and
 filed whole in `exgrid/ex-grid-verification`, a private repository, at the same path. Of it, this repository commits
 `results.md` alone; git ignores the logs, the readings and the pictures here. The previous run's directory, which Step 6
-compares with, is read there, or for a version up to `0.7.0` at its tag.
+compares with, is read there, or for a version up to `0.8.0` at its tag.
 
 ---
 

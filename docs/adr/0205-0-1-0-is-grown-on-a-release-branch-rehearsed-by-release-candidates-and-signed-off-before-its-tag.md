@@ -169,7 +169,7 @@ form of its own that says the sign-off is being made against this candidate, and
 ### Where the records are kept
 
 *(Added 2026-12-27, decided with the user, who found too many files here and had all of it moved.)* Until then every record was
-filed whole under `verification/`: 12,559 files, 61% of the repository's files and 86% of a checkout's bytes, two thirds of
+filed whole under `verification/`: 12,787 files, 62% of the repository's files and 87% of a checkout's bytes, two thirds of
 them pictures.
 
 - **The records are in a repository of their own**, `exgrid/ex-grid-verification`, which is private. A run's folder goes
@@ -189,7 +189,7 @@ them pictures.
 - **What holds the products to Excel does not move.** A reading becomes an expected value in a test, committed here
   (ADR-0208), and CI judges it on every change. No test reads a record.
 
-Moving the pictures and logs alone, and keeping every report and reading here, was weighed: it would have left some 2,100
+Moving the pictures and logs alone, and keeping every report and reading here, was weighed: it would have left some 2,200
 files, and a record in two halves.
 
 ### After `0.1.0`
