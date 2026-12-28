@@ -611,6 +611,23 @@ fields: red in 12 runs of 12 with Firefox 157. A mouse pressed on the command sc
 Pressed slowly and fast, the test had missed alike, and what it compares was equal: its other assertion caught it. So `slowAndFast` now reads what stands at each place as it takes it, and names a press that
 reached something else; with the old click it says so in Firefox ("the press on Book reached nothing to press").
 
+## A part read before it came: the Upstream Watch's run of 2026-12-27
+
+Run 52187199790, on `main` at cc367b8f7. Five of its six npm trials were red: React's floor, Mantine's floor and newest, MUI's floor and next major. Every red was one test, and the test's own. Layer 3 was
+green in all six, and so were .NET 11 at every layer and the Hunt of the same night: nothing an upstream changed is in it.
+
+**A table looked for in the turn it was asked for** (`packages/chart-react/test/chart-slot-contract.ts`, ADR-0281, run by ExChart for React and by its Mantine and MUI Wrappers): "expected null not to be null".
+The test presses "View as table" and reads the table four turns later. Since [ADR-1024](./1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md), ten hours older on `main` than the run, what draws a table is a
+Late Part, and it comes when it is loaded. In a test it is loaded from the disk, so how soon it comes says how much of it the run had transformed already. `npm test`, one run of every package, had: it
+was green there, and on `main` since. The Watch runs each package by itself, and there the test was red in 8 of 11 local runs, with the workspace's own versions. The test now takes every part first, as
+the other tests of what a chart draws do (`takeAllParts`); the time before a part has come is `late-parts.test.ts`'s. It was green in 9 of 9 such runs.
+
+**The guard.** `npm test` holds every module that a package's source loads as it runs for a tenth of a second (`tools/test/held-parts.mjs`), so what reads a part in the turns after asking for it is red there every
+time, before it merges. With the old test in place it named the three runs of that contract and nothing else in the workspace: no other test reads a part it did not wait for. `tools/scripts/held-parts.test.mjs` asks that
+the hold reaches every part a chart loads, because a hold that reached none would leave the run green.
+
+*Option rejected: have the test wait until the table is there.* It is right, and it is a length of time the machine must keep: a slow one, transforming the part as it is asked for, is red again.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

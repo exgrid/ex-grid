@@ -5,10 +5,11 @@
 // read; and the Wrapper decides nothing: a disabled command runs nothing, and the menu's frame is the chart's.
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ChartDefinition, SurfaceDefinition, type AxisScale, type ChartRange, type SurfaceView } from '@ex-grid/chart';
 import { ExChart, type ExChartChrome } from '../src/ex-chart';
 import { ExSurface } from '../src/ex-surface';
+import { takeAllParts } from '../../chart/test/taken-parts';
 
 /** What a Wrapper's contract run needs around the chart: a provider its components read, as a Consumer's page has. */
 export interface ChartContractHost {
@@ -127,6 +128,8 @@ async function openMenu(root: HTMLElement): Promise<HTMLElement> {
 /** Runs the chart slots' contract against `chrome`, named `name` in the report. */
 export function chartSlotContract(name: string, chrome: ExChartChrome, host: ChartContractHost = {}): void {
     describe(`${name} keeps the chart slots' contract (ADR-0390 section 7)`, () => {
+        // What a Chrome draws of a chart whose parts have come is asked here; the time before is chart/test/late-parts.test.ts' (ADR-1024).
+        beforeAll(takeAllParts);
         afterEach(() => { cleanup(); });
 
         it('ADR-0939: the periods over a chart of dates are one named group before the others, each on or not, and one that leaves nothing out is off', async () => {

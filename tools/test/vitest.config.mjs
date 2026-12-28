@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import heldParts from './held-parts.mjs';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const { workspaces } = JSON.parse(fs.readFileSync(path.join(workspace, 'package.json'), 'utf8'));
@@ -40,6 +41,7 @@ export default defineConfig({
     root: workspace,
     resolve: { alias },
     define,
+    plugins: [heldParts()],
     test: {
         include: tested.map((entry) => `${entry}/**/*.test.{ts,tsx}`),
         // A test file for each processor: with every source transformed once, the run itself asks for next to none.
