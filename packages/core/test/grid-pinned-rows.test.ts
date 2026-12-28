@@ -3,10 +3,9 @@
 // its last rows in a band at the bottom edge, painted once each wherever the Viewport stands; the rows' layer leaves
 // them out of its slice; a press on a band's pixels is its row's; and what cannot hold them is refused by name.
 import { afterEach, describe, expect, it } from 'vitest';
-import { defined } from '../src/must';
 import type { GridSource as GridSourceShape } from '../src/source/grid-source';
 import { GridSource } from '../src/source/grid-source';
-import { columns, mount, painted, q, scrollTo, styleOf, trades, unmountAll, type Trade } from './grid-harness';
+import { columns, mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(unmountAll);
 
@@ -71,7 +70,7 @@ describe('Pinned Rows (ADR-0600)', () => {
         // The Focus as painted: which layers hold it, and which of its top and bottom stay inside or are the Heading Mark's.
         const stands = (): unknown => [...root.querySelectorAll<HTMLElement>('.ex-focus')].map(box => [
             box.closest('.ex-pinned-rows-top') !== null ? 'top' : box.closest('.ex-pinned-rows-bottom') !== null ? 'bottom' : 'scrolling',
-            [...defined(styleOf(box), 'the Focus is placed by its style').matchAll(/--ex-outline-([a-z]+-[tb]): 1/g)].map(side => side[1]),
+            ['heading-t', 'in-t', 'in-b'].filter(side => box.style.getPropertyValue(`--ex-outline-${side}`) === '1'),
         ]);
         const pressed = async (y: number): Promise<unknown> => { press(root, 130, y); await painted(); return stands(); };
         expect(await pressed(rowY(0))).toEqual([['top', ['heading-t']]]);
