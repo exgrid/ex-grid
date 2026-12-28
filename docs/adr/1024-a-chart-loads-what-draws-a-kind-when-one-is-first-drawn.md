@@ -50,7 +50,7 @@ A server that is out of reach, or a page left open while a new version of the ap
 says it under its room, with the browser's reason**: "A part of this chart could not be loaded (…). Reload the page." A Blazor surface says it in its place.
 The page hears of the error as of any that nobody caught (`reportError`), `download` is refused with it, and the next update asks once more, whatever it brings. Chrome then asks the server
 again; a browser that keeps what a module's first request came to gives the same answer, and the reload the chart asks for is what helps there. The words are the Consumer's to replace,
-as every word of the chart is (`exchart.notice.part`).
+as every word of the chart is (`exchart.notice.part`). *(2026-12-28: WebKit 27.2 and Firefox 162 ask the server again as Chrome does, as CH-170's map now shows in all three; ADR-0451.)*
 
 **A drawing that fails once its part has come is said as well.** It runs after the call that handed the definition in has returned, so an error that a Consumer's own function throws in it, a
 `format` for one, has no caller to reach. The chart says "This chart could not be drawn (…)." (`exchart.notice.drawing`), the page hears of the error, and the next update draws the
