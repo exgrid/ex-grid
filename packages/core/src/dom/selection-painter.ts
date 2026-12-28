@@ -7,7 +7,7 @@ import { rowMarkStyles } from '../paint/heading-mark-styles';
 import type { SelectionRange } from '../selection/range';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
-import type { ReadableEdge } from '../paint/selection-styles';
+import type { OutlineCover, ReadableEdge } from '../paint/selection-styles';
 import { rowRange, type RowRange } from '../viewport/row-range';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import { sameItems } from '../same-items';
@@ -86,23 +86,18 @@ export class SelectionPainter<Row> {
     paint(): readonly HTMLElement[] {
         const visible = this.#grid.scroll.visible;
         const geometry = this.#grid.scroll.geometry;
-        // What lies above the layer at its edges (ADR-0008, 2026-10-01): the first row whose top edge is below
-        // the readable area's top, and the offset that takes a column under the pinned block. Under a band of Pinned
-        // Rows the edge is the band's (ADR-0600).
-        const firstOpenRow = visible === undefined || geometry === undefined ? -1 : this.#firstOpenRow(visible, geometry);
         // The fill handle, and where the readable area it is held at the edge of begins (ADR-0050, item 5).
         const handle = this.#grid.fillHandle.stands();
         const readable = this.#readableAt(handle);
-        // Under a band the header's Heading Mark lies a band away, so it replaces no side here (ADR-0008, D2).
-        const underHeader = geometry === undefined || (geometry.leadingBandPx === 0 && this.#grid.bands.heldRows.length === 0);
-        const inputs = this.#inputsNow(visible, firstOpenRow, underHeader, handle, readable);
+        const cover = visible === undefined || geometry === undefined ? undefined : this.#coverNow(visible, geometry);
+        const inputs = this.#inputsNow(visible, cover, handle, readable);
         const was = this.#inputs;
         // A pass that moved none of them, every scroll frame along an axis the layers ignore, writes nothing.
         if (was === undefined || Object.entries(inputs).some(([name, value]) => was[name] !== value)) {
             this.#inputs = inputs;
-            this.#fill(this.#own, visible === undefined || geometry === undefined
+            this.#fill(this.#own, visible === undefined || cover === undefined
                 ? { shade: undefined, pinned: [], scrollable: [] }
-                : this.#pieces(visible, firstOpenRow, underHeader, handle, readable));
+                : this.#pieces(visible, cover, handle, readable));
         }
         return this.#standing(this.#own);
     }
@@ -118,6 +113,35 @@ export class SelectionPainter<Row> {
     isLayer(node: ChildNode): boolean {
         return [this.#own, ...this.#grid.bands.all].some(({ shadeLayer, pinnedLayer, selectionLayer, rowMarkLayer }) =>
             node === shadeLayer || node === pinnedLayer || node === selectionLayer || node === rowMarkLayer);
+    }
+
+    // What ends the scrolling rows' layers at their edges (ADR-0008, 2026-10-01 and 2026-12-28): the first row whose top
+    // edge is below the readable area's top and the last whose bottom edge is above its end, and the offset that takes a
+    // column under a pinned block. Between bands of Pinned Rows the edges are the bands' (ADR-0600), and where they hold
+    // every row there are no scrolling ones, and nothing to paint over them.
+    #coverNow(visible: RowRange, geometry: ViewportGeometry): OutlineCover | undefined {
+        const { leadingPinnedCount, firstTrailingRow } = geometry;
+        const pinned = leadingPinnedCount + geometry.trailingPinnedCount > 0;
+        if (pinned && firstTrailingRow <= leadingPinnedCount) return undefined;
+        return {
+            firstOpenRow: this.#firstOpenRow(visible, geometry), lastOpenRow: this.#lastOpenRow(geometry), scrollLeftPx: this.#grid.scroll.leftPx,
+            // Under a band the header's Heading Mark lies a band away, so it replaces no side here (ADR-0008, D2).
+            hasHeader: geometry.leadingBandPx === 0 && this.#grid.bands.heldRows.length === 0,
+            rows: pinned ? rowRange(leadingPinnedCount, firstTrailingRow - leadingPinnedCount) : undefined,
+        };
+    }
+
+    // The last row among the scrolling ones whose bottom edge nothing ends: above the band of trailing Pinned Rows, or with
+    // none above the Viewport's bottom edge, and before the last row the grid scrolls to.
+    #lastOpenRow(geometry: ViewportGeometry): number {
+        const last = this.#grid.pager.lastRow;
+        const endPx = geometry.trailingPinnedCount > 0 ? geometry.trailingBandTopPx : geometry.viewportHeightPx;
+        const { topPx } = this.#grid.scroll;
+        const row = geometry.rowAt(geometry.contentOffsetAt(topPx) + endPx - 0.01);
+        if (row === undefined) return last - 1;
+        // The room of a Row Panel is read as its row's (ADR-0876), whose own edge may still stand open above it.
+        const open = geometry.scrolledTopPxOf(row, topPx) + geometry.rows.throughPx(row, row) < endPx - 0.01;
+        return Math.min(open ? row : row - 1, last - 1);
     }
 
     // The first row among the scrolling ones whose top edge nothing covers (ADR-0008, 2026-10-01): below the
@@ -139,12 +163,13 @@ export class SelectionPainter<Row> {
     }
 
     // What the selection layers are painted from, each held, so a pass that moved none of them writes nothing.
-    #inputsNow(visible: RowRange | undefined, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
+    #inputsNow(visible: RowRange | undefined, cover: OutlineCover | undefined, handle: FillHandleAt | undefined,
         readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
         const button = this.#grid.buttons.besideFocus();
         return {
             selection: this.#grid.kept.selection, merged: this.#grid.state.mergedCells, copied: this.#grid.copies.outline, start: visible?.start, count: visible?.count, styles: this.#grid.columnWidths.styles,
-            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.textFit.rowHeights(), panelHeights: this.#grid.textFit.panelHeights(), scrollLeftPx: this.#grid.scroll.leftPx, firstOpenRow, underHeader,
+            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.textFit.rowHeights(), panelHeights: this.#grid.textFit.panelHeights(), scrollLeftPx: this.#grid.scroll.leftPx,
+            firstOpenRow: cover?.firstOpenRow, lastOpenRow: cover?.lastOpenRow, hasHeader: cover?.hasHeader, layerRowsStart: cover?.rows?.start, layerRowsCount: cover?.rows?.count,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#grid.options.metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#grid.fillHandle.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
@@ -166,15 +191,12 @@ export class SelectionPainter<Row> {
     }
 
     // The rectangles the selection layers hold over the rows `painted`: the scrolling rows, or a band's (ADR-0600).
-    // `underHeader` is whether the rows begin at the header, whose Heading Mark then replaces a covered top side.
-    #pieces(painted: RowRange, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
-        readable: ReadableEdge | undefined): SelectionLayers {
+    #pieces(painted: RowRange, cover: OutlineCover, handle: FillHandleAt | undefined, readable: ReadableEdge | undefined): SelectionLayers {
         const extentRows = this.#grid.totalRows;
         const extentColumns = this.#grid.options.columns.length;
         const colouring = this.#grid.colouring();
         const copied = this.#grid.copies.outline;
-        return selectionLayers(this.#grid.kept.selection, copied === undefined ? [] : copied.rectangles, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, painted,
-            { firstOpenRow, scrollLeftPx: this.#grid.scroll.leftPx, hasHeader: underHeader, lastRow: this.#grid.pager.lastRow },
+        return selectionLayers(this.#grid.kept.selection, copied === undefined ? [] : copied.rectangles, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, painted, cover,
             { hoverRow: this.#hoverRow, focusRow: this.#grid.options.highlightFocusRow, focusColumn: this.#grid.options.highlightFocusColumn, rowCount: extentRows },
             this.#fillPaint(handle, readable), {
                 references: colouring.outlines.flatMap(([range, colour]) => {
@@ -243,18 +265,24 @@ export class SelectionPainter<Row> {
     }
 
     /** A band's selection layers (ADR-0600): the same rectangles over the rows it holds, cut to them by the band. Its
-     * first row's top edge meets the header as the first row's does at the top of the result, a held row's under
-     * another band meets that band (ADR-0711), and a bottom band's meets nothing. */
+     * first row's top edge meets the header as the first row's does at the top of the result, and a held row's under
+     * another band meets that band (ADR-0711). A band of Pinned Rows clips what it holds and draws its rule over the edge
+     * it meets the scrolling rows at, so an outline's side on either end of it stays inside (ADR-0008, 2026-12-28). */
     paintBand(band: RowBand, held: RowRange): readonly HTMLElement[] {
         const geometry = this.#grid.scroll.geometry;
         const handle = this.#grid.fillHandle.stands();
         const readable = this.#readableAt(handle);
         const place = this.#grid.bands.placeOf(band);
-        const underHeader = band.edge === 'top'
-            || (place === 0 && (geometry === undefined || geometry.leadingBandPx === 0));
         // Under the held row just before it in the result, whose band draws this row's top side at its own edge.
         const followsHeld = place > 0 && this.#grid.bands.heldRows[place - 1] === held.start - 1;
-        this.#fill(band, this.#pieces(held, band.edge === 'bottom' || followsHeld ? held.start : held.start + 1, underHeader, handle, readable), held);
+        const pinned = band.edge !== 'held';
+        this.#fill(band, this.#pieces(held, {
+            firstOpenRow: followsHeld ? held.start : held.start + 1,
+            lastOpenRow: pinned ? held.start + held.count - 2 : this.#grid.pager.lastRow - 1,
+            scrollLeftPx: this.#grid.scroll.leftPx,
+            hasHeader: pinned ? held.start === 0 : place === 0 && (geometry === undefined || geometry.leadingBandPx === 0),
+            rows: pinned ? held : undefined,
+        }, handle, readable), held);
         return this.#standing(band);
     }
 

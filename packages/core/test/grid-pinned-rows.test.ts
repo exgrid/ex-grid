@@ -3,9 +3,10 @@
 // its last rows in a band at the bottom edge, painted once each wherever the Viewport stands; the rows' layer leaves
 // them out of its slice; a press on a band's pixels is its row's; and what cannot hold them is refused by name.
 import { afterEach, describe, expect, it } from 'vitest';
+import { defined } from '../src/must';
 import type { GridSource as GridSourceShape } from '../src/source/grid-source';
 import { GridSource } from '../src/source/grid-source';
-import { columns, mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
+import { columns, mount, painted, q, scrollTo, styleOf, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(unmountAll);
 
@@ -20,6 +21,8 @@ const rowsIn = (root: HTMLElement, selector: string): number[] => [...root.query
 const top = (root: HTMLElement): number[] => rowsIn(root, '.ex-pinned-rows-top');
 const bottom = (root: HTMLElement): number[] => rowsIn(root, '.ex-pinned-rows-bottom');
 const scrolling = (root: HTMLElement): number[] => rowsIn(root, '.ex-viewport');
+// A place on a row of 24 px, from the rows' top.
+const rowY = (row: number): number => (row * 24) + 5;
 const focus = (root: HTMLElement): string | null => q(root, '.ex-table').getAttribute('aria-activedescendant');
 
 function key(root: HTMLElement, name: string, init: KeyboardEventInit = {}): void {
@@ -60,6 +63,46 @@ describe('Pinned Rows (ADR-0600)', () => {
         const { root } = pinned(2, 2, 3);
         await painted();
         expect([top(root), scrolling(root), bottom(root)]).toEqual([[0, 1], [], [2]]);
+    });
+
+    it('ADR-0008, UX-18: an outline against a band stays inside on that side, in the band and beside it, and stands in one layer alone', async () => {
+        const { root, told } = pinned(2, 1);
+        await painted();
+        // The Focus as painted: which layers hold it, and which of its top and bottom stay inside or are the Heading Mark's.
+        const stands = (): unknown => [...root.querySelectorAll<HTMLElement>('.ex-focus')].map(box => [
+            box.closest('.ex-pinned-rows-top') !== null ? 'top' : box.closest('.ex-pinned-rows-bottom') !== null ? 'bottom' : 'scrolling',
+            [...defined(styleOf(box), 'the Focus is placed by its style').matchAll(/--ex-outline-([a-z]+-[tb]): 1/g)].map(side => side[1]),
+        ]);
+        const pressed = async (y: number): Promise<unknown> => { press(root, 130, y); await painted(); return stands(); };
+        expect(await pressed(rowY(0))).toEqual([['top', ['heading-t']]]);
+        expect(await pressed(rowY(1))).toEqual([['top', ['in-b']]]);
+        expect(await pressed(rowY(2))).toEqual([['scrolling', ['in-t']]]);
+        expect(await pressed(rowY(3))).toEqual([['scrolling', []]]);
+        // 19 rows are readable, the last of them the band's: row 17 ends on it.
+        expect(await pressed(rowY(16))).toEqual([['scrolling', []]]);
+        expect(await pressed(rowY(17))).toEqual([['scrolling', ['in-b']]]);
+        // Half a row of scrolling lifts it clear of the band.
+        await scrollTo(root, 12);
+        told.clock.advance(1000);
+        await painted();
+        expect(stands()).toEqual([['scrolling', []]]);
+        await scrollTo(root, 0);
+        told.clock.advance(1000);
+        await painted();
+        expect(await pressed(rowY(18))).toEqual([['bottom', ['in-t', 'in-b']]]);
+    });
+
+    it('ADR-0008, UX-18: with no band, an outline against the Viewport\'s bottom edge stays inside until it is scrolled clear', async () => {
+        const { root, told } = pinned(0, 0);
+        await painted();
+        press(root, 130, (18 * 24) + 5);
+        await painted();
+        const bottomSide = (): string => q(root, '.ex-focus').style.getPropertyValue('--ex-outline-in-b');
+        expect(bottomSide()).toBe('1');
+        await scrollTo(root, 24);
+        told.clock.advance(1000);
+        await painted();
+        expect(bottomSide()).toBe('');
     });
 
     it('VZ-22: a press on a band\'s pixels is its Pinned Row\'s cell, wherever the rows stand', async () => {

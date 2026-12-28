@@ -154,6 +154,48 @@ test('UX-18: with Pinned Columns and no Headings, the Focus outline has four equ
     }
 });
 
+test('UX-18: the Focus outline has four equal edges on both sides of a band of Pinned Rows and against trailing Pinned Columns, at the start and at the end of the scroll (ADR-0008, ADR-0600, ADR-0857) @behaviour', async ({ page }) => {
+    const grid = page.locator('.ex-grid').first();
+    const found = {};
+    const scrollTo = async (place) => {
+        await grid.locator('.ex-scroller').evaluate((scroller, to) => {
+            scroller.scrollTop = to.top ?? 0;
+            scroller.scrollLeft = to.left ?? 0;
+        }, place);
+        // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+        await twoFrames(page);
+        await settled(grid);
+    };
+    const read = async (name, id) => {
+        const target = grid.locator(`[id$='-${id}']`);
+        await target.click({ force: true });
+        // Named on the Grid Element, or on the Keyboard Field where the grid takes edits.
+        await expect(grid.locator(`[aria-activedescendant$='-${id}']`)).toHaveCount(1);
+        await parkPointer(page, grid);
+        await settled(grid);
+        found[name] = await focusEdges(grid, target);
+    };
+    // Two rows under the header and the totals line at the bottom edge, 2001 rows in all.
+    await page.goto('/pinned-rows');
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await read('the last row of the top band', 'r1c2');
+    await read('the row under the top band', 'r2c2');
+    await read('the bottom band', 'r2000c2');
+    await scrollTo({ top: 1e6 });
+    await read('the row above the bottom band', 'r1999c2');
+    // Notional at the right edge, Trader scrolled up against it.
+    await page.goto('/search?edges=1');
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await scrollTo({ left: 1e6 });
+    await read('the column before the trailing block', 'r3c2');
+    await read('the trailing block', 'r3c3');
+    const width = found['the row under the top band'].left;
+    expect(width, JSON.stringify(found)).toBeGreaterThan(0);
+    for (const [name, edges] of Object.entries(found)) {
+        expect([edges.left, edges.right, edges.top, edges.bottom], `${name}: ${JSON.stringify(edges)}`).toEqual([width, width, width, width]);
+    }
+});
+
 test('UX-18: a single range\'s outline has four equal edges beside a Pinned Column, beside the Headings, under the header and in the open, its sides outside the range where nothing covers them (ADR-0008, 2026-10-01) @behaviour', async ({ page }) => {
     await openSheet(page, '');
     const grid = sheet(page);
