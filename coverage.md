@@ -56,7 +56,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/28/2026 - 01:14:43 |
+| Generated on: | 12/28/2026 - 02:03:35 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
@@ -66,8 +66,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Uncovered lines: | 13300 |
 | Coverable lines: | 140179 |
 | Total lines: | 195468 |
-| **Branch coverage:** | 86% (96716 of 112457) |
-| Covered branches: | 96716 |
+| **Branch coverage:** | 86% (96714 of 112457) |
+| Covered branches: | 96714 |
 | Total branches: | 112457 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|100%||
-|ExBoard.BoardDiff|98.1%|92.2%|
+|ExBoard.BoardDiff|98.1%|92.1%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|82.8%|78.5%|
 |ExBoard.BoardEnteredRow|88.8%|50%|
@@ -1327,7 +1327,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|82%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|81.4%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.StandardInfo|100%||
