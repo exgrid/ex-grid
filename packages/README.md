@@ -46,6 +46,11 @@ one package's. `npm run coverage` is what CI's coverage job runs, beside the `np
 coverage of each package's `src/` written to `coverage/ts/` (an HTML report among it), and `tools/coverage/summary.mjs`
 turns it into the table per product that CI puts into the run's summary and the README's badge reads (ADR-0041).
 
+**`npm test` holds a module that a package's source loads as it runs**, a chart's Late Parts among them
+([ADR-1024](../docs/adr/1024-a-chart-loads-what-draws-a-kind-when-one-is-first-drawn.md)), for a tenth of a second
+(`tools/test/held-parts.mjs`). A test that reads what a part draws waits for the part first (`takeAllParts` in
+`packages/chart/test/taken-parts.ts`), or it is red.
+
 - **How the code is written, and what the lint refuses, is [CONVENTIONS.md](CONVENTIONS.md).** Above
   all: a missing value or a failure is never replaced by a value nobody chose.
 - **A build compiles the declarations with `tsc`, writes each module `src/index.ts` reaches into `dist/` as a
