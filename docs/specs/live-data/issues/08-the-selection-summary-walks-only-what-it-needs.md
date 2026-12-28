@@ -12,7 +12,7 @@ positions.
 
 `NoteRowsForSummary` (`dotnet/src/ExGrid/Components/ExGrid.Summary.cs`) runs on every `ApplyState`. It compares
 every position both Windows hold until the first difference, by the row type's equality. Under live data
-at 10⁶ rows that is up to 11 ms on CoreCLR and about 130 ms in the browser ([ticket 01](../../../../verification/2026-10-06-macos-live-update-costs-cc/README.md)).
+at 10⁶ rows that is up to 11 ms on CoreCLR and about 130 ms in the browser ([ticket 01](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md)).
 
 ## Done when
 

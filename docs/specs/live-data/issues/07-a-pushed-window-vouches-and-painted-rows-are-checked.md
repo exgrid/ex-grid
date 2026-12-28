@@ -22,7 +22,7 @@ whole. The painted rows' keys are checked on every render, vouched or not.
 
 - [x] LV-10 as restated passes, counting the key function's calls (§32)
 - [ ] The grid's check of a pushed 10⁶-row vouched Window is gone from ticket 01's measurement. Record the
-  pushed-Window figure again beside [ticket 01's](../../../../verification/2026-10-06-macos-live-update-costs-cc/README.md): 40 ms on CoreCLR, 257 ms in the browser
+  pushed-Window figure again beside [ticket 01's](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md): 40 ms on CoreCLR, 257 ms in the browser
 - [x] Layer 1 and 2 green
 
 ## Comments

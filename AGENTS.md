@@ -148,6 +148,10 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
 - **Flakes only see git-tracked files.** A new file must be `git add`-ed before the build can
   see it (committing is not required)
 - **Do not commit or push unless asked**
+- **A verification record is not committed here.** `verification/` keeps the two indexes the release check reads and each
+  stable version's `results.md`; a run's folder, with its logs, readings and pictures, is filed whole in the private
+  repository `exgrid/ex-grid-verification`. A path that names one, `verification/2026-09-27-windows-excel/…`, is the
+  same path there, and up to 0.8.0 at the tag here: `git show v0.8.0:verification/<path>` (ADR-0205)
 - **A shipped script or stylesheet is edited in `dotnet/src/<Package>/Assets/`, never in `wwwroot`.**
   `wwwroot` holds its minified build (ADR-0123): after an edit run
   `nix develop .#browser -c bash -c 'npm ci && npm run minify -w tools/assets'` and commit what

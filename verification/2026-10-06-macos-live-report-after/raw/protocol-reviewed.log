@@ -1,9 +1,0 @@
-warning: Git tree '/Users/akira338/.codex-workspaces/worktrees/33609b58-5b7d-4f08-b904-bcaa95f6f60e/ex-grid/.claude/worktrees/live-data-next' has uncommitted changes
-dotnet 10.0.203 (nix-managed)
-xUnit.net v3 In-Process Runner v2.0.3+216a74a292 (64-bit .NET 10.0.7)
-  Discovering: ExPivot.Engine.Tests
-  Discovered:  ExPivot.Engine.Tests
-  Starting:    ExPivot.Engine.Tests
-  Finished:    ExPivot.Engine.Tests
-=== TEST EXECUTION SUMMARY ===
-   ExPivot.Engine.Tests  Total: 21, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0, Time: 0.274s

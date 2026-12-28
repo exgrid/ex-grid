@@ -594,7 +594,7 @@ PC is not isolated. This came out of a second fault on that PC: an arrow key mov
 scrolled the page. The mirror takes the key first, nothing there takes it, and the local browser
 scrolls by it, while the key is also forwarded to the grid in the cloud. The grid cannot prevent
 that from where it runs, and no CSS tried keeps the scroll off the page.
-[`verification/2026-10-09-windows-remote-isolation`](../../verification/2026-10-09-windows-remote-isolation/README.md)
+[`verification/2026-10-09-windows-remote-isolation`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-09-windows-remote-isolation/README.md)
 records the investigation.
 
 **What this changes in the section above.** "What is left is Citrix's own display path" is no longer

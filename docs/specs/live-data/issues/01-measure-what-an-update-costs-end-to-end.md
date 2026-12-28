@@ -75,8 +75,8 @@ observational and never gates.
 ## Comments
 
 2026-10-07: Done on `claude/live-data-next-cc`:
-[`2026-10-06-macos-live-update-costs-cc`](../../../../verification/2026-10-06-macos-live-update-costs-cc/README.md).
+[`2026-10-06-macos-live-update-costs-cc`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md).
 The run found that a live ExPivot runs out of memory in the browser. Its cause is in
-[`2026-10-06-macos-pivot-oom`](../../../../verification/2026-10-06-macos-pivot-oom/README.md). The
+[`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md). The
 numbers decided tickets 02 and 03, and the rewrite of ADR-0142, with the user, as ADR-0141's note of
 2026-10-07, ADR-0160 and ADR-0161.

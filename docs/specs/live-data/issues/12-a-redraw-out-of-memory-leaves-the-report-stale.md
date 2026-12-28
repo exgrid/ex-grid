@@ -11,7 +11,7 @@ report on screen as a Stale Report with the reason, and ask again on the next ch
 ## Where it stands
 
 The exception reaches the renderer from `ExPivot.AskAsync` and the page stops
-([the out-of-memory record](../../../../verification/2026-10-06-macos-pivot-oom/README.md)).
+([the out-of-memory record](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md)).
 
 ## Done when
 

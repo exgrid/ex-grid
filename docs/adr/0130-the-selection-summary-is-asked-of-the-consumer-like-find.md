@@ -199,7 +199,7 @@ Viewport.
 ## The walk of a new Window *(decided with the user, 2026-10-07)*
 
 *(The grilling of live data continued, Q5, on ticket 01's measurement:
-[`2026-10-06-macos-live-update-costs-cc`](../../verification/2026-10-06-macos-live-update-costs-cc/README.md).)*
+[`2026-10-06-macos-live-update-costs-cc`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md).)*
 
 - **The grid walked every new Window**, from its top to the first changed position, to learn whether the
   rows moved. It did so whether or not a figure stood, and whether or not a source vouched for the

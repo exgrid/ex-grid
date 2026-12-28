@@ -81,7 +81,7 @@ These are the user's, once the measurement is in.
 scrolling a server's report recompute it? It does not. Would reading ahead serve the user better?
 
 2026-10-11: Measured. The record is
-[`verification/2026-10-10-linux-remote-read-ahead`](../../../../verification/2026-10-10-linux-remote-read-ahead/README.md).
+[`verification/2026-10-10-linux-remote-read-ahead`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-10-linux-remote-read-ahead/README.md).
 The prototype and harness are on `lab/remote-read-ahead` at `f4ec680`, never merged. The setup:
 - a published WebAssembly build, Playwright's bundled Chromium on a Linux container;
 - the demo API server behind `latency-proxy.mjs`, at 150 ms a round trip;
@@ -130,7 +130,7 @@ has decided, and the decisions above are still the user's. What it found:
   blocks to be measured beside N rows either side.
 
 2026-10-11: Measured aligned blocks beside N rows either side, as the user asked. The record is
-[`verification/2026-10-11-linux-remote-read-ahead-blocks`](../../../../verification/2026-10-11-linux-remote-read-ahead-blocks/README.md).
+[`verification/2026-10-11-linux-remote-read-ahead-blocks`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-11-linux-remote-read-ahead-blocks/README.md).
 The prototype is on `lab/remote-read-ahead` at `21d7a94`, never merged. The setup was the first record's:
 - the same harness, pace and three layouts, at 150 ms a round trip, in Playwright's bundled Chromium on a Linux
   container;

@@ -22,7 +22,7 @@ Roadmap: internal
 **Blocked by:** None (can start immediately).
 
 **Asked on 2026-10-24** at `5799246a`, through COM and with real keys:
-[`verification/2026-10-24-windows-workbook-12/report.md`](../../../../verification/2026-10-24-windows-workbook-12/report.md),
+[`verification/2026-10-24-windows-workbook-12/report.md`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-24-windows-workbook-12/report.md),
 which answers each line above in its order, and lists where Excel differs from ExSheet. In short:
 
 - A 3D Reference is read as one range, Sheet by Sheet in tab order, by `SUM`, `AVERAGE`, `COUNT`, `COUNTA`, `MAX`, `MIN`,

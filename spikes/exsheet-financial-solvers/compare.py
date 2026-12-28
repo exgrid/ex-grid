@@ -12,13 +12,15 @@ import datetime as dt
 import decimal
 import json
 import math
+import os
 import platform
 from pathlib import Path
 import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = ROOT / "verification/2026-10-03-windows-functions"
+# The record is in exgrid/ex-grid-verification (verification/README.md): name a checkout of it, or of v0.7.0 here.
+EVIDENCE = Path(os.environ.get("EXGRID_VERIFICATION", ROOT)) / "verification/2026-10-03-windows-functions"
 
 
 class Refusal(Exception):

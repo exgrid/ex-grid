@@ -42,7 +42,10 @@ What the run does by hand is two kinds of work, and they age differently:
 
 - **A question for Excel or the platform belongs to the feature that needs the answer.** The ticket
   that builds the feature asks it, or the Windows run that follows that ticket does.
-  - The answer is recorded under `verification/`, and pinned by a test.
+  - The answer is recorded under `verification/`, and pinned by a test. *(2026-12-27: the record is filed in
+    `exgrid/ex-grid-verification`, at that same path,
+    [ADR-0205](./0205-0-1-0-is-grown-on-a-release-branch-rehearsed-by-release-candidates-and-signed-off-before-its-tag.md)'s
+    "Where the records are kept". The test, with the expected value, stays here.)*
   - A ticket does not close on "the next Windows run asks".
 - **The release does not ask questions. It checks, mechanically, that none is open.** The release
   workflow refuses a version without a suffix while any corpus case is `uncertain` or `documented`,

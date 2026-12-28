@@ -7,7 +7,7 @@ Roadmap: ExGrid — On Blazor, an Escape that arrives after your OnEdit or OnPas
 or already answered. On Blazor's ExGrid over the Script Core, a cancel that reaches .NET after a synchronous
 `OnEdit` or `OnPaste` has written is said as cancelled though the write stands: the browser decides Escape, and
 to name which happened it needs the outcome from .NET (ADR-0240's note of 2026-10-29). The React half is held. The
-user made it a Known limitation of 0.2.0 on 2026-11-07 (0.2.0's Release Notes; the [sign-off](../../../../verification/2026-11-09-linux-signoff/results.md), ED-34).
+user made it a Known limitation of 0.2.0 on 2026-11-07 (0.2.0's Release Notes; the [sign-off](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), ED-34).
 
 **What:** the answer that crosses from .NET carries whether the handler had already run when the cancel arrived,
 and the Script Core announces that outcome; a change to the bridge's wire and to the core's pending commit. Read

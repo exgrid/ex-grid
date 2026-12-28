@@ -5,7 +5,7 @@ the Definition of Done is changed by it. Where adopting something needs a decisi
 written as a proposal in [§9, "Open questions for the user"](#9-open-questions-for-the-user).*
 
 *(Later the same day, the predictions were measured — M1 to M5, in
-[`verification/2026-10-05-macos-live-update-measure`](../../verification/2026-10-05-macos-live-update-measure/README.md) —
+[`verification/2026-10-05-macos-live-update-measure`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-05-macos-live-update-measure/README.md) —
 and the user decided §9's questions in a grilling. The decisions are
 [ADR-0140](../adr/0140-a-row-key-names-a-row-across-versions-and-the-grid-repaints-a-changed-row-in-place.md),
 [ADR-0141](../adr/0141-exgrids-bundled-sources-take-live-data-by-row-key-on-expivots-rules.md) and

@@ -144,7 +144,7 @@ asked for ([ADR-0161](./0161-a-live-pivot-redraw-that-runs-out-of-memory-leaves-
 - A user's layout change is refused instead, and the layout goes back.
 
 Before this, the exception reached the renderer and the page stopped
-([`2026-10-06-macos-pivot-oom`](../../verification/2026-10-06-macos-pivot-oom/README.md)).
+([`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md)).
 
 ## A Stale Report's cells say it too, and Copy from it is refused *(decided with the user, 2026-10-09)*
 

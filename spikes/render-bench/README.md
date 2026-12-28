@@ -172,7 +172,7 @@ over two rows. Windows has not been checked.
 Measures what a live update costs when k of 40 painted rows are replaced by new instances, keyed
 two ways (the research note `docs/research/ag-grid-rendering-on-data-change.md`, section 8,
 candidate 2). Results and the reading of them:
-[`verification/2026-10-05-macos-live-update-measure`](../../verification/2026-10-05-macos-live-update-measure/README.md).
+[`verification/2026-10-05-macos-live-update-measure`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-05-macos-live-update-measure/README.md).
 
 - **`Bench.Live`** holds the components every host below renders: `LiveRow`, ExGrid's row shape in
   miniature (a hand-written `ShouldRender` comparing the row by reference; plain-markup cells with

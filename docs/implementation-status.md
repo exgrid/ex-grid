@@ -897,7 +897,7 @@ Definition of Done judges it, and gates ExGrid; PV-42 and PV-43 judge ExPivot's 
     (`VouchesDistinctRows`), and the painted rows are checked. ADR-0130: the Selection Summary walks only
     while figures stand, over the Selection's positions.
   - **Measured before and after** on that track's code
-    ([`2026-10-07-macos-live-update-costs-after`](../verification/2026-10-07-macos-live-update-costs-after/README.md)):
+    ([`2026-10-07-macos-live-update-costs-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/README.md)):
     - ExPivot's live redraw at 401,001 report rows went from 268.5 ms to 19.0 ms on CoreCLR, and from one
       redraw at 2,338 ms followed by running out of memory to 532 ms in the browser.
     - The heap stays flat.
@@ -909,10 +909,10 @@ Definition of Done judges it, and gates ExGrid; PV-42 and PV-43 judge ExPivot's 
     ADR-0151 to ADR-0153 — a server computes the Pivot Report and sends Windows and their changes, the browser runs
     the same incremental engine for local data, Report Versions and versioned Copy, Summary and Details,
     and detached display rows. Its records:
-    [the costs](../verification/2026-10-06-macos-live-update-costs/README.md),
-    [the memory diagnosis](../verification/2026-10-06-macos-pivot-memory/README.md),
-    [the boundary A/B](../verification/2026-10-06-macos-pivot-boundary-bench/README.md) and
-    [after](../verification/2026-10-06-macos-live-report-after/README.md).
+    [the costs](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs/README.md),
+    [the memory diagnosis](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-memory/README.md),
+    [the boundary A/B](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-boundary-bench/README.md) and
+    [after](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-report-after/README.md).
   - *(2026-10-08: merged on `claude/live-data-best`.)* Comparing the two tracks, the user took this
     track's grid and the Codex track's ExPivot; ADR-0161 kept only its out-of-memory rule. The comparison's
     review found, and the merge fixed:
@@ -930,7 +930,7 @@ Definition of Done judges it, and gates ExGrid; PV-42 and PV-43 judge ExPivot's 
       read as this one's, and a throwing server Order Key lost its name: each fixed (LV-26 to LV-30);
     - `SlicedBuildTests` failed one run in four on a race in its helper: fixed, 25 runs of 25.
   - **Measured on the merged code** *(2026-10-10, against `main`,
-    [`2026-10-10-linux-merged-live-costs`](../verification/2026-10-10-linux-merged-live-costs/README.md))*:
+    [`2026-10-10-linux-merged-live-costs`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-10-linux-merged-live-costs/README.md))*:
     ExPivot's live update is 3 to 147 times faster than `main`'s (at 401,001 report rows 4.3 against 627 ms
     at one change, 22 against 630 at 1,000), and collects nothing where `main` paused about 150 ms an
     update. In the browser the heap levels off at 137.6 MiB at 101,001 rows, where `main` grew by 41.2 MiB

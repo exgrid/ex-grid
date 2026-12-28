@@ -264,7 +264,7 @@ localhost forwarding, and `reuseExistingServer` takes the running host.
    enough): `node ..\..\node_modules\@playwright\test\cli.js test`
 
 The observational numbers land in `..\..\verification\<day>-windows` relative to the
-copy. Move them into the repository's `verification/`.
+copy. File them in `exgrid/ex-grid-verification`, at that path (`verification/README.md`).
 
 **Keep the desktop's own pointer off the browser windows while the suite runs.** On a headed
 desktop it is a second mouse. When it moves over a browser window, the page gets a pointer move
@@ -1358,7 +1358,8 @@ above are what produce them. The observational numbers go to
 `verification/<date>-<platform>/metrics.json`, one key per browser project: the
 directory carries the platform because a structural count is comparable across machines
 and a timing is not. A headless run in a container renders in software, and its numbers
-belong to no trend — do not file them.
+belong to no trend — do not file them. git ignores what a run writes there; a run worth keeping is filed in
+`exgrid/ex-grid-verification` (`verification/README.md`).
 
 ## What Chrome owes this suite
 

@@ -7,7 +7,7 @@ Roadmap: ExPivot — When Update is refused under Defer Layout Update, the reaso
 3's sentence for one drop: "Currency in Columns makes more than 200,000 combinations, … Trade date in Rows makes more
 than 200,000 combinations, … Quantity in Rows makes more than 200,000 combinations"
 (`verification/2026-11-07-linux-signoff/measure/pv21/run-cap.log`, in the run at rc.3), which no one of them makes
-alone. The refusal is right; its sentence reads as if each field were over the cap (the [sign-off](../../../../verification/2026-11-09-linux-signoff/results.md), "For
+alone. The refusal is right; its sentence reads as if each field were over the cap (the [sign-off](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), "For
 after 0.2.0").
 
 **What:** one sentence for a deferred Update, naming the moves and the count they make together. Its words are

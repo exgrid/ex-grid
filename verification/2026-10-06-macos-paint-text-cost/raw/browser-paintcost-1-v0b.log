@@ -1,9 +1,0 @@
-a: scroll by 1 row                         step 1.000 / 1.300 / 6.600   NotePaint -0.0300 / 0.0050 / 0.0350   bytes 344   new paints 1
-b: scroll by a page                        step 7.800 / 9.100 / 14.300   NotePaint -0.0000 / 0.0050 / 0.0850   bytes 344   new paints 1
-c: fling frame (Placeholders)              step 1.300 / 1.600 / 2.800   NotePaint -0.0100 / 0.0050 / 0.0250   bytes 344   new paints 1
-c2: fling settles (full slice painted)     step 6.500 / 7.000 / 8.800   NotePaint -0.0050 / 0.0050 / 0.0250   bytes 344   new paints 1
-d: horizontal scroll to a new slice        step 6.000 / 6.700 / 7.200   NotePaint -0.0150 / 0.0050 / 0.0100   bytes 344   new paints 1
-e: live, 0 painted rows new                step 7.400 / 7.900 / 8.400   NotePaint -0.0050 / 0.0050 / 0.0100   bytes 0   new paints 0
-e: live, 3 painted rows new                step 5.500 / 5.800 / 6.100   NotePaint 0.0000 / 0.0050 / 0.0400   bytes 344   new paints 1
-e: live, every painted row new             step 8.300 / 8.600 / 9.200   NotePaint -0.0050 / 0.0050 / 0.0200   bytes 344   new paints 1
-{"label":"paintcost-1-v0b (v0b, contended no)","status":"Done.","consoleErrors":[]}

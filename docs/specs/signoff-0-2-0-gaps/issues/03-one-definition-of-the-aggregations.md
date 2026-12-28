@@ -7,7 +7,7 @@ Status: done — built on 2026-12-14: `packages/data/src/aggregates/`, held by `
 Script Core defines them twice: `packages/core/src/summary/summary-accumulator.ts` for the Selection Summary and
 `packages/pivot-engine/src/aggregates/parts.ts` for ExPivot. Only the C# side has a test that the definition is one
 (`ExPivot.Components/OneAggregationDefinitionTests.cs`). The user made it a Known limitation of 0.2.0 on 2026-11-07
-(0.2.0's Release Notes; the [sign-off](../../../../verification/2026-11-09-linux-signoff/results.md), DA-18).
+(0.2.0's Release Notes; the [sign-off](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), DA-18).
 
 **What:** one definition of the eleven Aggregations in `@ex-grid/data`, which `@ex-grid/core`'s Selection Summary
 and `@ex-grid/pivot-engine` both answer through, and a test that fails if either defines one of its own again

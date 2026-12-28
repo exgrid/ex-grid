@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Roadmap: internal
 
-**Why:** the 0.2.0 sign-off ([`verification/2026-11-09-linux-signoff/results.md`](../../../verification/2026-11-09-linux-signoff/results.md),
+**Why:** the 0.2.0 sign-off ([`verification/2026-11-09-linux-signoff/results.md`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md),
 at 0326ce27, v0.2.0-rc.4's commit) found no MUST failing, and left what the user decided on 2026-11-07 to release
 with: clauses and rows no test asserts, accepted as they stand; DA-18, ED-34, PV-50 and eight LV rows as Known
 limitations of 0.2.0; and the findings its "For after 0.2.0" lists. Each is a ticket below. SM-5's restatement and

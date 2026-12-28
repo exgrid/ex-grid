@@ -6,7 +6,7 @@ R2 to R7.
 [ADR-0067](./0067-live-data-a-change-batch-makes-the-next-snapshot-and-expivot-folds-it-in.md)
 announced it: "ExGrid and ExSheet take live data up in ADRs of their own". This is ExGrid's. The
 research note is [here](../research/ag-grid-rendering-on-data-change.md), and the measurements are in
-[`verification/2026-10-05-macos-live-update-measure`](../../verification/2026-10-05-macos-live-update-measure/README.md).)*
+[`verification/2026-10-05-macos-live-update-measure`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-05-macos-live-update-measure/README.md).)*
 
 A blotter receives new, changed and cancelled trades all day. Today a Consumer that shows them in
 ExGrid writes the hard part itself. The `/grid-live` demo does all of this by hand:
@@ -194,7 +194,7 @@ These are ADR-0067's rules, so that an ExGrid and an ExPivot over one feed move 
 ## Settled on 2026-10-07: who may vouch, and a pushed Window
 
 *(Decided with the user in the grilling of live data continued — Q4 — on ticket 01's numbers:
-[`2026-10-06-macos-live-update-costs-cc`](../../verification/2026-10-06-macos-live-update-costs-cc/README.md).
+[`2026-10-06-macos-live-update-costs-cc`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-live-update-costs-cc/README.md).
 This was ticket 02 of `docs/specs/live-data`.)*
 
 - **The check is most of an update for a Consumer that pushes a large Window, and little for ExPivot.**

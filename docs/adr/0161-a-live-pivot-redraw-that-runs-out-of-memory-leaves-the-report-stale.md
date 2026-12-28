@@ -24,7 +24,7 @@ redraw is asked for.**
 - **The reason says that memory ran out, not that the data is wrong.** A WebAssembly heap does not give
   memory back, so a redraw that failed may fail again.
 - **Nothing reaches the renderer as an unhandled exception.** Before this, the exception did, and the page
-  stopped ([`2026-10-06-macos-pivot-oom`](../../verification/2026-10-06-macos-pivot-oom/README.md)). That
+  stopped ([`2026-10-06-macos-pivot-oom`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-oom/README.md)). That
   contradicts principle 1: say it cannot be done.
 
 As built on `claude/live-data-best`: `PivotReportClient` and `ItemLabels` let the exception through, and
@@ -38,7 +38,7 @@ On 2026-10-07 this ADR had a live redraw make the next cube and report from the 
 kept, the cells on a changed path computed again, a report row holding no value and no report, a Change
 Highlight keeping times rather than reports, and an answer that could name the leaves that changed. It
 started afresh on any change of structure, a sort by value, or a Show Values As reading other rows. Ticket
-13 measured it ([`2026-10-07-macos-live-update-costs-after`](../../verification/2026-10-07-macos-live-update-costs-after/README.md)):
+13 measured it ([`2026-10-07-macos-live-update-costs-after`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-07-macos-live-update-costs-after/README.md)):
 268.5 to 19.0 ms on CoreCLR at 401,001 report rows, and a flat heap in the browser.
 
 The Codex track answered the same ticket with ADR-0151 to ADR-0153. Comparing the two on 2026-10-08, the

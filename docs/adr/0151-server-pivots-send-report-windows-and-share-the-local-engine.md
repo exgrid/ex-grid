@@ -46,7 +46,7 @@ rules. Sharing the engine removes the need for a second implementation; the roun
 remains and is accepted for server data in exchange for lower initial transfer and browser
 retention. Local CSV keeps its local interactions.
 
-The [restricted A/B experiment](../../verification/2026-10-06-macos-pivot-boundary-bench/README.md)
+The [restricted A/B experiment](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-boundary-bench/README.md)
 used the same incremental decimal Sum model and 40-row renderer on both paths. With 400,000
 leaves from 1,000,000 Source Records and 150 ms added RTT, seven-sample medians were:
 
@@ -70,7 +70,7 @@ not a finished-product performance claim or a timing gate.
 
 ## Memory correctness remains a separate obligation
 
-The [controlled memory diagnosis](../../verification/2026-10-06-macos-pivot-memory/README.md)
+The [controlled memory diagnosis](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-memory/README.md)
 found that ExGrid's retained paints kept `PivotReportRow` objects, each reaching a whole Report
 generation. At 401,001 Report Rows, full-GC live memory grew by about 151.5 MiB per generation
 and update seven failed. Cutting that reference path alone stopped the observed growth. Moving

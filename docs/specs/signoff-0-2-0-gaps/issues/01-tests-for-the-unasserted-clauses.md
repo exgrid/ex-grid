@@ -7,7 +7,7 @@ Roadmap: internal
 test in any layer asserts: the tests named for the row check the rest, and the clause holds in the code as it
 reads. The user signed off with them as they stood on 2026-11-07, as 0.1.0's 37 were
 ([`signoff-0-1-0-gaps` 01](../../signoff-0-1-0-gaps/issues/01-tests-for-the-unasserted-clauses.md)), and each
-becomes a test here. The record is [`verification/2026-11-09-linux-signoff/results.md`](../../../../verification/2026-11-09-linux-signoff/results.md), where each reads `pass, accepted as is`.
+becomes a test here. The record is [`verification/2026-11-09-linux-signoff/results.md`](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), where each reads `pass, accepted as is`.
 
 **What:** for each row below, a test for the clause the note names, in the lowest layer that can see it, carrying
 the row's ID in its name (CLAUDE.md, "Tests"). A layer-3 test earns its run (ADR-0370 section 11): where the clause

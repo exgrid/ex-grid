@@ -1,4 +1,0 @@
-error (ignored): SQLite database '/root/.cache/nix/eval-cache-v6/06fbde981841f9148673d16a00d380374a17e144ece6a2c2729d77c9ed3b26d9.sqlite' is busy
-node v26.12.1, dotnet 11.0.100-rc.1.26425.128
-  ➜  Local:   http://localhost:5496/
-  ➜  Network: use --host to expose

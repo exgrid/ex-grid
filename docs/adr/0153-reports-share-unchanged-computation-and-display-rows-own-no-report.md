@@ -23,7 +23,7 @@ axis tree. Unchanged display rows keep their instances. Source/Report Version me
 to the Window's envelope, not every row, so a version-only change does not recreate every row.
 
 This removes the ownership path established by the
-[memory diagnosis](../../verification/2026-10-06-macos-pivot-memory/README.md): a few historical
+[memory diagnosis](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-10-06-macos-pivot-memory/README.md): a few historical
 painted rows retained whole obsolete Report generations. Merely replacing the Report reference
 is insufficient if the Row Key still reaches an axis node's parent and its other children.
 Keys retain their role, Value Field and Item equality and their cached hash, using detached

@@ -1,9 +1,0 @@
-warning: Git tree '/Users/akira338/github/ex-grid' has uncommitted changes
-dotnet 10.0.203 (nix-managed)
-  Determining projects to restore...
-  All projects are up-to-date for restore.
-  ExGrid -> /Users/akira338/github/ex-grid/src/ExGrid/bin/Debug/net8.0/ExGrid.dll
-  ExGrid.Components -> /Users/akira338/github/ex-grid/tests/ExGrid.Components/bin/Debug/net8.0/ExGrid.Components.dll
-  Run tests: '/Users/akira338/github/ex-grid/tests/ExGrid.Components/bin/Debug/net8.0/ExGrid.Components.dll' [net8.0|arm64]
-  Passed! - Failed: 0, Passed: 282, Skipped: 0, Total: 282, Duration: 807ms - ExGrid.Components.dll (net8.0|arm64)
-  Tests succeeded: '/Users/akira338/github/ex-grid/tests/ExGrid.Components/bin/Debug/net8.0/ExGrid.Components.dll' [net8.0|arm64]

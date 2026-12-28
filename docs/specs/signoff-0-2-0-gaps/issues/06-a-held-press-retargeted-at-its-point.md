@@ -7,7 +7,7 @@ Roadmap: internal
 `elementFromPoint` at the press's point when it is replayed (`packages/core/src/dom/grid-view.ts`). #539 tried
 landing it on nothing and took that back, since CI's `row-command-order.spec.mjs` showed what the retarget carries.
 ADR-0021 rejects replay-time target discovery, and CLAUDE.md's rule 2 repeats it for the touch additions; whether
-that reaches this press is not written anywhere. The 0.2.0 sign-off left it for an ADR (the [sign-off](../../../../verification/2026-11-09-linux-signoff/results.md), "For
+that reaches this press is not written anywhere. The 0.2.0 sign-off left it for an ADR (the [sign-off](https://github.com/exgrid/ex-grid/blob/v0.7.0/verification/2026-11-09-linux-signoff/results.md), "For
 after 0.2.0").
 
 **What:** an ADR, decided with the user, that says whether a held press may find its target at replay, and how a
