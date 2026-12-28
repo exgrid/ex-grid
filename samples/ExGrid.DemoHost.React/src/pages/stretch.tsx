@@ -81,7 +81,7 @@ function ExactBox(): ReactElement {
             </p>
             <section id="exact-box">
                 <ExGrid columns={exactColumns} rows={firstRows(paged ? 9 : 4)} rowHeight={24} headerHeight={24} viewportHeight={5 * 24} viewportWidth={600}
-                    pageSize={paged ? 4 : undefined} showFillHandle={filled} temporal={Temporal} />
+                    {...(paged ? { pageSize: 4 } : {})} showFillHandle={filled} temporal={Temporal} />
             </section>
         </>
     );
