@@ -292,7 +292,10 @@ whole, since the Focus is Excel's active cell everywhere
     So the bottom side on the last row, and the right side in the last column, lie inside too, for
     the Focus, a single range and the Copied Range
     ([ADR-0170](./0170-a-copy-outlines-its-range-with-dashes-while-the-clipboard-still-holds-it.md)).
-    They still cover the gridline there. Under a pager
+    They still cover the gridline there. A range across the pinned boundary has its right side inside in
+    every band, the ones that clip it away included: the clip hides the side and leaves it among what
+    the browser scrolls (measured in Chrome: a whole row selected beside one Pinned Column, 601 px in
+    600). Under a pager
     ([ADR-0015](./0015-paging-is-another-driver-for-range-requests.md)) the last row is the page's. It
     does not depend on how the grid stands scrolled, or on whether its rows fill the Viewport.
     Clipping the overlay at the scroll content's edge was the other way, and was not taken: it would

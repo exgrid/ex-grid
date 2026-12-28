@@ -246,9 +246,9 @@
       "name": "ADR-0857: a range across both pinned blocks is drawn whole in each band, cut where the band ends, the trailing one as far right as it is held",
       "expect": [
         {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
-          "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1"},
+          "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
         {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "scrollable", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
-          "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 90px -24px 100px); --ex-outline-in-l: 1"},
+          "is": "left: 0px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px 90px -24px 100px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
         {"static": "box", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 999}],
           "is": "left: -90px; top: 48px; width: 390px; height: 72px; clip-path: inset(-24px -24px -24px 300px); --ex-outline-in-r: 1"},
         {"static": "tint", "args": [{"topRow": 12, "leftColumn": 0, "rowCount": 3, "columnCount": 4}, {"row": 12, "column": 0}, {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 300}}, 24, {"start": 10, "count": 20}, "trailing"],
@@ -302,13 +302,13 @@
       ]
     },
     {
-      "name": "ADR-0008, ADR-0004: a range on the last column keeps its right side inside in the band that draws that side, and in no other",
+      "name": "ADR-0008, ADR-0004: a range on the last column keeps its right side inside in every band, because each draws the range whole and a clipped side still scrolls the grid",
       "expect": [
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 4}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},
           24, {"start": 10, "count": 20}, "leading", {"firstOpenRow": 10, "scrollLeftPx": 0, "hasHeader": true, "lastRow": 20}],
-          "is": "left: 0px; top: 48px; width: 390px; height: 48px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1"},
+          "is": "left: 0px; top: 48px; width: 390px; height: 48px; clip-path: inset(-24px 290px -24px -24px); --ex-outline-in-l: 1; --ex-outline-in-r: 1"},
         {"static": "box", "args": [
           {"topRow": 12, "leftColumn": 0, "rowCount": 2, "columnCount": 4}, {"row": 12, "column": 0},
           {"new": "ColumnGeometry", "with": {"widthsPx": [100, 80, 120, 90], "pinnedCount": 1, "viewportWidthPx": 400}},

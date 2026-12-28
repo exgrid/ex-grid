@@ -232,6 +232,27 @@ test.describe('exactly as large as its rows and columns', () => {
         await select();
         expect(await spare(page), 'the last row of a page').toEqual(none);
     });
+
+    // Drawn whole in the pinned layer and in the scrolling one, each clipped to its own part (ADR-0004): only the browser says that a clip leaves
+    // what it hides among what it scrolls.
+    for (const [side, button] of [['first', 'Pin the first column'], ['last', 'Pin the last column']]) {
+        test(`a whole row selected across a Pinned Column, the ${side}, and a copy of it give the grid nothing to scroll to (ADR-0008, ADR-0004, ADR-0857) @behaviour`, async ({ page }) => {
+            await page.goto('/stretch?parent=exact');
+            await page.getByRole('button', { name: button, exact: true }).click();
+            await grid(page).locator("[id$='-r1c1']").click({ force: true });
+            await page.keyboard.press('Shift+Space');
+            await expect(grid(page).locator('.ex-range-single')).toHaveCount(2);
+            await settled(grid(page));
+            expect(await spare(page), 'the row').toEqual(none);
+
+            await page.keyboard.press('ControlOrMeta+c');
+            await expect(grid(page).locator('.ex-copied-range')).toHaveCount(2);
+            await page.keyboard.press('ArrowDown');
+            await expect(gridElement(grid(page))).toHaveAttribute('aria-activedescendant', /-r2c1$/);
+            await settled(grid(page));
+            expect(await spare(page), 'the Copied Range').toEqual(none);
+        });
+    }
 });
 
 // Charts as wide as their parents (ADR-1022). What a chart draws at a width it is told is layer 2's (packages/chart/test/chart-stretch.test.ts); here is that the

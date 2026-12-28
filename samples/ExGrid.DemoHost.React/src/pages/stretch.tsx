@@ -69,19 +69,23 @@ const exactColumns: readonly GridColumn<DemoTrade>[] = Object.freeze(
     tradeColumns.filter(({ name }) => name !== 'TradeDate').map(column => ({ ...column, width: 150 })));
 
 /** A grid whose declared Viewport is exactly its header, its rows and its columns (ADR-0028), so whatever reaches a pixel past
- * its last row or column would scroll it: whole, a page at a time (ADR-0015), and with a fill handle (ADR-0050). */
+ * its last row or column would scroll it: whole, a page at a time (ADR-0015), with a fill handle (ADR-0050), and with a
+ * Pinned Column at the left or the right edge (ADR-0004, ADR-0857). */
 function ExactBox(): ReactElement {
     const [paged, setPaged] = useState(false);
     const [filled, setFilled] = useState(false);
+    const [pinned, setPinned] = useState<'left' | 'right'>();
     return (
         <>
             <p>
                 <button type="button" onClick={() => { setPaged(!paged); }}>{paged ? 'One page' : 'Pages'}</button>
                 <button type="button" onClick={() => { setFilled(!filled); }}>{filled ? 'No fill handle' : 'Fill handle'}</button>
+                <button type="button" onClick={() => { setPinned('left'); }}>Pin the first column</button>
+                <button type="button" onClick={() => { setPinned('right'); }}>Pin the last column</button>
             </p>
             <section id="exact-box">
                 <ExGrid columns={exactColumns} rows={firstRows(paged ? 9 : 4)} rowHeight={24} headerHeight={24} viewportHeight={5 * 24} viewportWidth={600}
-                    {...(paged ? { pageSize: 4 } : {})} showFillHandle={filled} temporal={Temporal} />
+                    {...(paged ? { pageSize: 4 } : {})} pinnedColumnCount={pinned === 'left' ? 1 : 0} pinnedTrailingColumnCount={pinned === 'right' ? 1 : 0} showFillHandle={filled} temporal={Temporal} />
             </section>
         </>
     );

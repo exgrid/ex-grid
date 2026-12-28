@@ -107,7 +107,7 @@ export function box(
     const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range, side, columns, band, cover, true);
+    return style + outlineSides(range, side.first, columns, band, cover, true);
 }
 
 /**
@@ -192,7 +192,7 @@ export function copied(
     const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range, side, columns, band, cover, false);
+    return style + outlineSides(range, side.first, columns, band, cover, false);
 }
 
 /** The Focus as one layer paints it: its cell, with the sides of its outline that stay inside the cell; `undefined` when
@@ -205,7 +205,7 @@ export function focusStyle(
     const style = whole(cells, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(cells, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(cells, side, columns, band, cover, true);
+    return style + outlineSides(cells, side.first, columns, band, cover, true);
 }
 
 /** Where a Reference Outline is grabbed (ADR-0480): an edge, which moves the Reference, or a corner square, which
@@ -482,17 +482,18 @@ function heldEdgesPx(range: SelectionRange, columns: ColumnGeometry, readable: R
 // hidden beneath a header or Row Headings; a pinned block's boundary and an unheaded grid edge have no
 // replacing mark, so their outline stays inside. Copied Range dashes have no replacing mark. On the last row
 // and the last column nothing lies past the edge: a side drawn there would reach past what the grid scrolls, and
-// give a grid as large as its rows something to scroll to (2026-12-28).
-function outlineSides(range: SelectionRange, side: Side, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
+// give a grid as large as its rows something to scroll to (2026-12-28). So it is in every band: a range across the
+// pinned boundary is drawn whole in each, and the clip that hides a side leaves it among what the browser scrolls.
+function outlineSides(range: SelectionRange, firstColumn: number, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
     const top = range.topRow < cover.firstOpenRow;
     // The trailing block lies over the scrollable columns, so its own left side is never covered (ADR-0857).
     const left = band !== 'trailing' && (band === 'leading'
-        ? columns.offsetPxOf(side.first) <= columns.leadWidthPx + flushPx
-        : columns.offsetPxOf(side.first) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
+        ? columns.offsetPxOf(firstColumn) <= columns.leadWidthPx + flushPx
+        : columns.offsetPxOf(firstColumn) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
     const headingTop = top && headingMark && cover.hasHeader;
     const headingLeft = left && headingMark && columns.leadWidthPx > 0 && (band === 'leading' || columns.pinnedCount === 0);
     const flags = (top && !headingTop ? 1 : 0) | (left && !headingLeft ? 2 : 0) | (headingTop ? 4 : 0) | (headingLeft ? 8 : 0)
-        | (side.last === columns.count - 1 ? 16 : 0) | (bottomRow(range) === cover.lastRow ? 32 : 0);
+        | (rightColumn(range) === columns.count - 1 ? 16 : 0) | (bottomRow(range) === cover.lastRow ? 32 : 0);
     return itemAt(outlineSideStyles, flags);
 }
 
