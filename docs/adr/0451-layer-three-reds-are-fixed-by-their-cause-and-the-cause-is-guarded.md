@@ -640,6 +640,35 @@ and Firefox, as Chrome does, ask the server again at the next update, and the ma
 
 **A length compared to the last digit** (CH-169's map, in Firefox): 560.00003 for a room of 560. The two lengths are now compared to a hundredth of a pixel.
 
+## A wait that kept the grid from settling: the hunt of 2026-12-29, begun at 00:14 UTC
+
+Run 52415109417, on `main` at cb99eea1. One test was red, in the slowed run, in Edge on the Server host, and the red was the harness's own.
+
+**The Settled Mark did not come in ten seconds** (`script-grid-chrome.spec.mjs`, ADR-0410's column menu under MudBlazor). The test opens the menu of a column whose filter panel holds 600 values, and awaits
+`settled`. That was an expectation asked of the grid's root, and what it costs to ask had not been measured: each time an expectation is not met yet, Playwright (1.66) has the page describe the element, by
+its role and the name of everything in it, for the report of a failure that may never come. For a grid with 600 checkboxes in it that takes the page 130 ms at full speed. At a quarter of the CPU, four tests at
+once, it took 1.3 s on average and up to 2.3 s, on the one thread the grid draws with, and `settled` asks again half a second after each answer. In one run, alone and at a twelfth of the CPU, the grid had settled 8.2 s after the
+key, the page came out of a description of 4 s, and the wait gave up at 10 s without having asked again.
+
+Nothing in it is Edge's: reproduced in Chrome with the Hunt's own words, seven asks and no mark, in 4 runs of 6 at a tenth of the CPU and in 3 of 8 at a seventh.
+
+**The fix.** `settled` waits for an element that carries the mark (`locator.waitFor`), which describes nothing and asks at the same intervals. Its ten seconds are what they were, and nothing is tried again. At a seventh of
+the CPU the test is green in 8 runs of 8. At a quarter, as the Hunt has it, the longest wait came down from 8.1 s to 6.3 s. At a tenth, two and a half times as slow as the Hunt, 1 run of 12 was still red: what else the
+opening takes comes near the ten seconds there.
+
+**The same mechanism elsewhere.** Every ask of every expectation was timed over 311 tests on the Server host: some 2,300 asks that were not met, 4 ms each on average and 57 ms at the most. An expectation of a cell, a
+field or a panel of ordinary size is no load. The mark was the one thing asked of a whole grid while something large was being drawn in it.
+
+**The guard.** The spec lint refuses the Settled Mark in an expectation, in every spec and in every helper module, `fixtures.mjs` with them, and no comment lets it through. With the old `settled` in place it named it.
+
+**What the ten seconds still hold.** Two things take their time in such an opening besides, and are left as they are. The reading of colours (ADR-1010) styles the page anew several times to read a menu it has not seen before, one
+to two seconds of the longest wait at a quarter of the CPU. And MudBlazor draws the 600 values as 600 `MudCheckBox`es, 5,504 elements that a circuit sends as 2 MB: 0.5 to 0.7 s from the key to a settled grid on a
+fast machine with none of the harness in the page. The built-in panel and the other Wrappers draw every value too, and to draw only those in view is a decision no ADR has made.
+
+*Option rejected: give `settled` more time in the slowed run.* It makes the red rarer, and the wait goes on keeping the page busy.
+
+*Option rejected: open a column of few values in the test.* The next test that opens a long list would have met the same wait.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

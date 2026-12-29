@@ -163,6 +163,36 @@ public class SpecLintTests
         Assert.DoesNotContain(Rule.OwnContext, Rules(InTest("    const other = await ownContext(browser);\n    await other.close();")));
     }
 
+    [Theory] // ADR-0451 (2026-12-29): an expectation asked of the Settled Mark keeps the grid from settling
+    [InlineData("    await expect(grid(page)).toHaveAttribute('data-ex-settled', '');")]
+    [InlineData("    await expect(root, 'the grid has settled').toHaveAttribute('data-ex-settled', '', { timeout: 60_000 });")]
+    [InlineData("    await expect(grid(page)).not.toHaveAttribute('data-ex-settled');")]
+    [InlineData("    // spec-lint: early-read: the mark itself is what is read here\n    await expect(grid(page)).toHaveAttribute('data-ex-settled', '');")]
+    public void The_Settled_Mark_asked_for_with_an_expectation_is_refused(string line)
+    {
+        Assert.Contains(Rule.ExpectedMark, Rules(InTest(line)));
+    }
+
+    [Theory] // ADR-0451 (2026-12-29): the mark waited for, read once, or watched in the page describes nothing
+    [InlineData("    await settled(grid(page));")]
+    [InlineData("    expect(await root.evaluate((el) => el.hasAttribute('data-ex-settled'))).toBe(true);")]
+    [InlineData("    await expect(grid(page)).toHaveAttribute('data-ex-reveal', '0');")]
+    public void The_Settled_Mark_waited_for_otherwise_is_let_through(string line)
+    {
+        Assert.Empty(Check(InTest(line)));
+    }
+
+    [Fact] // ADR-0451 (2026-12-29): nor does a helper module ask for the mark with an expectation, settled's own module least of all
+    public void No_helper_module_asks_for_the_Settled_Mark_with_an_expectation()
+    {
+        var helpers = Directory.EnumerateFiles(Specs, "*.mjs")
+            .Where((file) => !file.EndsWith(".spec.mjs", StringComparison.Ordinal))
+            .Where((file) => ExpectedMark.IsMatch(File.ReadAllText(file)))
+            .Select(Path.GetFileName)
+            .Order(StringComparer.Ordinal);
+        Assert.Empty(helpers);
+    }
+
     [Theory] // ADR-0220 §6: a fixed wait, however it is spelled
     [InlineData("    await page.waitForTimeout(500);")]
     [InlineData("    await grid.page().waitForTimeout(PACE_MS);")]
