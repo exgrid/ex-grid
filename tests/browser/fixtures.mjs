@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, errors } from '@playwright/test';
 import fs from 'node:fs';
 import { BASE_URL, HOSTING, HOST_LOG, HOST_PORT, LATENCY_CONTROL_URL, REACT, SERVER } from './hosting.mjs';
 import { readTextContrast } from './text-contrast.mjs';
@@ -1628,10 +1628,21 @@ export const keySeenUntouched = (page) => page.evaluate(() => window.__keySeen);
  * grid's mark once an expectation has seen the effect begin there.
  *
  * `grid` is the grid's root (`.ex-grid`), or a locator inside one, whose nearest root is meant.
+ *
+ * It waits for an element that carries the mark, and never by an expectation on the root. Each time an expectation is
+ * not met yet, Playwright (1.66) describes the element it was asked of for a report nobody may ever read, by its role
+ * and the name of everything in it. For a grid with a filter panel of 600 values that takes the page 130 ms, and more
+ * than a second in the widened run, over and over while the panel is being drawn, so that the wait itself kept the grid
+ * from settling (ADR-0451, the hunt of 2026-12-29). The spec lint refuses the mark in an expectation.
  */
 export async function settled(grid, { timeout = 10_000 } = {}) {
-    const root = grid.locator('xpath=ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " ex-grid ")][1]');
-    await expect(root, 'the grid has settled (data-ex-settled, ADR-0220)').toHaveAttribute('data-ex-settled', '', { timeout });
+    const root = 'ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " ex-grid ")][1]';
+    try {
+        await grid.locator(`xpath=${root}[@data-ex-settled=""]`).waitFor({ state: 'attached', timeout });
+    } catch (error) {
+        if (error instanceof errors.TimeoutError) error.message = `the grid has not settled (data-ex-settled, ADR-0220)\n\n${error.message}`;
+        throw error;
+    }
 }
 
 /**

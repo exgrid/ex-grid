@@ -314,6 +314,11 @@ itself, so a reading straight after the input never finds the mark from before i
   window, and on WebAssembly it waits for what `circuitQuiet()` cannot see there.
 - **Inputs go in at machine speed.** A test never waits between them to make itself pass; the mark is
   awaited after the last one. A test about slow input says so in its name.
+- **Awaited with `settled`, never with an expectation.** Each time an expectation asked of an element is not met yet,
+  Playwright (1.66) has the page describe that element, by its role and the name of everything in it, for a report that
+  is thrown away if the expectation is met later. Asked of a grid whose filter panel holds 600 values, that is 130 ms a time on a
+  fast machine and more than a second in the widened run, on the thread the grid draws with: the wait kept the grid from
+  settling (ADR-0451, the hunt of 2026-12-29). An expectation of a cell, a field or a panel of ordinary size costs the page a few milliseconds.
 - **Read once, after the mark.** A reading that retries hides a mark that let it through too early;
   `settled-mark.spec.mjs` reads with no retry for that reason.
 - **What it does not cover.** Text typed into a field — the Cell Editor, the Formula Bar, the Name
@@ -352,7 +357,7 @@ acknowledges every render batch once it has applied it, so by then the last one 
 
 ## The spec lint
 
-A layer-2 test reads every spec here and refuses five things (ADR-0220 §6, ADR-0451;
+A layer-2 test reads every spec here and refuses six things (ADR-0220 §6, ADR-0451;
 `dotnet/tests/ExGrid.Components/SpecLintTests.cs`, the lint itself in `Support/SpecLint.cs`):
 
 - **A fixed wait**: `waitForTimeout`, a `setTimeout` waited on, or a `sleep`. Wait for the state the
@@ -383,6 +388,8 @@ A layer-2 test reads every spec here and refuses five things (ADR-0220 §6, ADR-
   `ownContext(browser, options)` from `fixtures.mjs`: its `close`, like every context and page the
   harness closes, closes each page first and then sends the page's disconnect itself, going on once the
   host has answered it (ADR-0451, the second widened night).
+- **The Settled Mark asked for with an expectation**: `toHaveAttribute('data-ex-settled', …)`, which no comment lets
+  through, in a spec or a helper module. Await `settled(grid)`.
 
 It reads statements, not lines, so a call over several lines is one statement, and each test, hook
 or function starts owing nothing. Apart from the third rule, it does not judge what a test asserts, and it does not see an input

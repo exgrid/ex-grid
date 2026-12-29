@@ -31,9 +31,11 @@ public static class SpecLint
     /// What a finding refuses: a fixed wait, an early read, a key whose landing is recorded under a round
     /// trip with the host's answers flowing, an allowance that names no reason, or a drag Playwright emulates
     /// (ADR-0451), which no allowance lets through, or a browser context made past the fixtures, whose close would cut
-    /// its pages' disconnect beacons (ADR-0451's note of 2026-11-05), which no allowance lets through either.
+    /// its pages' disconnect beacons (ADR-0451's note of 2026-11-05), which no allowance lets through either, or an
+    /// expectation asked of the Settled Mark, whose asking keeps the grid from settling (ADR-0451, the hunt of
+    /// 2026-12-29), which none lets through.
     /// </summary>
-    public enum Rule { FixedWait, EarlyRead, RoundTrip, Allowance, EmulatedDrag, OwnContext }
+    public enum Rule { FixedWait, EarlyRead, RoundTrip, Allowance, EmulatedDrag, OwnContext, ExpectedMark }
 
     /// <summary>One finding: its rule, the line its statement starts on, the statement, and why.</summary>
     public sealed record Finding(Rule Rule, int Line, string Statement, string Why);
@@ -92,6 +94,10 @@ public static class SpecLint
     // got to (fixtures.mjs, leaveCircuits): ownContext makes one whose close lets the host read them first. The
     // browser's newPage makes a context of its own too, which goes with the page.
     public static readonly Regex NewContext = new(@"\.newContext\(|\bbrowser\.newPage\(", RegexOptions.CultureInvariant);
+
+    // The Settled Mark asked for with an expectation: each time it is not there yet, Playwright describes the grid and all
+    // it holds, which keeps the page from what the grid still owes. settled (fixtures.mjs) waits for the mark alone.
+    public static readonly Regex ExpectedMark = new(@"\.toHaveAttribute\(\s*['""`]data-ex-settled\b", RegexOptions.CultureInvariant);
 
     private static readonly Regex FixedWait = new(
         @"\.waitForTimeout\(|(?<![\w$.])setTimeout\(|\bwindow\.setTimeout\(|(?<![\w$.])sleep\(",
@@ -190,6 +196,11 @@ public static class SpecLint
             {
                 findings.Add(new(Rule.OwnContext, statement.FirstLine, s,
                     "closing a context Playwright made ends its pages' disconnect beacons wherever they have got to, and a circuit the host never heard go stays standing (CON-6): make it with ownContext from fixtures.mjs, whose close lets the host read them first"));
+            }
+            if (ExpectedMark.IsMatch(s))
+            {
+                findings.Add(new(Rule.ExpectedMark, statement.FirstLine, s,
+                    "each time the mark is not there yet, this expectation has the page describe the grid and all it holds, and so keeps it from settling: await settled(grid) from fixtures.mjs (ADR-0451)"));
             }
             if (FixedWait.IsMatch(s) && !Allowed(statement, "fixed-wait", lines, comments))
             {
