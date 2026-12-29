@@ -10,7 +10,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | ExPivot | 93% | 84.2% | 84.8% | 82.4% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
-| Data | 96.8% | 89.4% | 94.5% | 89.9% |
+| Data | 96.8% | 89.4% | 94.4% | 89.9% |
 | **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
@@ -56,18 +56,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/29/2026 - 01:14:52 |
+| Generated on: | 12/29/2026 - 05:07:19 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
 | Files: | 826 |
-| **Line coverage:** | 90.5% (126881 of 140179) |
-| Covered lines: | 126881 |
-| Uncovered lines: | 13298 |
+| **Line coverage:** | 90.5% (126880 of 140179) |
+| Covered lines: | 126880 |
+| Uncovered lines: | 13299 |
 | Coverable lines: | 140179 |
 | Total lines: | 195468 |
-| **Branch coverage:** | 86% (96717 of 112457) |
-| Covered branches: | 96717 |
+| **Branch coverage:** | 86% (96716 of 112457) |
+| Covered branches: | 96716 |
 | Total branches: | 112457 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -840,8 +840,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumns|90%|72.2%|
 |ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
 |ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
+|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
 |ExGrid.FetchedShapedGrid|63.6%||
@@ -925,8 +925,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.RowHeights|98.7%|97.8%|
 |ExGrid.RowRange|100%||
 |ExGrid.Rows.Arrangement<TRow>|100%||
-|ExGrid.Rows.FetchingRowMarks<TRow>|95.4%|84.6%|
 |ExGrid.Rows.FetchingRowMarks<TRow>|90.4%|75.9%|
+|ExGrid.Rows.FetchingRowMarks<TRow>|95.4%|84.6%|
 |ExGrid.Rows.GridDeleteRowsIntent|100%|66.6%|
 |ExGrid.Rows.GridInsertRowsIntent<TRow>|63.6%|8.3%|
 |ExGrid.Rows.GridRowGroup<TRow>|100%|100%|
@@ -965,8 +965,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.UnsavedChanges.Entry<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.Painted<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.PutBackPlan<TRow>|100%||
-|ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
 |ExGrid.Rows.UnsavedChanges<TRow>|95.6%|90%|
+|ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
 |ExGrid.Rows.UnsavedRow<TRow>|100%||
 |ExGrid.Rows.UnsavedRows<TRow>|100%||
 |ExGrid.Selection.GridFillIntent|100%||
@@ -1209,7 +1209,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
+|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
