@@ -650,10 +650,11 @@ its role and the name of everything in it, for the report of a failure that may 
 once, it took 1.3 s on average and up to 2.3 s, on the one thread the grid draws with, and `settled` asks again half a second after each answer. In one run, alone and at a twelfth of the CPU, the grid had settled 8.2 s after the
 key, the page came out of a description of 4 s, and the wait gave up at 10 s without having asked again.
 
-Nothing in it is Edge's: reproduced in Chrome with the Hunt's own words, seven asks and no mark, in 6 runs of 6 at a tenth of the CPU and in 3 of 8 at a seventh.
+Nothing in it is Edge's: reproduced in Chrome with the Hunt's own words, seven asks and no mark, in 4 runs of 6 at a tenth of the CPU and in 3 of 8 at a seventh.
 
 **The fix.** `settled` waits for an element that carries the mark (`locator.waitFor`), which describes nothing and asks at the same intervals. Its ten seconds are what they were, and nothing is tried again. At a seventh of
-the CPU the test is green in 8 runs of 8. At a quarter, as the Hunt has it, the longest wait came down from 8.1 s to 6.3 s.
+the CPU the test is green in 8 runs of 8. At a quarter, as the Hunt has it, the longest wait came down from 8.1 s to 6.3 s. At a tenth, two and a half times as slow as the Hunt, 1 run of 12 was still red: what else the
+opening takes comes near the ten seconds there.
 
 **The same mechanism elsewhere.** Every ask of every expectation was timed over 311 tests on the Server host: some 2,300 asks that were not met, 4 ms each on average and 57 ms at the most. An expectation of a cell, a
 field or a panel of ordinary size is no load. The mark was the one thing asked of a whole grid while something large was being drawn in it.
