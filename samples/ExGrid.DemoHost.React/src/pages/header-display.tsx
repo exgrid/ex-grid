@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import {
-    GridSource, type GridColumn, type GridColumnWidthChange, type GridEditIntent, type GridFilter, type GridHeaderDisplay, type GridSelection,
+    GridSource, type GridColumn, type GridColumnWidthChange, type GridEditIntent, type GridFilter, type GridHeaderButton, type GridHeaderDisplay, type GridSelection,
     type InMemoryGridSource,
 } from '@ex-grid/core';
 import { ExGrid } from '@ex-grid/react';
@@ -72,7 +72,7 @@ const openingWidths: Readonly<Record<string, number>> = Object.freeze({
 
 const autoColumns = columnsAt(() => undefined);
 
-/** One row of the last two grids: a counterparty's cover through the week, a mark a day. */
+/** One row of the last three grids: a counterparty's cover through the week, a mark a day. */
 interface CoverRow {
     readonly name: string;
     readonly days: readonly boolean[];
@@ -98,6 +98,9 @@ function coverColumns(hideColumnMenu: boolean): readonly GridColumn<CoverRow>[] 
 
 const coverWithMenus = coverColumns(false);
 const coverWithout = coverColumns(true);
+
+/** The page's own button on every header, in the ▾'s place (ADR-0911). */
+const coverButton = (): GridHeaderButton => ({ label: 'Cover' });
 
 /** What a grid's header cells measure, read from the page as a Consumer's own script may read its own page: each
  * column's painted width by its label, and their sum. */
@@ -140,8 +143,9 @@ const usdOnly: GridFilter = { columns: { Ccy: { clauses: [{ operator: 'equals', 
  * The page /header-display: the header's two displays over the same rows (ADR-0500). The first grid keeps its
  * declared widths while its display changes; the two below declare every width Auto, one in each display, so what
  * each header needs is read from the columns themselves. The next hides the column menu and is filtered from the
- * page's own buttons, so its header has to take a box for the funnel (ADR-0502). The last two hold narrow columns that
- * only show a mark, with their column menus and without them (ADR-1030).
+ * page's own buttons, so its header has to take a box for the funnel (ADR-0502). The last three hold narrow columns that
+ * only show a mark: with their column menus, with a button of the page's own in the ▾'s place (ADR-0911), and without either
+ * (ADR-1030).
  */
 export function HeaderDisplay(): ReactElement {
     const [display, setDisplay] = useState<GridHeaderDisplay>('standard');
@@ -267,15 +271,20 @@ export function HeaderDisplay(): ReactElement {
             <div id="menuless-grid" ref={menuless.ref}>
                 <ExGrid columns={autoColumns} source={menulessSource} hideColumnMenu viewportHeight={200} viewportWidth="stretch" />
             </div>
-            <h2>Narrow columns, with their menus and without</h2>
+            <h2>Narrow columns, with their menus, with a button and without</h2>
             <p>
                 The day columns only show a mark, and nothing sorts or filters them. In the first grid they keep the column
                 menu: at 46px there is room for the ▾ and hardly a letter, and the label is cut before the ▾, never over it.
-                In the second each day leaves its own menu out and gives the room to its label, and the columns beside them
-                keep theirs (ADR-1030). Both follow the display chosen at the top.
+                In the second a button of the page's own stands in the ▾'s place, and the label is cut before it as well. In the
+                last each day leaves its own menu out and gives the room to its label, and the columns beside them keep theirs
+                (ADR-1030). All three follow the display chosen at the top.
             </p>
             <div id="cover-grid">
                 <ExGrid columns={coverWithMenus} rows={cover} headerDisplay={display} viewportHeight={150} viewportWidth="stretch" />
+            </div>
+            <div id="cover-button-grid">
+                <ExGrid columns={coverWithMenus} rows={cover} headerDisplay={display} hideColumnMenu headerButton={coverButton}
+                    viewportHeight={150} viewportWidth="stretch" />
             </div>
             <div id="cover-menuless-grid">
                 <ExGrid columns={coverWithout} rows={cover} headerDisplay={display} viewportHeight={150} viewportWidth="stretch" />
