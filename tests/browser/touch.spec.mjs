@@ -180,8 +180,9 @@ test('ADR-0045 Q11 / ADR-0262: on a phone narrower than the grid, a long press\'
 
 test('RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the screen, and its OK commits what was typed @behaviour', async ({ browser }) => {
     const width = 412;
-    const { context, page, grid, doubleTap, errors } = await phone(browser, { width, height: 839 });
+    const { context, page, grid, bring, doubleTap, errors } = await phone(browser, { width, height: 839 });
     try {
+        await bring(3, QUANTITY);
         await doubleTap(3, QUANTITY);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         await expect(dialog).toBeVisible();
@@ -198,6 +199,25 @@ test('RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the
         await settled(grid);
         await expect(page.locator('#edit-status')).toHaveText(/Quantity=250$/u);
         await expectActiveDescendant(grid, /r3c3$/u);
+        expect(errors).toEqual([]);
+    } finally {
+        await context.close();
+    }
+});
+
+// The harness's own guards (touch.mjs, fixtures.mjs): Chrome's emulation takes a touch no finger could make, and what the
+// test reads after it may be on its way elsewhere.
+test('ADR-0451: a touch off the screen is refused, and so is a tap on a cell the phone shows only part of until it is brought there @behaviour', async ({ browser }) => {
+    const { context, page, bring, centre, doubleTap, touch, errors } = await phone(browser, { width: 412, height: 839 });
+    try {
+        await expect(touch('touchStart', { x: 412, y: 400 })).rejects.toThrow('a touch at 412, 400 is off the screen, 412 by 839');
+        await expect(touch('touchStart', { x: -54, y: 251 })).rejects.toThrow('a touch at -54, 251 is off the screen');
+        await expect(page.touchscreen.tap(200, 839)).rejects.toThrow('a touch at 200, 839 is off the screen');
+        // Quantity's middle is on the screen and its right edge is not: Chrome would pan the page to it after the tap.
+        await expect(doubleTap(3, QUANTITY)).rejects.toThrow('the cell at row 3, column 3 is not wholly on the phone\'s screen');
+        await bring(3, QUANTITY);
+        const { x } = await centre(3, QUANTITY);
+        expect(x).toBeLessThan(412);
         expect(errors).toEqual([]);
     } finally {
         await context.close();

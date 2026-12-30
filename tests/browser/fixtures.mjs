@@ -270,7 +270,7 @@ const NEVER_ASKED = {
 async function newContext(browser, options) {
     const engine = browser.browserType().name();
     if (engine === 'chromium') {
-        const context = await browser.newContext(options);
+        const context = touchesOnScreen(await browser.newContext(options));
         await readTextContrast(context);
         return context;
     }
@@ -281,6 +281,43 @@ async function newContext(browser, options) {
     context.newCDPSession = async () => {
         base.info().skip(true, 'it reads or drives the browser through the DevTools protocol, which is Chromium\'s alone');
     };
+    return context;
+}
+
+/**
+ * No finger reaches past the edge of the screen it touches, and Chrome's touch emulation takes such a point without a word:
+ * the touch lands on whatever of the page lies there, or on nothing, and the test fails a minute later at what the touch
+ * should have done. A cell double tapped so, 195 px past a phone's edge, had Chrome pan the page to it, and the day tapped
+ * next was read while its calendar was still to follow (ADR-0451, the hunt of 2026-12-29 begun at 21:51 UTC). So every touch a test
+ * sends, through a session of the DevTools protocol or the page's touchscreen, is refused where its point is off the
+ * screen, with what to do in its place. A window with no size of its own (the chrome-150 project) is not judged.
+ */
+function touchesOnScreen(context) {
+    const refuseOff = (page, { x, y }) => {
+        const screen = page.viewportSize();
+        if (screen === null || (x >= 0 && y >= 0 && x < screen.width && y < screen.height)) return;
+        throw new Error(`layer 3: a touch at ${x}, ${y} is off the screen, ${screen.width} by ${screen.height}, where no finger goes: `
+            + 'bring what it touches onto the screen first (scrollIntoViewIfNeeded), and read its place once nothing pans the page any more');
+    };
+    const newSession = context.newCDPSession.bind(context);
+    context.newCDPSession = async (target) => {
+        const session = await newSession(target);
+        const page = 'viewportSize' in target ? target : target.page();
+        const send = session.send.bind(session);
+        session.send = async (method, params) => {
+            if (method === 'Input.dispatchTouchEvent') params.touchPoints.forEach((point) => refuseOff(page, point));
+            return await send(method, params);
+        };
+        return session;
+    };
+    context.on('page', (page) => {
+        const { touchscreen } = page;
+        const tap = touchscreen.tap.bind(touchscreen);
+        touchscreen.tap = async (x, y) => {
+            refuseOff(page, { x, y });
+            await tap(x, y);
+        };
+    });
     return context;
 }
 

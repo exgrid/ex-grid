@@ -1,4 +1,4 @@
-import { test, expect, settled, twoFrames } from './fixtures.mjs';
+import { test, expect, settled } from './fixtures.mjs';
 import { phone, inVisualViewport } from './touch.mjs';
 
 // The editors of a column (ADR-0850), driven with real keys, presses and touches against /column-editors. What layers 1
@@ -142,17 +142,14 @@ test('ED-64: the list stands in the touch editor\'s own frame, inside what the p
 });
 
 test('ED-71: the calendar stands in the touch editor\'s own frame, inside what the phone shows, and a tap writes a day (ADR-0851, ADR-0262) @behaviour', async ({ browser }) => {
-    const { context, page, grid: root, doubleTap, touch, errors } = await phone(browser, { width: 412, height: 860 }, '/column-editors');
+    const { context, page, grid: root, bring, doubleTap, touch, errors } = await phone(browser, { width: 412, height: 860 }, '/column-editors');
     try {
-        // Settles is past the phone's right edge.
-        await root.locator('.ex-scroller').first().evaluate((scroller) => { scroller.scrollLeft = scroller.scrollWidth; });
-        await twoFrames(page);
-        await settled(root);
+        await bring(0, SETTLES);
         await doubleTap(0, SETTLES);
         const calendar = root.locator(':scope > .ex-edit-dialog .ex-calendar');
         await expect(calendar).toBeVisible();
         await expect.poll(() => inVisualViewport(calendar)).toBe('inside');
-        // The page is panned by now, where Playwright's own tap aims beside the day.
+        // The page is panned, where Playwright's own tap aims beside the day.
         const day = await calendar.locator('[data-ex-day="2026-12-09"]').boundingBox();
         await touch('touchStart', { x: Math.round(day.x + (day.width / 2)), y: Math.round(day.y + (day.height / 2)) });
         await touch('touchEnd');

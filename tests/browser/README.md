@@ -427,6 +427,20 @@ Two guards keep it so: the spec lint refuses `dragTo` and `page.dragAndDrop`, an
 throw and counts every `dragstart` a page hears, failing a test whose page began a drag `drag.mjs`
 did not drive.
 
+## Touches
+
+A phone's touch is driven by `phone(browser, viewport, path)` in `touch.mjs`, over the DevTools Protocol. Chrome takes such
+a touch wherever it is said to be, past the edge of the screen too, and says nothing. Two guards hold a test to what a
+finger can do (ADR-0451, the hunt of 2026-12-29 begun at 21:51 UTC):
+
+- **A touch off the screen is refused**, wherever a test sends it from: every context the harness makes judges
+  `Input.dispatchTouchEvent` and the page's `touchscreen.tap` against the window's size. A place read while the page was
+  still being panned is most often such a point.
+- **A cell is tapped only once all of it is on the screen.** After a tap Chrome pans the page to show the rest of the cell, some
+  15 to 100 ms later, and what the tap opened follows a frame after that. A place read in between is not where the thing
+  comes to stand, and neither is it a sign of rest that the thing is inside the screen: it is so before the pan as well. Bring the
+  cell there with `bring(row, column)` before the tap, as a finger does, and nothing pans after it.
+
 ## Reading pixels
 
 A picture says what the browser put on the screen, and nothing else does. It is also the

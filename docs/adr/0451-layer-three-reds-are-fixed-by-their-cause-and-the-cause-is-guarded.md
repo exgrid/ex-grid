@@ -669,6 +669,32 @@ fast machine with none of the harness in the page. The built-in panel and the ot
 
 *Option rejected: open a column of few values in the test.* The next test that opens a long list would have met the same wait.
 
+## A touch past the edge of the phone: the hunt of 2026-12-29, begun at 21:51 UTC
+
+Run 52621518740, on `main` at ccc937e6. One test was red, three times of its ten, in Chrome on the React host at full speed, and the red was the test's own.
+
+**A tap beside the day it aimed at** (`column-editors.spec.mjs`, ED-71). The test double taps a date's cell on a phone 412 px wide, waits until the calendar that opens stands inside the screen, reads the place of
+9 December and taps it. The cell stood at 542 to 672, past the screen's edge: the test tapped at 607, where no finger can. Chrome takes such a touch, and then pans the page to show the cell. It panned 260 px in every opening
+watched, and said so 14 to 106 ms after the editor took the keyboard (205 openings). The editor's frame is told of a pan with the next frame (ADR-0262), so for 7 to 21 ms the calendar stood 260 px to the left of the screen.
+"Inside the screen" was true before the pan as well as after it, so the wait can let the test through before the pan, and the place read next is then -76: the tap goes to a paragraph of the page, and the day is never written. A place read
+in that moment on purpose gave the Hunt's own red in 8 runs of 8. The Hunt's traces could not be read, so that its three fell there is concluded from this and from the times below, not seen.
+
+The machine decides whether the reading falls there: the pan waits for frames, the test's calls for the CPU. The runner of this night was a fast one, 1.3 to 2.7 s for the test where the night before, green, took 2.5 to 3.6. Edge was
+green in its ten, at 2.0 to 3.1 s. Here the test was never red by itself in 149 runs.
+
+**The product is as decided.** A frame follows the visual viewport by its notification, a frame after the page moved, and does not measure to be ahead of it (ADR-0262). A cell all of which is on the screen is panned to by nothing: tapped so, the
+frame stood in one place from its first moment on, in 24 openings of 24.
+
+**The fix.** The test brings the cell onto the screen before the double tap, as a finger does.
+
+**The same mechanism elsewhere.** Two more tests double tapped a cell the screen showed only part of, and passed: RT-7 on the React host and RT-8 on the Blazor hosts, both a Quantity standing at 352 to 462. Chrome pans
+to such a cell as well, seen with ED-71's cell cut by the edge at four places. They bring their cell onto the screen now.
+
+**The guard.** `phone` refuses to tap, double tap or press a cell not wholly on the screen, and names what to do (`bring`). It found the two tests above. And every context the harness makes refuses a touch at a point off the screen, through the DevTools
+Protocol and through `touchscreen.tap`: no other test sent one, and a place misread as this one was is said at once, with its figures, in place of a value that does not come for a minute.
+
+*Option rejected: wait until the visual viewport has not moved for a frame or two.* How long after the tap the pan comes is Chrome's and the machine's, and a wait for nothing to happen only makes the red rarer.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

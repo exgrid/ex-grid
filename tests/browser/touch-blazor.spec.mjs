@@ -20,8 +20,10 @@ const middle = async (locator) => {
 };
 
 test('RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a double tap on a cell that takes no write opens nothing @blazor', async ({ browser }) => {
-    const { context, page, grid, doubleTap, errors } = await phone(browser, { width: 412, height: 839 });
+    const { context, page, grid, bring, doubleTap, errors } = await phone(browser, { width: 412, height: 839 });
     try {
+        // Line 4's Quantity reaches past the screen's edge. Brought onto it here, so that nothing waits between the taps below.
+        await bring(3, QUANTITY);
         await setRoundTrip(150);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         // A record's Kind takes no write (ADR-0520): two taps there open nothing, and the key typed after them lands
