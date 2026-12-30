@@ -392,6 +392,8 @@ fitted to the column this way (ADR-0047). Without the declaration nothing change
 **12. Resize grips without the column menu.** A Consumer can have the column-width grips painted
 without the column-menu button. A Sheet has Excel's Headings, which carry no menu. Size to fit stays
 on a double-click of the edge.
+*(2026-12-30, [ADR-1030](./1030-a-column-may-leave-its-own-menu-out-and-a-headers-label-never-lies-over-its-box.md): a column
+can leave out its own menu, on a grid whose other columns keep theirs.)*
 
 **A press into the Name Box over a Formula that cannot be read** is Rejected like any other commit
 ([ADR-0034](./0034-validation-is-a-consumer-verdict-enforced-only-at-the-editor.md)). The keyboard

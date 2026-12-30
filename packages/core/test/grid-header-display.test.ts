@@ -5,7 +5,7 @@
 // is switched on a grid in use.
 import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
-import type { GridColumn } from '../src/dom/grid-column';
+import { actionColumn, markColumn, type GridColumn } from '../src/dom/grid-column';
 import type { GridColumnWidthChange } from '../src/dom/column-gestures';
 import type { GridOptions } from '../src/dom/grid-options';
 import { GridMetrics } from '../src/grid-metrics';
@@ -82,6 +82,8 @@ const said = (root: HTMLElement): string[] => cells(root).map(cell => {
     ].join(' ');
 });
 const menu = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>(':scope > .ex-popover > .ex-popover-commands[role=menu]');
+/** Who holds the marks of a Mark Column nobody marks. */
+const noMarks = { isMarked: () => false, counts: undefined, onMarkIntent: () => Promise.resolve(), setRowKind: () => undefined, subscribe: () => () => undefined } as const;
 const notBlank = { clauses: [{ operator: 'isNotBlank' }] } as const;
 
 /**
@@ -655,5 +657,131 @@ describe('changing the display on a grid in use', () => {
         // Its ▾, built anew with the header, still closes it as a toggle.
         pressBox(root, 1);
         expect([menu(root), document.activeElement]).toEqual([null, root.querySelector('.ex-table')]);
+    });
+});
+
+// Tag only shows a mark: nothing to sort or filter, and its header decides its width.
+const withoutTags = (hidden: boolean): readonly GridColumn<Trade>[] => auto.map(column => (column.name === 'Tag' ? { ...column, hideColumnMenu: hidden } : column));
+
+describe('a column that leaves its own menu out (ADR-1030)', () => {
+    it.each([['standard', 22], ['compact', 14]] as const)('its header has no ▾ under the %s display and is charged none, %d px, and the others keep theirs', async (headerDisplay, room) => {
+        const heard: GridColumnWidthChange[] = [];
+        const options: GridOptions<Trade> = { columns: withoutTags(false), rows: trades(50), ...box, headerDisplay, onColumnWidthChanged: change => { heard.push(change); } };
+        const { root, view } = mount<Trade>(options);
+        await painted();
+        const before = widths(root);
+        expect(said(root)).toEqual(['none unfiltered button:Column menu', 'null unfiltered button:Column menu', 'none unfiltered button:Column menu']);
+
+        view.update({ ...options, columns: withoutTags(true) });
+        await painted();
+        expect(said(root)).toEqual(['none unfiltered button:Column menu', 'null unfiltered no box', 'none unfiltered button:Column menu']);
+        expect(widths(root)).toEqual([before[0], defined(before[1], 'Tag') - room, before[2]]);
+        // The width a double press fits it to is its label's too.
+        mouse(defined(root.querySelectorAll('.ex-header-cell > .ex-resize-grip')[1], 'Tag\'s grip'), 'dblclick', { clientX: 10 });
+        expect(heard).toEqual([{ column: 'Tag', widthPx: metrics.headerRequiredPx({ label: 'Tag', menuButton: false, sortable: false, display: headerDisplay }) }]);
+
+        view.update({ ...options, columns: withoutTags(false) });
+        await painted();
+        expect(widths(root)).toEqual(before);
+    });
+
+    it('Alt+↓ does nothing on it and is taken, and opens the menu of the column beside it', async () => {
+        const { root } = mount<Trade>({ columns: withoutTags(true), rows: trades(50), ...box });
+        await painted();
+        // The first arrow puts the Focus on the first cell, the second on Tag's.
+        key(root, 'ArrowRight');
+        key(root, 'ArrowRight');
+        await painted();
+        expect(key(root, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(true);
+        expect(menu(root)).toBeNull();
+        key(root, 'ArrowRight');
+        await painted();
+        key(root, 'ArrowDown', { altKey: true });
+        expect(menu(root)?.getAttribute('aria-label')).toBe('Book');
+    });
+
+    it('a menu that stands goes with its ▾ when its column leaves it out, and stays when another column does', async () => {
+        const options: GridOptions<Trade> = { columns: withoutTags(false), rows: trades(50), ...box };
+        const { root, view } = mount<Trade>(options);
+        await painted();
+        pressBox(root, 0);
+        view.update({ ...options, columns: withoutTags(true) });
+        await painted();
+        expect(menu(root)?.getAttribute('aria-label')).toBe('Ccy');
+        view.update(options);
+        await painted();
+        pressBox(root, 1);
+        expect(menu(root)?.getAttribute('aria-label')).toBe('Tag');
+        view.update({ ...options, columns: withoutTags(true) });
+        await painted();
+        expect(menu(root)).toBeNull();
+    });
+
+    it('a press on a ▾ painted before its column left the menu out opens nothing', async () => {
+        const options: GridOptions<Trade> = { columns: withoutTags(false), rows: trades(50), ...box };
+        const { root, view } = mount<Trade>(options);
+        await painted();
+        const stale = defined(cells(root)[1], 'Tag\'s header').querySelector('.ex-menu-button');
+        view.update({ ...options, columns: withoutTags(true) });
+        mouse(present(stale, 'the ▾ still painted'), 'click');
+        await painted();
+        expect(menu(root)).toBeNull();
+    });
+
+    it('a sortable one still says its Sort and its Filter, in the box a header with no ▾ has (ADR-0500, ADR-0502)', async () => {
+        const source = GridSource.from(trades(50));
+        const columns: readonly GridColumn<Trade>[] = auto.map(column => (column.name === 'Ccy' ? { ...column, hideColumnMenu: true } : column));
+        const options: GridOptions<Trade> = { columns, source, ...box };
+        const { root, view } = mount<Trade>(options);
+        await painted();
+        const before = widths(root);
+        source.setFilter({ columns: { Ccy: notBlank } });
+        source.setSorts([{ column: 'Ccy', direction: 'ascending' }]);
+        await painted();
+        expect(said(root)[0]).toBe('ascending filtered span:Filtered');
+        expect(widths(root)).toEqual([defined(before[0], 'Ccy') + 22, before[1], before[2]]);
+        source.setFilter(undefined);
+        view.update({ ...options, headerDisplay: 'compact' });
+        await painted();
+        expect(said(root)).toEqual(['ascending unfiltered span:null', 'null unfiltered button:Column menu', 'none unfiltered button:Column menu']);
+    });
+
+    it('the grid\'s own hideColumnMenu hides every column\'s, one that says false among them', async () => {
+        const { root } = mount<Trade>({ columns: withoutTags(false), rows: trades(50), ...box, hideColumnMenu: true });
+        await painted();
+        expect(root.querySelector('.ex-menu-button')).toBeNull();
+    });
+
+    it('an Action Column and the Mark Column leave theirs out too', async () => {
+        const { root } = mount<Trade>({
+            columns: [markColumn<Trade>({ hideColumnMenu: true }), ...fixed, actionColumn<Trade>('Do', [{ name: 'open', label: 'Open' }], { hideColumnMenu: true })],
+            rows: trades(5), marks: noMarks, ...box,
+        });
+        await painted();
+        expect(said(root).map(cell => cell.split(' ').slice(2).join(' '))).toEqual(['no box', 'button:Column menu', 'button:Column menu', 'no box']);
+    });
+
+    it('a date column with no menu asks for no Temporal unless another field filters it, and a value that is no boolean is refused by name', () => {
+        const dated: GridColumn<Trade> = { name: 'Day', type: 'date', value: () => null };
+        const options = { rows: trades(5), ...box };
+        expect(() => mount<Trade>({ ...options, columns: [dated] })).toThrow('Column \'Day\' holds dates');
+        expect(() => mount<Trade>({ ...options, columns: [{ ...dated, hideColumnMenu: true }] })).not.toThrow();
+        // The Filter Row and the conditions across columns take a date typed for it all the same.
+        for (const typed of [{ showFilterRow: true }, { showFilterBuilder: true }]) {
+            expect(() => mount<Trade>({ ...options, ...typed, columns: [{ ...dated, hideColumnMenu: true }] })).toThrow('Column \'Day\' holds dates');
+        }
+        expect(() => mount<Trade>({ ...options, columns: [{ ...dated, hideColumnMenu: 'yes' as never }] })).toThrow('Column \'Day\': hideColumnMenu is true or false (ADR-1030).');
+    });
+});
+
+describe('a header\'s label', () => {
+    it('ADR-1030: stands in a box of its own beside the ▾, and is the header\'s text whole', async () => {
+        const { root } = mount<Trade>({ columns: [...fixed, markColumn<Trade>({ header: 'Pick' })], rows: trades(5), marks: noMarks, ...box });
+        await painted();
+        expect(cells(root).map(cell => [cell.querySelector(':scope > .ex-header-label')?.textContent, cell.textContent])).toEqual([
+            ['Book', 'Book'], ['Notional', 'Notional'],
+            // The Mark Column's checkbox stands on its label's own line, so its label takes no box.
+            [undefined, 'Pick'],
+        ]);
     });
 });

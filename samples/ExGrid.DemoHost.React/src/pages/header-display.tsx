@@ -72,6 +72,33 @@ const openingWidths: Readonly<Record<string, number>> = Object.freeze({
 
 const autoColumns = columnsAt(() => undefined);
 
+/** One row of the last two grids: a counterparty's cover through the week, a mark a day. */
+interface CoverRow {
+    readonly name: string;
+    readonly days: readonly boolean[];
+    readonly trades: number;
+}
+
+const cover: readonly CoverRow[] = Object.freeze(counterparties.map((name, i): CoverRow => Object.freeze({
+    name, days: Object.freeze([0, 1, 2, 3, 4].map(day => (i + day) % 3 !== 0)), trades: 12 + ((i * 17) % 40),
+})));
+
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
+
+/** Narrow columns that only show a mark, between two that sort and filter: each day leaves its column menu out, or keeps it. */
+function coverColumns(hideColumnMenu: boolean): readonly GridColumn<CoverRow>[] {
+    return Object.freeze([
+        { name: 'Name', type: 'text', value: (r: CoverRow) => r.name },
+        ...days.map((day, at): GridColumn<CoverRow> => ({
+            name: day, type: 'text', value: (r: CoverRow) => (r.days[at] === true ? '✓' : ''), queryable: false, align: 'center', width: { px: 46 }, hideColumnMenu,
+        })),
+        { name: 'Trades', type: 'number', value: (r: CoverRow) => r.trades },
+    ] satisfies readonly GridColumn<CoverRow>[]);
+}
+
+const coverWithMenus = coverColumns(false);
+const coverWithout = coverColumns(true);
+
 /** What a grid's header cells measure, read from the page as a Consumer's own script may read its own page: each
  * column's painted width by its label, and their sum. */
 function useHeaderWidths(deps: readonly unknown[]): { readonly ref: React.RefObject<HTMLDivElement | null>; readonly widths: string; readonly total: string } {
@@ -112,8 +139,9 @@ const usdOnly: GridFilter = { columns: { Ccy: { clauses: [{ operator: 'equals', 
 /**
  * The page /header-display: the header's two displays over the same rows (ADR-0500). The first grid keeps its
  * declared widths while its display changes; the two below declare every width Auto, one in each display, so what
- * each header needs is read from the columns themselves. The last hides the column menu and is filtered from the
- * page's own buttons, so its header has to take a box for the funnel (ADR-0502).
+ * each header needs is read from the columns themselves. The next hides the column menu and is filtered from the
+ * page's own buttons, so its header has to take a box for the funnel (ADR-0502). The last two hold narrow columns that
+ * only show a mark, with their column menus and without them (ADR-1030).
  */
 export function HeaderDisplay(): ReactElement {
     const [display, setDisplay] = useState<GridHeaderDisplay>('standard');
@@ -238,6 +266,19 @@ export function HeaderDisplay(): ReactElement {
             </p>
             <div id="menuless-grid" ref={menuless.ref}>
                 <ExGrid columns={autoColumns} source={menulessSource} hideColumnMenu viewportHeight={200} viewportWidth="stretch" />
+            </div>
+            <h2>Narrow columns, with their menus and without</h2>
+            <p>
+                The day columns only show a mark, and nothing sorts or filters them. In the first grid they keep the column
+                menu: at 46px there is room for the ▾ and hardly a letter, and the label is cut before the ▾, never over it.
+                In the second each day leaves its own menu out and gives the room to its label, and the columns beside them
+                keep theirs (ADR-1030). Both follow the display chosen at the top.
+            </p>
+            <div id="cover-grid">
+                <ExGrid columns={coverWithMenus} rows={cover} headerDisplay={display} viewportHeight={150} viewportWidth="stretch" />
+            </div>
+            <div id="cover-menuless-grid">
+                <ExGrid columns={coverWithout} rows={cover} headerDisplay={display} viewportHeight={150} viewportWidth="stretch" />
             </div>
         </>
     );

@@ -1,1 +1,3 @@
 #nullable enable
+ExGrid.GridColumn<TRow>.HideColumnMenu.get -> bool
+ExGrid.GridColumn<TRow>.HideColumnMenu.init -> void

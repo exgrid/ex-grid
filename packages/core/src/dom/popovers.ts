@@ -16,12 +16,13 @@ import type { FindPlace } from './find-panel';
 import { ConsumerPopoverFrame, type GridPopoverContext } from './consumer-popover';
 import { writeAttribute } from './own-styles';
 import type { GridHost } from './grid-host';
+import { hasColumnMenu } from './taken-options';
 import type { ClientPoint } from './open-edit';
 import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'buttons' | 'columnMenu' | 'destroyed' | 'editor' | 'find' | 'inputOrder' | 'invalidate' | 'kept'
+    'bandHeightPx' | 'buttons' | 'columnMenu' | 'destroyed' | 'editor' | 'find' | 'inputOrder' | 'invalidate'
     | 'keyboard' | 'keyField' | 'labelOf' | 'options' | 'places' | 'root' | 'scroll' | 'scroller' | 'stillUnder'
     | 'underBar' | 'visualViewport' | 'works'>;
 
@@ -302,7 +303,7 @@ export class Popovers<Row> {
 
     /** The Context Menu's commands act on the Selection it was opened over; an order, columns or a source that moved took
      * that Selection, and the menu goes with it, as a Cancel (ADR-0011, ADR-0036). A column's menu follows its column
-     * wherever it moved, and goes with it, or with the ▾ when the column menu is hidden.
+     * wherever it moved, and goes with it, or with its ▾ when the column menu is hidden, on the grid or on the column.
      * The find panel stands through both: a step's answer is judged against the order it was asked under. So does a
      * Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16). The grid's own Row height form
      * names its row by position, and goes with the order it was opened under (ADR-0871). */
@@ -311,7 +312,7 @@ export class Popovers<Row> {
         if (popover === undefined || popover.kind === 'find') return;
         const goes = popover.kind === 'consumer' ? popover.stands.against !== undefined && !this.#grid.stillUnder(popover.stands.against)
             : popover.kind === 'context' ? columnsMoved || !this.#grid.stillUnder(popover.against)
-                : !this.#grid.kept.columnNames.includes(popover.column) || this.#grid.options.hideColumnMenu;
+                : !this.#grid.options.columns.some(shown => shown.column.name === popover.column && hasColumnMenu(this.#grid.options, shown));
         if (goes) this.close(true);
     }
 

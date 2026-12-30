@@ -55,6 +55,8 @@ internal static class ScriptColumns
             json.WriteBoolean("queryable", column.IsQueryable);
             if (!column.IsGroupable)
                 json.WriteBoolean("groupable", false);
+            if (column.HideColumnMenu)
+                json.WriteBoolean("hideColumnMenu", true);
             if (column.Format is { } format)
                 json.WriteString("format", FormattableString.Invariant($"{formats.NumberOf(format)} {culture}"));
             else

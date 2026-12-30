@@ -13,7 +13,7 @@ import { ColumnStyles } from './column-styles';
 import type { GridColumn, ResolvedColumn } from './grid-column';
 import type { GridHeaderButton, GridHeaderPlace } from './header-button';
 import { depthOf } from './row-toggles';
-import type { TakenOptions } from './taken-options';
+import { hasColumnMenu, type TakenOptions } from './taken-options';
 import type { GridHost } from './grid-host';
 import { besideTextPx } from './cell-painter';
 
@@ -120,9 +120,10 @@ export class ColumnWidths<Row> {
      * grid's Header Display, and a box for the funnel while the Filter names the column, charged only to a header
      * that has no box already (ADR-0500, ADR-0502). Read from what the grid is told, never from a layout. */
     headerNeedPx(index: number): number {
-        const { column, header } = itemAt(this.#grid.options.columns, index);
+        const resolved = itemAt(this.#grid.options.columns, index);
+        const { column, header } = resolved;
         return this.#grid.options.metrics.headerRequiredPx({
-            label: header, menuButton: !this.#grid.options.hideColumnMenu || this.#grid.headerControls.buttonAt({ column: column.name }) !== undefined, sortable: column.queryable !== false, display: this.#grid.options.headerDisplay,
+            label: header, menuButton: hasColumnMenu(this.#grid.options, resolved) || this.#grid.headerControls.buttonAt({ column: column.name }) !== undefined, sortable: column.queryable !== false, display: this.#grid.options.headerDisplay,
             filtered: this.filteredColumns().includes(column.name),
         });
     }

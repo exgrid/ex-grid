@@ -1,0 +1,37 @@
+@using System.Globalization
+@using ExGrid.Chrome
+@using ExGrid.Columns
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true" Dense="true" Hover="true">
+    <ToolBarContent>
+        <MudSwitch T="bool" @bind-Value="_hidden" Label="Leave the menu out of the five days" Color="Color.Primary" />
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="DeskCover" Source="_source" Columns="@(_hidden ? Quiet : Full)" Chrome="_chrome" ViewportHeight="248"
+                ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private readonly InMemoryGridSource<DeskCover> _source = GridSource.From(DeskCover.Sample());
+    private bool _hidden = true;
+
+    private static readonly GridColumn<DeskCover>[] Quiet = ColumnsWith(hideColumnMenu: true);
+    private static readonly GridColumn<DeskCover>[] Full = ColumnsWith(hideColumnMenu: false);
+
+    // A day only shows a mark: there is nothing in it to sort or filter by, and with no menu its header needs the room of its
+    // name alone. No width is declared, so every column is Auto.
+    private static GridColumn<DeskCover>[] ColumnsWith(bool hideColumnMenu) =>
+    [
+        new("Name", ColumnType.Text, r => r.Name, filterUi: FilterUiMode.Both),
+        .. DeskCover.Week.Select((day, at) => new GridColumn<DeskCover>(day, ColumnType.Text, r => r.Days[at] ? "✓" : "", align: CellAlign.Center)
+        {
+            IsQueryable = false,
+            HideColumnMenu = hideColumnMenu,
+        }),
+        new("Trades", ColumnType.Number, r => r.Trades, format: v => ((int)v).ToString("N0", Invariant)),
+    ];
+}

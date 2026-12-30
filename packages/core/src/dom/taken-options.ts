@@ -573,7 +573,9 @@ function checkTemporal<Row>(options: GridOptions<Row>, columns: readonly Resolve
         throw new TypeError('temporal is a Temporal namespace, with PlainDate, PlainDateTime and ZonedDateTime (ADR-0350 section 16).');
     }
     if (options.hideColumnMenu === true || temporal !== undefined) return;
-    const dated = columns.find(({ column }) => column.type === 'date' && column.queryable !== false);
+    // A column that leaves its own menu out is filtered by hand in the Filter Row and in the conditions across columns alone.
+    const typedElsewhere = options.showFilterRow === true || options.showFilterBuilder === true;
+    const dated = columns.find(({ column, hidesMenu }) => column.type === 'date' && column.queryable !== false && (!hidesMenu || typedElsewhere));
     if (dated !== undefined) {
         throw new TypeError(`Column '${dated.column.name}' holds dates, and a date typed into its filter is made with Temporal, `
             + 'which the grid was not given: pass `temporal`, the browser\'s Temporal or a polyfill\'s (ADR-0350 section 16).');
@@ -695,6 +697,13 @@ function headerLayoutOf<Row>(
  * tier per level of Header Groups above it (ADR-0032/0033). */
 export function headerRowsOf(layout: HeaderGroupLayout): number {
     return 1 + layout.tierCount;
+}
+
+/** Whether a column has a menu to open: neither the grid nor the column itself leaves it out (ADR-0050, item 12,
+ * ADR-1030). What its header paints and is charged for, what Alt+↓ does there and whether an open menu may stand all ask
+ * this, so no column is charged for a ▾ it does not have, and none opens a menu its header does not offer. */
+export function hasColumnMenu<Row>(options: TakenOptions<Row>, { hidesMenu }: ResolvedColumn<Row>): boolean {
+    return !options.hideColumnMenu && !hidesMenu;
 }
 
 /** The header band's height, the one figure the refusal, the band and the rows' room all read (ADR-0032). */

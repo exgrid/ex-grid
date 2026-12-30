@@ -1511,7 +1511,8 @@ In a Compact Header Display, the one box at a header's right edge, inside the ce
 both the column menu's button and the mark of what the column holds: a ▾ for nothing, an arrow for a
 Sort, a funnel for a Filter, both for both. It is always there and always the same size, so nothing
 moves when the column's state or the pointer does; a press on it opens the column menu, and where there
-is no menu it is a mark alone
+is no menu, on the whole grid or on that column
+([ADR-1030](./docs/adr/1030-a-column-may-leave-its-own-menu-out-and-a-headers-label-never-lies-over-its-box.md)), it is a mark alone
 ([ADR-0500](./docs/adr/0500-a-header-may-be-drawn-compact-with-one-box-for-the-menu-and-the-columns-state.md)).
 The one header without it is that of a column with neither a menu nor a Sort, which takes it only while
 the Filter names the column

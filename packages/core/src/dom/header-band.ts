@@ -22,7 +22,7 @@ import { trailingEdge, layLine, type ColumnStyles } from './column-styles';
 import type { GridColumn, HeadingGap, ResolvedColumn } from './grid-column';
 import type { GridHeaderButton, GridHeaderPlace } from './header-button';
 import { writeAttribute, writeStyle } from './own-styles';
-import { bandHeightPxOf, type TakenOptions } from './taken-options';
+import { bandHeightPxOf, hasColumnMenu, type TakenOptions } from './taken-options';
 
 /** What the band asks of the grid while it paints. */
 export interface HeaderBandHooks {
@@ -256,7 +256,8 @@ export class HeaderBand<Row> {
 
     // One column's header: its label, what stands at its right, and its grip.
     #leaf(c: number, pinned: boolean, { options, styles, sorts, filtered }: HeaderBandPaint<Row>): HeaderCell {
-        const { column, header: label, mark } = itemAt(options.columns, c);
+        const resolved = itemAt(options.columns, c);
+        const { column, header: label, mark } = resolved;
         const align = column.headerAlign ?? column.align;
         const cell = this.#doc.createElement('div');
         cell.className = headerClass(align, pinned, 'none', column.headingGap);
@@ -278,7 +279,7 @@ export class HeaderBand<Row> {
         // ADR-0502).
         const marksFilter = filtered.includes(column.name);
         if (marksFilter) cell.setAttribute('data-ex-filtered', '');
-        cell.textContent = label;
+        cell.append(this.#label(label, mark));
         // The header's checkbox is one element for the grid's life, moved into the cell built anew (ADR-0043).
         if (mark) cell.append(this.#hooks.markBox);
         const place: GridHeaderPlace = { column: column.name };
@@ -289,7 +290,7 @@ export class HeaderBand<Row> {
             // The header's name stays its label, whatever the Consumer calls its button (ADR-0911).
             cell.setAttribute('aria-label', label);
             this.#leafParts.set(button, { kind: 'button', place });
-        } else if (!options.hideColumnMenu) {
+        } else if (hasColumnMenu(options, resolved)) {
             const button = this.#menuButton(marksFilter);
             cell.append(button);
             this.#leafParts.set(button, { kind: 'menu', column: column.name });
@@ -307,9 +308,20 @@ export class HeaderBand<Row> {
         return { element: cell, column: c, align, pinned, gap: column.headingGap };
     }
 
-    // A column's ▾, at every header's right unless the Consumer hides the column menu (ADR-0044). Pressed, never reached
-    // by Tab (ADR-0080): a Tab into the grid would otherwise go through every column's ▾ before the first cell. Alt+↓
-    // opens it by key.
+    // A header's label, in a box of its own (ADR-1030): the browser paints an ellipsis whole beside the first letter
+    // however little room there is, so a label cut in the cell itself was painted over the box at the cell's right, and
+    // the cell cannot clip the one without the other. The Mark Column's checkbox stands on its label's own line.
+    #label(label: string, mark: boolean): Node {
+        if (mark) return this.#doc.createTextNode(label);
+        const box = this.#doc.createElement('div');
+        box.className = 'ex-header-label';
+        box.textContent = label;
+        return box;
+    }
+
+    // A column's ▾, at every header's right unless the Consumer hides the column menu (ADR-0044), or this column's
+    // (ADR-1030). Pressed, never reached by Tab (ADR-0080): a Tab into the grid would otherwise go through every
+    // column's ▾ before the first cell. Alt+↓ opens it by key.
     #menuButton(marksFilter: boolean): HTMLElement {
         const button = this.#doc.createElement('button');
         button.type = 'button';

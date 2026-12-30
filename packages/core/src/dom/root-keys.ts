@@ -346,9 +346,10 @@ export class RootKeys<Row> {
             if (this.#grid.commits.commit()) this.#grid.headerControls.press(place);
             return true;
         }
-        // Then the Focus's column menu, on a grid whose headers carry one (ADR-0039). On one whose headers carry
-        // none the key does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
-        if (!this.#grid.options.hideColumnMenu) this.#grid.columnMenu.openAtFocus();
+        // Then the Focus's column menu, where its header carries one (ADR-0039). Where it carries none, on the whole grid
+        // or on that column (ADR-1030), the key does nothing, and is taken all the same: left to the browser it scrolls a
+        // page of rows by (KB-28).
+        this.#grid.columnMenu.openAtFocus();
         return true;
     }
 

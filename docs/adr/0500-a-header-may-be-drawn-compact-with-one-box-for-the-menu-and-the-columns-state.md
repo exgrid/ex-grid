@@ -84,6 +84,9 @@ the rest of `GridOptions`. An unknown value is refused by name.
 - **It is one choice for the grid.** A column has no override: none was asked for, and a header whose
   neighbours lay their marks out differently reads as two grids. A column still declares what it always
   did (`queryable`, `filterUi`, its widths), and `hideColumnMenu` still removes the menu.
+  *(2026-12-30, [ADR-1030](./1030-a-column-may-leave-its-own-menu-out-and-a-headers-label-never-lies-over-its-box.md): a
+  column may now leave out its own menu. The Header Display is still one choice for the grid: such a column's header is
+  what every header is under `hideColumnMenu`.)*
 - **It moves no meaning and enables nothing.** A click on a header sorts, Shift and Ctrl select, a press
   drags to reorder, the grip resizes, the ▾ and Alt+↓ open the column menu, as before and by the same
   code. What can be sorted, filtered, hidden or pinned is declared as before.
@@ -144,6 +147,9 @@ instead of beside it.
   is cut is read whole by widening the column: a drag of the grip, or Size to fit, which gives the width
   that paints it whole. The header has no tooltip in either display, and this decision adds none. *(Since 2026-12-24 a cut label
   is shown whole where the pointer rests, in both displays: ADR-0859.)*
+  *(2026-12-30, [ADR-1030](./1030-a-column-may-leave-its-own-menu-out-and-a-headers-label-never-lies-over-its-box.md): this
+  was not so of the label. With room for less than its first letter and the ellipsis the browser paints both, and they were
+  painted over the box, in both displays. The label now has a box of its own that ends where this one begins.)*
 
 The compact header does not shrink the type, the ▾ or the button's box, and does not cut the label
 sooner: see section 3.

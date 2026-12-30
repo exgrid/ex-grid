@@ -105,6 +105,8 @@ export interface WireColumn {
     readonly queryable: boolean;
     /** False where the user may not group by the column (ADR-0862). */
     readonly groupable?: false;
+    /** Whether the column leaves its own menu out (ADR-1030). */
+    readonly hideColumnMenu?: true;
     readonly format: string | null;
     /** Whether .NET judges a commit into the column (ADR-0034): the core asks, and the commit is pending until .NET
      * has answered (ADR-0380 section 5). */
@@ -377,8 +379,9 @@ function columnOf(
     wire: WireColumn, index: number, signature: string, verdict: VerdictOf | undefined, template: GridTemplate<BlazorRow> | undefined,
     choices: ChoicesOf | undefined,
 ): HeldColumn {
+    const menu = wire.hideColumnMenu === true ? { hideColumnMenu: true } : {};
     if (wire.actions !== undefined) {
-        const options = { header: wire.header, width: wire.width };
+        const options = { header: wire.header, width: wire.width, ...menu };
         if (wire.withholds !== true) return { signature, column: actionColumn(wire.name, wire.actions, options), texts: undefined, tones: undefined };
         // What a row withholds came with it, as its states do: a row whose answers change is another object.
         const positions = new Map(wire.actions.map((action, at) => [action.name, at]));
@@ -392,7 +395,7 @@ function columnOf(
         };
         return { signature, column: actionColumn(wire.name, wire.actions, { ...options, actionAvailable }), texts: undefined, tones: undefined };
     }
-    if (wire.mark === true) return { signature, column: markColumn({ name: wire.name, header: wire.header, width: wire.width }), texts: undefined, tones: undefined };
+    if (wire.mark === true) return { signature, column: markColumn({ name: wire.name, header: wire.header, width: wire.width, ...menu }), texts: undefined, tones: undefined };
     const texts = wire.format === null ? undefined : new FormatTexts(wire.name);
     const tones = wire.tone === true ? new FormatTexts(wire.name, 'tones') : undefined;
     if (wire.validates === true && verdict === undefined) throw new TypeError(`.NET declared column '${wire.name}' validates, and nothing here asks it.`);
@@ -410,6 +413,7 @@ function columnOf(
         filterUi: wire.filterUi,
         queryable: wire.queryable,
         ...(wire.groupable === false ? { groupable: false } : {}),
+        ...menu,
         ...(wire.type === 'date' ? { dateType: wire.dateType } : {}),
         ...(wire.wrap === undefined ? {} : { wrap: wire.wrap }),
         ...(wire.repeatsOnce === true ? { repeatedValues: 'once' as const } : {}),

@@ -740,6 +740,15 @@ What the grid shows of a copy that takes time, and of one refused
   `Highlight` alone, which Chrome paints 1.7:1 on a Wrapper's dark ground: the pictures of a copy there showed no bar.
 - **No Geometry Token.** Where the line stands is written inline, under the header as it is.
 
+## Added by ADR-1030 *(2026-12-30)*
+
+A header's label stands in a box of its own, so that it is never painted over the ▾
+([ADR-1030](./1030-a-column-may-leave-its-own-menu-out-and-a-headers-label-never-lies-over-its-box.md) section 2). It adds one class, **internal**,
+and no token.
+
+- `ex-header-label`: the box, in every column's header but the Mark Column's, whose checkbox stands on its label's own line. The standard
+  display's sort mark is drawn in it, where it was drawn in the header cell before.
+
 ## A ground states the colour on it *(2026-12-26, [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md))*
 
 A rule that gives a ground, or takes one away, says the colour of the text on it in the same rule, so a page that colours its own

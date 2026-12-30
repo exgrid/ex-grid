@@ -242,7 +242,8 @@
         </p>
         <p>
             In a column the user has dragged narrower than its header needs, the box stays whole and the label
-            gives way: it is cut with an ellipsis in the room left of the box. A sort and a filter together are
+            gives way: it is cut with an ellipsis in the room left of the box, and in a very narrow column with less
+            than that, but it is never painted over the box, or over a standard header's ▾. A sort and a filter together are
             one picture in the one box, never two. A label that is cut is read whole by widening the column, and
             <em>Size to fit</em> gives exactly the width that paints it whole. Resting the pointer on it shows it
             whole too, in either display.
@@ -291,6 +292,31 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="A column without its menu">
+        <p>
+            A column that only shows a mark, a tick for a day say, has little to do in a menu, and the ▾ can take more room
+            than its label. <code>HideColumnMenu</code> on the column (<code>hideColumnMenu</code> in ExGrid for React)
+            leaves the menu out of that column alone; the others keep theirs. Its header has no ▾, an Auto width and
+            <em>Size to fit</em> count no room for one, and <kbd>Alt</kbd>+<kbd>↓</kbd> does nothing there. It works
+            under either header display, and on an Action or a Mark Column too. <code>HideColumnMenu</code> on the grid
+            leaves the menu out of every column, whatever a column says.
+        </p>
+        <p>
+            Nothing else implies it. A column that is not queryable keeps its menu unless you say so, because hiding,
+            pinning, moving and sizing are in the menu too. Leaving it out takes those commands from the column: its edge
+            can still be dragged, and its header too, but <em>Move left</em>, <em>Move right</em> and <em>Column
+            width…</em> are the ways that need no drag, so where your users move or size such a column, offer them another
+            one, a column chooser of your own for example. A column that can still be sorted or filtered marks it in its header
+            as it does in a grid with no menus.
+        </p>
+        <p>
+            Below, every width is Auto. Give the five days their menus back: each is 22&nbsp;px wider, for a ▾ whose menu can
+            neither sort nor filter.
+        </p>
+        <DocsExample Title="Five days without a menu, beside two columns that have one" Builtin="typeof(QuietColumns)" Mud="typeof(QuietColumnsMud)"
+                     Files="@(["Examples/Grid/DeskCover.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Resizing, reordering and hiding">
         <p>
             Column layout is your application's state, and the grid only reports the gestures:
@@ -308,7 +334,7 @@
         </p>
         <p>
             Every gesture here also has a path without a drag, for the keyboard and for a single press (WCAG 2.1.1 and
-            2.5.7). <kbd>Alt</kbd>+<kbd>↓</kbd> on a cell opens its column's menu. <em>Move left</em> and <em>Move right</em>
+            2.5.7), unless you leave the column's menu out. <kbd>Alt</kbd>+<kbd>↓</kbd> on a cell opens its column's menu. <em>Move left</em> and <em>Move right</em>
             report the order a drag one place over would report, passing a whole group at once, and the Focus comes back
             on the moved column when you push the new order. <em>Column width…</em> opens a field holding the column's
             width in pixels. A whole number from the column's <code>MinWidth</code> to 4,096 is reported as a drag's width
