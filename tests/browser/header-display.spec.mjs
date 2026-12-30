@@ -31,7 +31,7 @@ const labelOf = (cell) => cell.evaluate((el) => {
     const range = document.createRange();
     const label = el.querySelector('.ex-header-label');
     range.selectNodeContents(label);
-    const box = el.querySelector('.ex-menu-button, .ex-header-state');
+    const box = el.querySelector('.ex-menu-button, .ex-header-state, .ex-header-button');
     return {
         cut: label.scrollWidth > label.clientWidth,
         clearOfBox: box.getBoundingClientRect().left - range.getBoundingClientRect().right,
@@ -203,27 +203,29 @@ test('FN-12j: with the column menu hidden a filtered column\'s standard header t
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
-test('FN-12n: a label cut short in a narrow column is never painted over the ▾, under either display (ADR-1030) @behaviour', async ({ page }) => {
+test('FN-12n: a label cut short in a narrow column is never painted over the ▾ or a button of the page\'s own, under either display (ADR-1030, ADR-0911) @behaviour', async ({ page }) => {
     await open(page);
-    const grid = gridIn(page, 'cover-grid');
     for (const display of ['standard', 'compact']) {
         await page.locator(`#header-display-${display}`).click();
         await expect(page.locator('#header-display-status')).toHaveText(`Display: ${display}`);
-        // The buttons stand at the page's top, and the grid far below them.
-        await grid.scrollIntoViewIfNeeded();
-        await settled(grid);
-        /** The ▾'s box as painted, a line of pixels after another: the same in every header where nothing but the ▾ lies in it. */
-        const boxPainted = async (label) => {
-            const { x, y, width, height } = await header(grid, label).locator('.ex-menu-button').boundingBox();
-            const picture = await painted(page, { x, y, width, height });
-            return Array.from({ length: Math.floor(height) }, (_, line) => picture.across(y + line, x, x + width - 1).join(' '));
-        };
-        // Name is wide, so its ▾ stands alone in its box.
-        const alone = await boxPainted('Name');
-        for (const day of DAYS) {
-            const read = await labelOf(header(grid, day));
-            expect(read.cut, `${day} is cut, ${display}`).toBe(true);
-            expect(await boxPainted(day), `${day}'s ▾ is painted as Name's is, ${display}`).toEqual(alone);
+        for (const [id, button] of [['cover-grid', '.ex-menu-button'], ['cover-button-grid', '.ex-header-button']]) {
+            const grid = gridIn(page, id);
+            // The buttons stand at the page's top, and the grids far below them.
+            await grid.scrollIntoViewIfNeeded();
+            await settled(grid);
+            /** The button's box as painted, a line of pixels after another: the same in every header where nothing but the button lies in it. */
+            const boxPainted = async (label) => {
+                const { x, y, width, height } = await header(grid, label).locator(button).boundingBox();
+                const picture = await painted(page, { x, y, width, height });
+                return Array.from({ length: Math.floor(height) }, (_, line) => picture.across(y + line, x, x + width - 1).join(' '));
+            };
+            // Name is wide, so its button stands alone in its box.
+            const alone = await boxPainted('Name');
+            for (const day of DAYS) {
+                const read = await labelOf(header(grid, day));
+                expect(read.cut, `${day} is cut, ${display}, ${id}`).toBe(true);
+                expect(await boxPainted(day), `${day}'s button is painted as Name's is, ${display}, ${id}`).toEqual(alone);
+            }
         }
     }
 });

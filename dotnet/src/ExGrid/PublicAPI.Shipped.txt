@@ -3745,3 +3745,5 @@ static ExGrid.Undo.GridStepOutcome.Refused(object? row = null, string? column = 
 ExGrid.ViewportSize.IsRows.get -> bool
 static ExGrid.ViewportSize.Rows.get -> ExGrid.ViewportSize
 static ExGrid.ViewportSize.RowsUpTo(double px) -> ExGrid.ViewportSize
+ExGrid.GridColumn<TRow>.HideColumnMenu.get -> bool
+ExGrid.GridColumn<TRow>.HideColumnMenu.init -> void
