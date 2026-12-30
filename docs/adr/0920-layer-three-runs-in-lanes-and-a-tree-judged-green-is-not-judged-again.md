@@ -322,12 +322,24 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
   12 to 17 seconds for all of them. An action cannot hold such a group, so what was one is two, `.github/actions/sdk` and
   `.github/actions/npm`; `.github/actions/dotnet` is still both, for the workflows nobody waits for. The older runtime was
   two downloads and is one, because ASP.NET Core's archive holds .NET's own as well.
+  *(2026-12-30:)* An action from outside the repository is no step of such a group. The steps do have something in common: the
+  file that holds the run's event, which the runner writes anew at the start of every step. An action that takes
+  `@actions/github` in reads it as it starts, and beside another step it can find it empty. actions/download-artifact did in
+  [run 52656673405](https://github.com/exgrid/ex-grid/actions/runs/52656673405): a shard of the Server host stopped at its
+  fifth second with `Unexpected end of JSON input`, before its first test, on a change that has nothing to do with it. The
+  runner's own mend, [actions/runner#4643](https://github.com/actions/runner/pull/4643), was not out. So the hosts are
+  fetched before the group and handed on before they are started, and Node, whose actions/setup-node takes the same
+  library in, is `.github/actions/node`, before the group too. By the times of nineteen finished jobs, one of layer 3 begins
+  some 8 seconds later for it and any other that runs .NET some 6, and the hosts' job ends later by the upload as well, some
+  14: a whole run, half a minute at most. `npm test` refuses an action from outside in a group, also behind one of the
+  repository's own (`tools/scripts/parallel-steps.test.mjs`). When every runner has the mend, the groups can be what they
+  were.
 - **The hosts are built and published by one run of MSBuild** (`tests/browser/publish-hosts.sh`). Each was a `dotnet
   publish` of its own after the one before, though the three share nearly every project, and each ran the analyzers that
   the jobs beside it run on the whole solution. One run without them makes all three while Vite builds the React host.
   Built both ways from nothing and compared by content, every file is the same but the lists of endpoints, which differ in
   the times they give and, for the demo API server, in what they say of its compressed copies.
-- **A published host is started before it is handed on** (`tests/browser/hosts-start.sh`), beside the upload: one page of
+- **A published host is started before any job takes it** (`tests/browser/hosts-start.sh`), after the upload: one page of
   each paints a grid's rows. The first `publish-hosts.sh` built the hosts and then published them with `--no-build`, and
   the WebAssembly host's page kept the placeholders for the names of the scripts it starts, so nothing started it. The
   comparison made then was of the files' names and the assemblies, and did not show it. On its pull request

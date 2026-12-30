@@ -139,7 +139,7 @@ updates:
   - package-ecosystem: github-actions
     directories:
       - /
-      - /.github/actions/npm
+      - /.github/actions/node
     schedule:
       interval: weekly
       day: monday

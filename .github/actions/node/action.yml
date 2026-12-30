@@ -1,0 +1,16 @@
+name: Node
+description: >-
+  The Node `.node-version` names, and npm's cache. A step of its own, ahead of the `parallel` group that holds ../sdk and
+  ../npm: actions/setup-node reads the file of the run's event as it starts, the runner writes that file anew at the start
+  of every step, and an action that reads it while a step beside it starts can find it empty and stop the job (ADR-0920
+  section 9). So a group holds steps that run a script, and none that uses an action from outside
+  (tools/scripts/parallel-steps.test.mjs).
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: npm
+        cache-dependency-path: package-lock.json

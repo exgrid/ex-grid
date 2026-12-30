@@ -1,4 +1,4 @@
-import { expect, ownContext } from './fixtures.mjs';
+import { expect, ownContext, settled, twoFrames } from './fixtures.mjs';
 import { BASE_URL } from './hosting.mjs';
 
 // Touch as a phone makes it, shared by the touch specs of both hosts (touch.spec.mjs, touch-blazor.spec.mjs): Chrome's
@@ -6,8 +6,10 @@ import { BASE_URL } from './hosting.mjs';
 
 // Where an element stands against the visual viewport, both read in the page in the layout viewport's coordinates (on a
 // phone the visual viewport can be panned inside a wider layout viewport): 'inside', or the two rectangles. A frame is
-// placed from the browser's visual viewport reports, which arrive after the pan a focus or a tap may make, so a test
-// waits for the settled answer with expect.poll rather than reading it once.
+// placed from the browser's visual viewport reports, a frame after the page is panned, so a test asks with expect.poll
+// rather than reading it once. 'inside' does not say that no pan is still to come: a frame stands inside the screen before
+// the pan and after it, and beside it for a frame in between. A cell that was wholly on the screen when it was tapped
+// is panned to by nothing, which centre below holds each test to.
 export const inVisualViewport = (locator) => locator.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const left = visualViewport.offsetLeft;
@@ -32,9 +34,23 @@ export async function phone(browser, viewport = { width: 800, height: 900 }, pat
     await expect(grid.locator('.ex-row').first()).toBeVisible();
     const cdp = await context.newCDPSession(page);
     const touch = (type, point, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point === undefined ? [] : [point], timestamp });
-    // The middle of a cell, read where it stands now: a tap is aimed where the user sees the cell.
+    const cellAt = (row, column) => grid.locator(`[id$='r${row}c${column}']`);
+    // A cell past the screen's edge brought wholly onto it, as a finger pans to it, and the grid done with the scroll.
+    const bring = async (row, column) => {
+        await cellAt(row, column).scrollIntoViewIfNeeded();
+        await twoFrames(page);
+        await settled(grid);
+    };
+    // The middle of a cell, read where it stands now: a tap is aimed where the user sees the cell. The whole cell is on the
+    // screen, or the test is told to bring it there. Chrome pans the page to show the rest of a cell that was tapped, some 15 to
+    // 100 ms after the tap, and a frame the tap opened follows a frame later: a place read in between is not where the thing
+    // comes to stand (ADR-0451, the hunt of 2026-12-29 begun at 21:51 UTC).
     const centre = async (row, column) => {
-        const cellBox = await grid.locator(`[id$='r${row}c${column}']`).boundingBox();
+        const [cellBox, screen] = [await cellAt(row, column).boundingBox(), page.viewportSize()];
+        if (cellBox.x < 0 || cellBox.y < 0 || cellBox.x + cellBox.width > screen.width || cellBox.y + cellBox.height > screen.height) {
+            throw new Error(`layer 3: the cell at row ${row}, column ${column} is not wholly on the phone's screen, ${screen.width} by ${screen.height}: it stands at `
+                + `${cellBox.x}, ${cellBox.y}, ${cellBox.width} by ${cellBox.height}. Chrome would pan the page to it after a tap; bring it there first, with bring(row, column)`);
+        }
         return { x: Math.round(cellBox.x + (cellBox.width / 2)), y: Math.round(cellBox.y + (cellBox.height / 2)) };
     };
     const tap = async (row, column) => {
@@ -61,5 +77,5 @@ export async function phone(browser, viewport = { width: 800, height: 900 }, pat
         await expect(grid.locator(':scope > .ex-popover[role=menu]')).toBeVisible();
         await touch('touchEnd');
     };
-    return { context, page, grid, tap, doubleTap, longPress, centre, touch, errors };
+    return { context, page, grid, bring, tap, doubleTap, longPress, centre, touch, errors };
 }

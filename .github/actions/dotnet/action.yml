@@ -1,8 +1,8 @@
 name: .NET and the npm workspace
 description: >-
-  What a build of the packages takes: ../sdk, and then ../npm. Neither asks anything of the other, so a job of a run
-  someone waits for names the two in a `parallel` group instead, which is ten seconds shorter (ADR-0920 section 9). An
-  action cannot hold such a group itself.
+  What a build of the packages takes: ../sdk, ../node and then ../npm. The first and the last ask nothing of each other, so
+  a job of a run someone waits for names ../node and then those two in a `parallel` group instead, which is shorter
+  (ADR-0920 section 9). An action cannot hold such a group itself.
 
 inputs:
   fallback:
@@ -15,4 +15,5 @@ runs:
     - uses: ./.github/actions/sdk
       with:
         fallback: ${{ inputs.fallback }}
+    - uses: ./.github/actions/node
     - uses: ./.github/actions/npm
