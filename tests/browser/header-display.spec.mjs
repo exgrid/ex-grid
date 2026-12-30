@@ -234,8 +234,14 @@ test('FN-12m: a column that leaves its own menu out has no ▾ and gives its roo
     await grid.scrollIntoViewIfNeeded();
     await settled(grid);
     await expect(grid.locator('.ex-header-cell:has(.ex-menu-button)')).toHaveText(['Name', 'Trades']);
-    for (const day of ['Mon', 'Tue', 'Thu', 'Fri']) {
-        expect(await header(grid, day).locator('.ex-header-label').evaluate((label) => label.scrollWidth > label.clientWidth), `${day} is cut`).toBe(false);
+    // The room, and not whether the name fits it: that is the font's, and 46px are few enough for one font and not for another.
+    const roomOf = (of, day) => header(of, day).locator('.ex-header-label').evaluate((label) => {
+        const { paddingLeft, paddingRight } = getComputedStyle(label);
+        return label.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    });
+    for (const day of DAYS) {
+        const [without, beside] = [await roomOf(grid, day), await roomOf(gridIn(page, 'cover-grid'), day)];
+        expect(without - beside, `the room ${day} has of the ▾`).toBe(22);
     }
 
     const place = await header(grid, 'Mon').boundingBox();
