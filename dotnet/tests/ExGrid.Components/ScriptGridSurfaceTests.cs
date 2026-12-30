@@ -227,6 +227,23 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.All(Window().EnumerateArray(), row => Assert.NotEqual(JsonValueKind.Null, row.GetProperty("c")[4].ValueKind));
     }
 
+    [Fact] // ADR-1030: a column says it leaves its own menu out, an Action and a Mark Column too, and one that has its menu says nothing of it
+    public void ADR1030_a_column_that_leaves_its_menu_out_says_so()
+    {
+        Grid(columns:
+        [
+            .. TestRows.Columns(),
+            new("State", ColumnType.Boolean, r => r.Active) { IsQueryable = false, HideColumnMenu = true },
+            GridColumn<TestRow>.ActionColumn("Review", [new GridAction("open", "Open")]) with { HideColumnMenu = true },
+        ]);
+
+        var declared = Attached().GetProperty("options").GetProperty("columns");
+        Assert.False(declared[0].TryGetProperty("hideColumnMenu", out _));
+        Assert.True(declared[4].GetProperty("hideColumnMenu").GetBoolean());
+        Assert.True(declared[5].GetProperty("hideColumnMenu").GetBoolean());
+        Assert.True((GridColumn<TestRow>.MarkColumn() with { HideColumnMenu = true }).HideColumnMenu);
+    }
+
     [Fact] // ADR-0020's note of 2026-12-10 / KB-49: a press that arrives for an action the column now withholds is refused, and one it carries is heard
     public async Task ADR0020_a_press_arriving_for_an_action_the_row_withholds_now_is_refused_and_not_heard()
     {

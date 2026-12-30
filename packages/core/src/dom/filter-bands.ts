@@ -15,7 +15,7 @@ import { groupSummary, type FilterBuilderColumn } from '../chrome/filter-builder
 import { filterBuilderLabelIds } from '../chrome/filter-builder-words';
 import type { FilterGroup } from '../query/filter-group';
 import { SearchBox } from './search-box';
-import { headerRowsOf } from './taken-options';
+import { hasColumnMenu, headerRowsOf } from './taken-options';
 import type { GridHost } from './grid-host';
 
 /** What the fields that search and filter asks of the grid. */
@@ -52,7 +52,9 @@ export class FilterBands<Row> {
             },
             refused: sentence => { grid.live.sayRefusal(sentence); },
             move: (name, step) => this.#moveField(name, step),
-            menu: name => { if (!grid.options.hideColumnMenu) grid.columnMenu.toggle(name); },
+            menu: name => {
+                if (grid.options.columns.some(shown => shown.column.name === name && hasColumnMenu(grid.options, shown))) grid.columnMenu.toggle(name);
+            },
             toGrid, waited, focused,
         });
         this.#searchBox = new SearchBox(doc, clock, { ask: text => { this.search(text); }, toGrid, waited, focused });

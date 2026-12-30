@@ -657,6 +657,24 @@ describe('the grid', () => {
         expect([display(), body !== null && root.querySelector('.ex-scroller') === body]).toEqual([null, true]);
     });
 
+    it('ADR-1030: a column .NET declares without its menu has no ▾, an Action and the Mark Column among them, and the others keep theirs', () => {
+        const { root } = mount({
+            options: options({
+                hideColumnMenu: false,
+                columns: [
+                    { ...book, hideColumnMenu: true }, notional,
+                    { ...book, name: 'Open', header: '', editable: false, queryable: false, actions: [{ name: 'open', label: 'Open' }], hideColumnMenu: true },
+                    { ...book, name: 'Day', type: 'date', hideColumnMenu: true },
+                ],
+            }),
+            state: state(1, []),
+        });
+        expect([...root.querySelectorAll('.ex-header-cell')].map(cell => cell.querySelector('.ex-menu-button') !== null)).toEqual([false, true, false, false]);
+        const columns = new ColumnSet();
+        columns.take([{ ...book, name: 'Mark', header: '', editable: false, queryable: false, mark: true, hideColumnMenu: true }, book], 1);
+        expect(columns.columns.map(column => column.hideColumnMenu)).toEqual([true, undefined]);
+    });
+
     it('ADR-0620, A11Y-26: the name .NET sends names the grid, an update renames it, and none leaves the Chrome\'s words', async () => {
         const { root, grid } = mount({ options: options({ ariaLabel: 'Rates' }) });
         const named = root.querySelector('.ex-table')?.getAttribute('aria-label');

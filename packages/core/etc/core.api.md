@@ -17,6 +17,7 @@ export function actionColumn<Row>(name: string, actions: readonly GridAction[], 
 export interface ActionColumnOptions<Row> {
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
     readonly header?: string;
+    readonly hideColumnMenu?: boolean;
     readonly width?: GridColumnWidth;
 }
 
@@ -1267,6 +1268,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly header?: string;
     readonly headerAlign?: CellAlign;
     readonly headingGap?: HeadingGap;
+    readonly hideColumnMenu?: boolean;
     readonly mark?: boolean;
     readonly repeatedValues?: 'everyRow' | 'once';
     readonly template?: GridTemplate<Row>;
@@ -2895,6 +2897,7 @@ export function markColumn<Row>(options?: {
     readonly name?: string;
     readonly header?: string;
     readonly width?: GridColumnWidth;
+    readonly hideColumnMenu?: boolean;
 }): GridColumn<Row>;
 
 // @public

@@ -362,6 +362,11 @@
    can anchor to the cell's own right edge. */
 .ex-header-cell, .ex-header .ex-gap { pointer-events: none; }
 .ex-header-cell { position: relative; }
+/* A header's label, in a box of its own (ADR-1030). A browser that has no room for a letter and the ellipsis paints
+   both all the same, past the text's own room, and a cell clips only at its own edge: a label cut in the cell was
+   painted over the ▾. The label's text has the room the cell's paddings leave, as it always had. Its box reaches past
+   them to the cell's edges, and at the right only to where a box stands, and that is where it is clipped. */
+.ex-header-label { margin: 0 calc(0px - var(--ex-cell-padding-x, 8px)); padding: 0 var(--ex-cell-padding-x, 8px); overflow: hidden; text-overflow: ellipsis; }
 /* The grip in the header cell's right-hand edge (ADR-0016): the one part of a header
    cell that takes its own pointer, because it starts a different gesture. Its width is a
    hit target, a Geometry Token from Grid Metrics (ADR-0027/0028; UX-1). */
@@ -384,11 +389,12 @@
    (ADR-0033), so the two cannot disagree. A glyph, not a class: the stable class list
    is closed (ADR-0029) and this earns no entry in it. */
 /* The sort mark stands in a box C# sizes, as the menu button does: the header estimate
-   charges exactly this width, so a sorted label is never cut by its own mark (ADR-0016). */
-.ex-header-cell[aria-sort="ascending"]::after,
-.ex-header-cell[aria-sort="descending"]::after { display: inline-block; width: var(--ex-sort-mark-width, 20px); text-align: right; opacity: 0.6; }
-.ex-header-cell[aria-sort="ascending"]::after { content: "▲"; }
-.ex-header-cell[aria-sort="descending"]::after { content: "▼"; }
+   charges exactly this width, so a sorted label is never cut by its own mark (ADR-0016). It follows
+   the label on the label's own line, so where both do not fit the two are cut as one text is. */
+.ex-header-cell[aria-sort="ascending"] > .ex-header-label::after,
+.ex-header-cell[aria-sort="descending"] > .ex-header-label::after { display: inline-block; width: var(--ex-sort-mark-width, 20px); text-align: right; opacity: 0.6; }
+.ex-header-cell[aria-sort="ascending"] > .ex-header-label::after { content: "▲"; }
+.ex-header-cell[aria-sort="descending"] > .ex-header-label::after { content: "▼"; }
 .ex-cell-numeric { text-align: right; }
 /* A cell that shows a number may use one Device Pixel of its right padding (ADR-0090, decided
    2026-10-11; VZ-19). Its column's edges lie on Device Pixels, so it can be painted up to one
@@ -1742,7 +1748,7 @@ select.ex-filter-field { padding: 0; }
 .ex-header[data-ex-header-display="compact"] .ex-menu-button::before { content: none; }
 /* Nor where the cell holds a control of its own besides its label (the Mark Column's box, which stands centred in a
    narrow cell and overflows into the padding): the band would take that control's presses. */
-.ex-header-cell:has(> :not(.ex-menu-button, .ex-resize-grip, .ex-header-state)) > .ex-menu-button::before { content: none; }
+.ex-header-cell:has(> :not(.ex-header-label, .ex-menu-button, .ex-resize-grip, .ex-header-state)) > .ex-menu-button::before { content: none; }
 /* A filtered column's ▾ is a funnel, under either Header Display (ADR-0501): the core marks the
    header cell while the Filter holds a spec for its column, and the picture takes the ▾'s place in
    the button's own box, in the header's colour and at full strength, where the ▾ is faint. It is
@@ -1788,8 +1794,10 @@ select.ex-filter-field { padding: 0; }
 .ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state, .ex-header-button)) {
     padding-right: max(var(--ex-cell-padding-x, 8px), calc(var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)));
 }
-/* The sort mark moves into the box, so the cell paints none after its label. */
-.ex-header[data-ex-header-display="compact"] .ex-header-cell[aria-sort]::after { content: none; }
+/* The box stands in the cell's right padding here, so the label's own box ends where the label's room does (ADR-1030). */
+.ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state, .ex-header-button)) > .ex-header-label { margin-right: 0; padding-right: 0; }
+/* The sort mark moves into the box, so the header paints none after its label. */
+.ex-header[data-ex-header-display="compact"] .ex-header-cell[aria-sort] > .ex-header-label::after { content: none; }
 /* With no ▾ (hideColumnMenu) the box is a mark and nothing to press: the button's box, taking no
    pointer, so a click there is the header's as it is anywhere else on the cell. A compact header
    keeps it for a column that can be sorted; any header without one takes it while its column is

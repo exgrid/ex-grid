@@ -427,6 +427,14 @@ public sealed record GridColumn<TRow>
     /// from its menu. True unless set, for a column that is <see cref="IsQueryable"/>.</summary>
     public bool IsGroupable { get; init; } = true;
 
+    /// <summary>Leaves the ▾ off this column's header, and Alt+↓ with nothing to do on it (ADR-1030), as the grid's own
+    /// <c>HideColumnMenu</c> does for every column; the other columns keep theirs. Its header needs no room for the ▾, in an
+    /// Auto width or in Size to fit, so a column that only shows a mark can stand as narrow as its label. False unless set,
+    /// whether or not the column is <see cref="IsQueryable"/>, because hiding, pinning and sizing are in the menu too: those
+    /// that have no other way on your page are then not offered on the column. Set on any column, an Action or Mark Column
+    /// among them: <c>GridColumn&lt;Row&gt;.ActionColumn(…) with { HideColumnMenu = true }</c>.</summary>
+    public bool HideColumnMenu { get; init; }
+
     /// <summary>The cells' alignment (ADR-0016): Auto derives from the type — the
     /// ex-cell-numeric behaviour — and an explicit value beats the derivation.</summary>
     public CellAlign Align { get; }

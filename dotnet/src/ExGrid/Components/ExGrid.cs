@@ -130,8 +130,9 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// parameter still wins, per value (ADR-0028).</summary>
     [CascadingParameter] public GridPresentationDefaults? Presentation { get; set; }
 
-    /// <summary>Whether the header's ▾ column menu is hidden (ADR-0044). The ▾ is also where a header marks a
-    /// filtered column. Without it a <see cref="GridHeaderDisplay.Compact"/> header keeps its box as a mark
+    /// <summary>Whether the ▾ column menu of every header is hidden (ADR-0044); for one column's alone,
+    /// <see cref="GridColumn{TRow}.HideColumnMenu"/> (ADR-1030). The ▾ is also where a header marks a filtered
+    /// column. Without it a <see cref="GridHeaderDisplay.Compact"/> header keeps its box as a mark
     /// (ADR-0500), and a header that has no box takes one for the funnel while its column is filtered, a mark with
     /// nothing to press: an Auto column its header decides is that much wider while the Filter names it, and a
     /// width that was set stands (ADR-0502).</summary>

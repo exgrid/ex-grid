@@ -225,6 +225,12 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     /** Whether the user may group the rows by the column (ADR-0862), by dropping its header on the Group Panel or from its
      * menu. True unless given, for a column that is `queryable`. */
     readonly groupable?: boolean;
+    /** Leaves the ▾ off this column's header, and Alt+↓ with nothing to do on it (ADR-1030), as the grid's own
+     * `hideColumnMenu` does for every column; the other columns keep theirs. Its header needs no room for the ▾, in an Auto
+     * width or in Size to fit, so a column that only shows a mark can stand as narrow as its label. Shown unless given,
+     * whether or not the column is `queryable`, because hiding, pinning and sizing are in the menu too: with it, those of
+     * them that have no other way on your page are not offered on the column. */
+    readonly hideColumnMenu?: boolean;
     /** What a Computed Column was made from (ADR-0894), given by `withComputedColumns`: its menu edits and removes it, where
      * `onComputedColumnChanged` is heard. The grid computes nothing by it: the column's `value` does. */
     readonly computed?: ComputedColumnDefinition;
@@ -266,6 +272,8 @@ export interface ResolvedColumn<Row> {
     readonly template: GridTemplate<Row> | undefined;
     /** Whether it is the grid's Mark Column (ADR-0043). */
     readonly mark: boolean;
+    /** Whether it leaves its own column menu out (ADR-1030). Where the grid hides every column's, none has one. */
+    readonly hidesMenu: boolean;
     /** Whether its cells paint their value as text: false for an Action, Template or Mark Column, which takes
      * them out of the overflow decision, the Auto width's observation and Size to fit (ADR-0016). */
     readonly paintsValue: boolean;
@@ -337,9 +345,15 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap, groupable, computed, wrap, repeatedValues }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown; readonly wrap?: unknown; readonly repeatedValues?: unknown } = column;
+        const { headingGap, groupable, hideColumnMenu, computed, wrap, repeatedValues }: {
+            readonly headingGap?: unknown; readonly groupable?: unknown; readonly hideColumnMenu?: unknown; readonly computed?: unknown; readonly wrap?: unknown;
+            readonly repeatedValues?: unknown;
+        } = column;
         if (groupable !== undefined && typeof groupable !== 'boolean') {
             throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
+        }
+        if (hideColumnMenu !== undefined && typeof hideColumnMenu !== 'boolean') {
+            throw new TypeError(`Column '${name}': hideColumnMenu is true or false (ADR-1030).`);
         }
         if (computed !== undefined && (typeof computed !== 'object' || computed === null || type !== 'number'
             || !('name' in computed) || computed.name !== name || !('header' in computed) || typeof computed.header !== 'string'
@@ -402,6 +416,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             offers: offersOf(column),
             template: column.template,
             mark: mark === true,
+            hidesMenu: hideColumnMenu === true,
             paintsValue: actions === undefined && template === undefined && mark !== true,
         });
     }));
@@ -417,6 +432,8 @@ export interface ActionColumnOptions<Row> {
      * given. What it is asked, and when, is {@link GridColumn.actionAvailable}'s. Hold the column in a field: a
      * new function is a new column, and every row paints again (ADR-0003). */
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
+    /** Leaves the column's menu out (ADR-1030); shown unless given. See {@link GridColumn.hideColumnMenu}. */
+    readonly hideColumnMenu?: boolean;
 }
 
 // A column's `wrap` as an untyped caller may hand it (ADR-0872).
@@ -454,7 +471,7 @@ function rowAnswerOf<Row>(name: string, editable: boolean | ((row: Row) => boole
  * withholds.
  */
 export function actionColumn<Row>(name: string, actions: readonly GridAction[], options: ActionColumnOptions<Row> = {}): GridColumn<Row> {
-    const { header = '', width, actionAvailable } = options;
+    const { header = '', width, actionAvailable, hideColumnMenu } = options;
     const checked = checkedActions(name, actions);
     const available: unknown = actionAvailable;
     if (available !== undefined && typeof available !== 'function') {
@@ -464,6 +481,7 @@ export function actionColumn<Row>(name: string, actions: readonly GridAction[], 
         name, type: 'text', value: () => undefined, queryable: false, header, actions: checked,
         ...(width === undefined ? {} : { width }),
         ...(actionAvailable === undefined ? {} : { actionAvailable }),
+        ...(hideColumnMenu === undefined ? {} : { hideColumnMenu }),
     });
 }
 
@@ -473,13 +491,17 @@ export function actionColumn<Row>(name: string, actions: readonly GridAction[], 
  * it is marked, so a grid declaring this column needs someone holding them, its source's marks or the `marks`
  * option. At most one per grid. Not a boolean field shown as a checkbox: a Row Mark is not the row's data and is
  * never written to it. Like an Action Column it has no value, so it is unsortable, unfilterable, and copies as
- * an empty cell. Named `Mark` and headed by nothing unless given.
+ * an empty cell. Named `Mark` and headed by nothing unless given. It has its column menu unless `hideColumnMenu`
+ * leaves it out (ADR-1030).
  */
-export function markColumn<Row>(options: { readonly name?: string; readonly header?: string; readonly width?: GridColumnWidth } = {}): GridColumn<Row> {
-    const { name = 'Mark', header = '', width } = options;
+export function markColumn<Row>(options: {
+    readonly name?: string; readonly header?: string; readonly width?: GridColumnWidth; readonly hideColumnMenu?: boolean;
+} = {}): GridColumn<Row> {
+    const { name = 'Mark', header = '', width, hideColumnMenu } = options;
     return Object.freeze({
         name, type: 'text', value: () => undefined, queryable: false, header, mark: true, align: 'center',
         ...(width === undefined ? {} : { width }),
+        ...(hideColumnMenu === undefined ? {} : { hideColumnMenu }),
     });
 }
 

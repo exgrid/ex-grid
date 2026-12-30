@@ -506,10 +506,11 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * standing keeps the contents it opened with. */
     readonly chrome?: GridChrome<Row>;
     /** Leaves the ▾ off every header, and Alt+↓ with nothing to do (ADR-0050, item 12): the column menu, the column's
-     * commands, is shown unless given. The ▾ is also where a header marks a filtered column. Without it a compact
-     * header keeps its box as a mark (ADR-0500), and a header that has no box takes one for the funnel while its
-     * column is filtered, a mark with nothing to press: an Auto column its header decides is that much wider while
-     * the Filter names it, and a width that was set stands (ADR-0502). */
+     * commands, is shown unless given. For one column's menu alone, {@link GridColumn.hideColumnMenu} (ADR-1030). The ▾
+     * is also where a header marks a filtered column. Without it a compact header keeps its box as a mark (ADR-0500), and
+     * a header that has no box takes one for the funnel while its column is filtered, a mark with nothing to press: an
+     * Auto column its header decides is that much wider while the Filter names it, and a width that was set stands
+     * (ADR-0502). */
     readonly hideColumnMenu?: boolean;
     /** Shows nothing where the pointer rests on a cell or a header that is cut (ADR-0859): its whole text is shown there unless
      * given, below it, and `cellMessage`'s sentence stands in its place where it has one. */

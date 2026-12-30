@@ -1,4 +1,5 @@
 import { test, expect, settled, setTicked } from './fixtures.mjs';
+import { painted } from './pixels.mjs';
 
 // The Header Display against /header-display (ADR-0500): a compact header gives the column menu's ▾ and the marks of
 // the column's Sort and Filter one Header Box inside the cell's padding. What a header is charged and what a press
@@ -8,7 +9,8 @@ import { test, expect, settled, setTicked } from './fixtures.mjs';
 // and that nothing a column comes to hold moves a column on screen. A standard header paints a filtered column's ▾
 // as the same funnel (ADR-0501), and that picture, beside the Sort's own mark, is a browser's to show too. So is the
 // box a header with no ▾ takes for the funnel (ADR-0502): that the room charged for it is the room the stylesheet
-// keeps, and that a press on it is the header's.
+// keeps, and that a press on it is the header's. And so is a label cut short of the ▾ (ADR-1030): where the browser
+// paints its ellipsis is known to a picture alone.
 
 const WIDE = { width: 1600, height: 1000 };
 
@@ -27,10 +29,11 @@ const widthsOf = (grid) => grid.evaluate((root) => Object.fromEntries(
  * begins, which is negative where the label lies under the box. */
 const labelOf = (cell) => cell.evaluate((el) => {
     const range = document.createRange();
-    range.selectNodeContents(el.firstChild);
+    const label = el.querySelector('.ex-header-label');
+    range.selectNodeContents(label);
     const box = el.querySelector('.ex-menu-button, .ex-header-state');
     return {
-        cut: el.scrollWidth > el.clientWidth,
+        cut: label.scrollWidth > label.clientWidth,
         clearOfBox: box.getBoundingClientRect().left - range.getBoundingClientRect().right,
     };
 });
@@ -40,6 +43,9 @@ const boxOf = (cell) => cell.locator('.ex-menu-button').evaluate((button) => {
     const after = getComputedStyle(button, '::after');
     return { picture: after.maskImage !== 'none', glyph: after.content, strength: after.opacity };
 });
+
+/** The Sort's own mark, which a standard header paints after its label. */
+const sortMarkOf = (cell) => cell.locator('.ex-header-label').evaluate((label) => getComputedStyle(label, '::after').content);
 
 async function open(page) {
     await page.setViewportSize(WIDE);
@@ -134,7 +140,7 @@ test('FN-12i: a standard header paints a filtered column\'s ▾ as the funnel, b
     // The ▾ is the funnel, at full strength, in the box it had; the Sort keeps its own mark after the label.
     await expect(tenor.locator('.ex-menu-button')).toHaveAccessibleName('Column menu, filtered');
     expect(await boxOf(tenor)).toEqual({ picture: true, glyph: '""', strength: '1' });
-    expect(await tenor.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"▲"');
+    expect(await sortMarkOf(tenor)).toBe('"▲"');
     expect(await tenor.locator('.ex-menu-button').boundingBox(), 'the box is where it was').toEqual(box);
     // A column that is not filtered keeps its ▾.
     expect(await boxOf(header(grid, 'CCY'))).toEqual({ picture: false, glyph: '"▾"', strength: '0.55' });
@@ -183,7 +189,7 @@ test('FN-12j: with the column menu hidden a filtered column\'s standard header t
     await page.mouse.click(box.x + (box.width / 2), box.y + (box.height / 2));
     await expect(page.locator('#menuless-sort-status')).toHaveText('Sorts: Ccy ascending');
     await settled(grid);
-    expect(await ccy.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"▲"');
+    expect(await sortMarkOf(ccy)).toBe('"▲"');
     expect((await labelOf(ccy)).cut, 'CCY is cut once sorted').toBe(false);
     expect(await widthsOf(grid), 'a Sort moves no column').toEqual(filtered);
 
@@ -193,6 +199,61 @@ test('FN-12j: with the column menu hidden a filtered column\'s standard header t
     await expect(mark).toHaveCount(0);
     await settled(grid);
     expect(await widthsOf(grid)).toEqual(before);
+});
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+test('FN-12n: a label cut short in a narrow column is never painted over the ▾, under either display (ADR-1030) @behaviour', async ({ page }) => {
+    await open(page);
+    const grid = gridIn(page, 'cover-grid');
+    for (const display of ['standard', 'compact']) {
+        await page.locator(`#header-display-${display}`).click();
+        await expect(page.locator('#header-display-status')).toHaveText(`Display: ${display}`);
+        // The buttons stand at the page's top, and the grid far below them.
+        await grid.scrollIntoViewIfNeeded();
+        await settled(grid);
+        /** The ▾'s box as painted, a line of pixels after another: the same in every header where nothing but the ▾ lies in it. */
+        const boxPainted = async (label) => {
+            const { x, y, width, height } = await header(grid, label).locator('.ex-menu-button').boundingBox();
+            const picture = await painted(page, { x, y, width, height });
+            return Array.from({ length: Math.floor(height) }, (_, line) => picture.across(y + line, x, x + width - 1).join(' '));
+        };
+        // Name is wide, so its ▾ stands alone in its box.
+        const alone = await boxPainted('Name');
+        for (const day of DAYS) {
+            const read = await labelOf(header(grid, day));
+            expect(read.cut, `${day} is cut, ${display}`).toBe(true);
+            expect(await boxPainted(day), `${day}'s ▾ is painted as Name's is, ${display}`).toEqual(alone);
+        }
+    }
+});
+
+test('FN-12m: a column that leaves its own menu out has no ▾ and gives its room to its label, the others keep theirs, and Alt+↓ opens nothing on it (ADR-1030) @behaviour', async ({ page }) => {
+    await open(page);
+    const grid = gridIn(page, 'cover-menuless-grid');
+    await grid.scrollIntoViewIfNeeded();
+    await settled(grid);
+    await expect(grid.locator('.ex-header-cell:has(.ex-menu-button)')).toHaveText(['Name', 'Trades']);
+    // The room, and not whether the name fits it: that is the font's, and 46px are few enough for one font and not for another.
+    const roomOf = (of, day) => header(of, day).locator('.ex-header-label').evaluate((label) => {
+        const { paddingLeft, paddingRight } = getComputedStyle(label);
+        return label.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    });
+    for (const day of DAYS) {
+        const [without, beside] = [await roomOf(grid, day), await roomOf(gridIn(page, 'cover-grid'), day)];
+        expect(without - beside, `the room ${day} has of the ▾`).toBe(22);
+    }
+
+    const place = await header(grid, 'Mon').boundingBox();
+    const scrolled = await page.evaluate(() => scrollY);
+    await page.mouse.click(place.x + (place.width / 2), place.y + (place.height * 1.5));
+    await page.keyboard.press('Alt+ArrowDown');
+    // Taken all the same, so the page stands where it was (KB-28), and the next key is answered as ever.
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(grid.locator('.ex-popover')).toHaveCount(1);
+    await expect(grid.locator('.ex-popover')).toHaveAccessibleName('Name');
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
 });
 
 // What a header is charged and what it paints are the Script Core's, judged above on the React host. Blazor's own

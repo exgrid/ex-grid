@@ -17,6 +17,7 @@ import { coreCommand, type GridCommand } from './grid-command';
 import { columnMenuExtra, SlottedFilterPanel } from './grid-chrome';
 import { FilterPanel, type FilterPlace, type FilterUi } from './filter-panel';
 import type { GridColumn } from './grid-column';
+import { hasColumnMenu } from './taken-options';
 import { formulaReads, type ComputedColumnDefinition } from '../columns/computed-columns';
 import { SizeForm } from './size-form';
 import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
@@ -54,15 +55,21 @@ export class ColumnMenu<Row> {
             this.#grid.popovers.close(true);
             return;
         }
-        const column = this.#grid.options.columns.findIndex(({ column: declared }) => declared.name === name);
-        if (column >= 0) this.open(column);
+        const column = this.#grid.columnNamed(name);
+        if (column !== undefined && this.#offered(column)) this.open(column);
     }
 
-    /** Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing. */
+    // Whether the column has a menu now: a press on a ▾ painted before its column left the menu out opens nothing.
+    #offered(column: number): boolean {
+        return hasColumnMenu(this.#grid.options, itemAt(this.#grid.options.columns, column));
+    }
+
+    /** Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing, nor on a
+     * column that has no menu (ADR-1030). */
     openAtFocus(): void {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
-        if (focus === undefined || focus.column >= this.#grid.options.columns.length) return;
+        if (focus === undefined || focus.column >= this.#grid.options.columns.length || !this.#offered(focus.column)) return;
         const popover = this.#grid.popovers.standing;
         if (popover?.kind === 'column' && popover.column === itemAt(this.#grid.options.columns, focus.column).column.name) return;
         this.open(focus.column);
