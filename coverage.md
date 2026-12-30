@@ -10,7 +10,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | ExPivot | 93% | 84.2% | 84.8% | 82.4% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
-| Data | 96.8% | 89.4% | 94.5% | 89.9% |
+| Data | 96.8% | 89.4% | 94.4% | 89.9% |
 | **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
@@ -56,7 +56,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/30/2026 - 14:19:28 |
+| Generated on: | 12/30/2026 - 14:44:03 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2098 |
@@ -1209,7 +1209,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
+|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
@@ -1693,7 +1693,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|73%|80%|
 |ExPivot.Engine.PivotLevelWindow|94.7%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
+|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
 |ExPivot.Engine.PivotNumber|90.9%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
