@@ -281,6 +281,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/node
+
       # SDK 11 builds both targets, and each test assembly executes on its own runtime: net11.0 on the SDK's, net10.0
       # on the 10.0 the action installs beside it (ADR-0022's note of 2026-12-11, ADR-0560).
       - parallel:
@@ -576,6 +578,7 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
@@ -593,17 +596,17 @@ jobs:
       - name: Publish the hosts
         run: tests/browser/publish-hosts.sh
 
-      # Beside the upload, because every run waits for this job. A host that does not start is one red job here; handed on,
-      # it held every runner of layer 3 until that runner's time was up (ADR-0920 section 9).
-      - parallel:
-          - uses: actions/upload-artifact@v7
-            with:
-              name: layer3-hosts
-              path: hosts/
-              if-no-files-found: error
-              retention-days: 7
-          - name: Each host starts
-            run: tests/browser/hosts-start.sh
+      # After the upload, not beside it: an action that starts beside another step can find its event's file empty
+      # (.github/actions/node). A host that does not start is one red job here; handed on, it held every runner of layer 3
+      # until that runner's time was up (ADR-0920 section 9).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: layer3-hosts
+          path: hosts/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Each host starts
+        run: tests/browser/hosts-start.sh
 
   # Layer 3, on the three hosts, in the browsers the changes job names. The React host runs the behaviour specs (ADR-0350 section 13,
   # ADR-0370 section 11): the Script Core under the built-in Chrome, with data the page holds, judged once for
@@ -641,17 +644,19 @@ jobs:
             /*
             !/verification/
 
-      # Side by side: .NET, which the demo API server beside every host (ADR-0069) and the Server host run under; the
-      # npm workspace, which the suite is a member of; and the hosts the hosts job published, which the suite starts, one
-      # of each a lane. The demo API server's first start on a fresh runner generates the 20,000 trades the suite asks
-      # for, which takes about a second, well inside the webServer's timeout.
+      # Node, and the hosts the hosts job published, which the suite starts, one of each a lane; and then side by side
+      # .NET, which the demo API server beside every host (ADR-0069) and the Server host run under, and the npm workspace,
+      # which the suite is a member of. The first two are not beside them, because an action that starts beside another
+      # step can find its event's file empty (.github/actions/node). The demo API server's first start on a fresh runner
+      # generates the 20,000 trades the suite asks for, which takes about a second, well inside the webServer's timeout.
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: layer3-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: layer3-hosts
-              path: hosts
 
       # Read from the packages the image installed them from: asked themselves, each starts whole, four seconds.
       - name: The installed browsers the suite resolves by channel
@@ -708,13 +713,14 @@ jobs:
             !/verification/
 
       # The hosts run published; the demo API server beside them runs under .NET.
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: layer3-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: layer3-hosts
-              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
@@ -791,13 +797,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: layer3-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: layer3-hosts
-              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
@@ -861,13 +868,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: layer3-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: layer3-hosts
-              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
@@ -921,6 +929,7 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
@@ -963,15 +972,14 @@ jobs:
             test "${v}" = "${FLOOR}.0" || { echo "::error::${f} is MudBlazor ${v}, not ${FLOOR}"; exit 1; }
           done
 
-      - parallel:
-          - uses: actions/upload-artifact@v7
-            with:
-              name: mudblazor-floor-hosts
-              path: hosts/
-              if-no-files-found: error
-              retention-days: 7
-          - name: Each host starts
-            run: tests/browser/hosts-start.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mudblazor-floor-hosts
+          path: hosts/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Each host starts
+        run: tests/browser/hosts-start.sh
 
   mudblazor-floor:
     name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }}, shard ${{ matrix.shard }}/2 (Linux, headed)
@@ -1000,13 +1008,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: mudblazor-floor-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: mudblazor-floor-hosts
-              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
@@ -1055,6 +1064,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
@@ -1116,13 +1126,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: layer3-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: layer3-hosts
-              path: hosts
 
       - name: The changed specs, three times, headed, in four lanes
         working-directory: tests/browser
@@ -1156,6 +1167,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # A release's packages are the ones this job packs: built only with the SDK it installs.
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
             with:
@@ -1196,6 +1208,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # A release's packages are the ones this job packs: built only with the SDK it installs.
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
             with:

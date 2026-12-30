@@ -96,6 +96,7 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
@@ -103,15 +104,14 @@ jobs:
       - name: Publish the hosts
         run: tests/browser/publish-hosts.sh
 
-      - parallel:
-          - uses: actions/upload-artifact@v7
-            with:
-              name: hunt-hosts
-              path: hosts/
-              if-no-files-found: error
-              retention-days: 3
-          - name: Each host starts
-            run: tests/browser/hosts-start.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hunt-hosts
+          path: hosts/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Each host starts
+        run: tests/browser/hosts-start.sh
 
   # Three shards each, every one in four lanes (lanes.sh, ADR-0920). A shard keeps a spec file's tests
   # together, except where the file deals them out, the differential test's among them: those go round the
@@ -149,13 +149,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: hunt-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: hunt-hosts
-              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
@@ -231,13 +232,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: hunt-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: hunt-hosts
-              path: hosts
 
       - name: Which tests this shard takes
         id: shard
@@ -299,13 +301,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: hunt-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: hunt-hosts
-              path: hosts
 
       - name: This slice's seeds
         id: seeds

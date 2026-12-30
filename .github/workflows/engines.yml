@@ -55,6 +55,7 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
@@ -62,15 +63,14 @@ jobs:
       - name: Publish the hosts
         run: tests/browser/publish-hosts.sh
 
-      - parallel:
-          - uses: actions/upload-artifact@v7
-            with:
-              name: engines-hosts
-              path: hosts/
-              if-no-files-found: error
-              retention-days: 3
-          - name: Each host starts
-            run: tests/browser/hosts-start.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engines-hosts
+          path: hosts/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Each host starts
+        run: tests/browser/hosts-start.sh
 
   layer3:
     name: ${{ matrix.project }} against ${{ matrix.hosting }}, shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 2 }} (Linux)
@@ -99,13 +99,14 @@ jobs:
             /*
             !/verification/
 
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@v8
+        with:
+          name: engines-hosts
+          path: hosts
       - parallel:
           - uses: ./.github/actions/sdk
           - uses: ./.github/actions/npm
-          - uses: actions/download-artifact@v8
-            with:
-              name: engines-hosts
-              path: hosts
 
       # The build the workspace's Playwright drives, and what it needs of the system.
       - name: Playwright's build of the engine
