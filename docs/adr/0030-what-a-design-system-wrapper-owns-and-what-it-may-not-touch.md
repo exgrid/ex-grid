@@ -228,6 +228,12 @@ The contract is enforceable because each prohibition lands somewhere observable:
   packages.
 - **Per-cell components** — the render-count layer (ADR-0003's bUnit tests) run against the
   Wrapper's pages, the same way the core's are.
+- **A component for each value of the data** *(proposed 2026-12-31, the user's choice awaited)* — a Wrapper's list whose length
+  the data decide, a filter's values or a field's Items, draws each entry in its design system's own markup and not as a
+  component of it: 600 `MudCheckBox`es took WebAssembly 1.7 s to open, and the same markup 0.5 s
+  ([ADR-0451](./0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md), the hunt of 2026-12-30). A
+  layer-2 test holds the markup to what the design system's component writes, and another that a longer list has no more
+  components in it. Controls whose number the product decides stay components.
 - **A second copy of state** — has no API to feed it: Selection and Focus arrive by event and
   cannot be pushed back in.
 

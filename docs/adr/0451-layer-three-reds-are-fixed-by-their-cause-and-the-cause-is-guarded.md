@@ -664,6 +664,7 @@ field or a panel of ordinary size is no load. The mark was the one thing asked o
 **What the ten seconds still hold.** Two things take their time in such an opening besides, and are left as they are. The reading of colours (ADR-1010) styles the page anew several times to read a menu it has not seen before, one
 to two seconds of the longest wait at a quarter of the CPU. And MudBlazor draws the 600 values as 600 `MudCheckBox`es, 5,504 elements that a circuit sends as 2 MB: 0.5 to 0.7 s from the key to a settled grid on a
 fast machine with none of the harness in the page. The built-in panel and the other Wrappers draw every value too, and to draw only those in view is a decision no ADR has made.
+*(2026-12-31: the 600 components were the cost, not the 600 rows, and they are gone: below, the hunt of 2026-12-30.)*
 
 *Option rejected: give `settled` more time in the slowed run.* It makes the red rarer, and the wait goes on keeping the page busy.
 
@@ -694,6 +695,40 @@ to such a cell as well, seen with ED-71's cell cut by the edge at four places. T
 Protocol and through `touchscreen.tap`: no other test sent one, and a place misread as this one was is said at once, with its figures, in place of a value that does not come for a minute.
 
 *Option rejected: wait until the visual viewport has not moved for a frame or two.* How long after the tap the pan comes is Chrome's and the machine's, and a wait for nothing to happen only makes the red rarer.
+
+## Six hundred components in one list: the hunt of 2026-12-30, begun at 21:28 UTC
+
+Run 52843659644, on `main` at 74153f6b. One test was red, once, and the red was the product's.
+
+**The Settled Mark did not come in ten seconds, again** (`script-grid-chrome.spec.mjs`, ADR-0410's column menu under MudBlazor), in the slowed run, in Edge on the WebAssembly host. It is the test of the hunt of 2026-12-29, whose
+wait was the harness's own load and was mended then. This time the load was the product's. In the four hunts before it the whole test took 19 to 37 s there, and 10 to 21 s on the Server host.
+
+The menu opens over a filter panel of 600 values, and `MudGridChrome` drew each value as a `MudCheckBox`. On WebAssembly .NET is interpreted, on the page's one thread. Measured with nothing of the harness in the page, in Chrome, from
+the key to the Settled Mark: 1.7 s for the first opening and 1.0 s for the next at full speed, 7 to 12 s and 6.7 s at a quarter of the CPU. Four fifths of the first is spent inside .NET's runtime. The panel draws the 600 values once, so no drawing was wasted. A
+person met it as well: 1.7 s of a page that answers nothing, and 0.2 s for each value ticked, since every tick draws the list again.
+
+**The fix** *(proposed; the user's choice awaited)*. A value's checkbox is `MudCheckBox`'s markup, written without the component (`MudCheckBoxMarkup`). The page holds the same elements, 5,504 of them, with the same classes, and pictures of the panel before and after do not differ by a pixel. Nothing the component did in .NET is
+missed: the browser's script hears the change of a value, and never the component (ADR-0410 section 2).
+
+| From the key to the Settled Mark, 600 values | Component for each value | Markup |
+|---|---|---|
+| WebAssembly, first opening | 1.7 s | 0.5 s |
+| WebAssembly, the next | 1.0 s | 0.3 s |
+| WebAssembly, one value ticked | 0.24 s | 0.07 s |
+| WebAssembly at a quarter of the CPU, first opening | 7.3 s | 2.0 s |
+| Server host, first opening | 0.6 s | 0.4 s |
+
+At a seventh of the CPU the test was red in 2 runs of 2 before, in Chrome, with the Hunt's own words, and green in 2 of 2 after.
+
+**The same mechanism elsewhere.** ExPivot's Filter… drew a `MudCheckBox` for each Item, and lists up to 10,000 (ADR-0061). With 2,000 Items it took 3.1 s to open on WebAssembly, and takes 0.9 s. No other part of a Wrapper draws a component for each value of the data: the rest are menus, a pivot's
+fields, a rule's settings, some tens at most.
+
+**The guard.** Each Wrapper's layer-2 suite holds the markup to what `MudCheckBox` writes for the same parameters, ticked and clear, so a MudBlazor that changes its checkbox is a red by name and not a list that looks like the last version's. CI runs those suites at every MudBlazor version of the
+declared range (WR-10); 9.6.0, 9.9.0, 9.12.0 and 9.17.0, the newest, were run here. A second test in each holds that a longer list has no more components in it.
+
+*Option rejected: draw only the values in view.* It is no faster: a list cut to 20 values opened in the same 0.5 s. Tab and the browser's own search would not reach the values that are not drawn, and a scroll would show empty rows until .NET had drawn them, a round trip later on the Server host.
+
+*Option rejected: give `settled` more time, or open a column of few values in the test.* The wait was right: a list that takes ten seconds to stand is what a user on a slow machine meets.
 
 ## Still open
 

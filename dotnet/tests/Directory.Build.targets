@@ -48,6 +48,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)BunitWaits.cs" Link="BunitWaits.cs" />
     <!-- The address and the stamp a stand-in for ExGrid's script answers to (ADR-0123). -->
     <Compile Include="$(MSBuildThisFileDirectory)ShippedFiles.cs" Link="ShippedFiles.cs" />
+    <!-- Two pieces of markup compared as what they are (ADR-0451). -->
+    <Compile Include="$(MSBuildThisFileDirectory)MarkupShape.cs" Link="MarkupShape.cs" />
     <!-- CON-7 / WR-9: an UnobservedTaskException handler for the whole suite, and a forced
          collection at its end that fails the run on any event. -->
     <Compile Include="$(MSBuildThisFileDirectory)UnobservedTaskWatch.cs" Link="UnobservedTaskWatch.cs" />

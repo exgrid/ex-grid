@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- MudCheckBox's markup for a list of values, compiled into each Wrapper that draws one (ADR-0451). -->
+    <Compile Include="..\Shared\Components\MudCheckBoxMarkup.cs" Link="MudCheckBoxMarkup.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The one direction there is (ADR-0062): the Wrapper references ExPivot and the grid's
          Wrapper; nothing in either knows this package exists. -->
     <ProjectReference Include="..\ExPivot\ExPivot.csproj" />

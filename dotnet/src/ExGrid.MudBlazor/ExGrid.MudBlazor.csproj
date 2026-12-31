@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- MudCheckBox's markup for a list of values, compiled into each Wrapper that draws one (ADR-0451). -->
+    <Compile Include="..\Shared\Components\MudCheckBoxMarkup.cs" Link="MudCheckBoxMarkup.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The one direction there is (ADR-0019/0030): the Wrapper references the core;
          nothing in the core knows this package exists. -->
     <ProjectReference Include="..\ExGrid\ExGrid.csproj" />
