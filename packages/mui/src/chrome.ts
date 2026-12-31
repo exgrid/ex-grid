@@ -4,7 +4,7 @@
 // in, the popovers and the boxes over a cell, are the core's, so MUI's own Menu, Popover, Autocomplete and MenuList,
 // which position themselves or keep keys of their own, are not used inside the grid.
 
-import { createContext, createElement, useCallback, useContext, type ReactElement } from 'react';
+import { createContext, createElement, memo, useCallback, useContext, type ReactElement } from 'react';
 import {
     Button, Checkbox, CircularProgress, FormControlLabel, ListItemButton, NativeSelect, Radio, RadioGroup, TextField, Typography,
 } from '@mui/material';
@@ -95,6 +95,14 @@ function operatorOf(value: string, allowed: readonly FilterOperator[]): FilterOp
     return found;
 }
 
+/** One value of the filter panel's list: its checkbox, drawn again only when what it shows changes. A tick redraws
+ * its own row and not the list, which cost 0.21 s for each tick in a list of 1,000 (ADR-0451). */
+const MuiFilterValue = memo(({ context, value, text, checked, size }: {
+    readonly context: GridFilterPanelSlotContext; readonly value: unknown; readonly text: string; readonly checked: boolean; readonly size: MuiExGridSize['size'];
+}): ReactElement => labelled('value', text, createElement(Checkbox, {
+    size, checked, onChange: event => { context.setChecked(value, event.target.checked); },
+}), size));
+
 /** The filter panel: the value list or the condition form as the core holds it, in MUI's controls. */
 function MuiFilterPanel({ context }: { readonly context: GridFilterPanelSlotContext }): ReactElement {
     const handles = useFilterPanel(context);
@@ -124,9 +132,9 @@ function MuiFilterPanel({ context }: { readonly context: GridFilterPanelSlotCont
                     }), size),
                 // Keyed by position: two values may read the same (1.001 and 1.004 at two places), and the core's list
                 // is the order it stands in.
-                ...view.entries.map((each, at) => labelled(String(at), each.text, createElement(Checkbox, {
-                    size, checked: each.checked, onChange: event => { context.setChecked(each.value, event.target.checked); },
-                }), size))),
+                ...view.entries.map((each, at) => createElement(MuiFilterValue, {
+                    key: at, context, value: each.value, text: each.text, checked: each.checked, size,
+                }))),
         ]
         : view.period !== undefined ? [periodControl(context, view, size, handles)] : [
             ...(view.periods.length === 0 ? [] : [periodControl(context, view, size, handles)]),

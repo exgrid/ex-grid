@@ -138,4 +138,21 @@ describe('MuiPivot', () => {
         expect(paper?.querySelector('.mui-ex-pivot-pane')).not.toBeNull();
         expect(container.querySelectorAll('.mui-ex-pivot-pane')).toHaveLength(1);
     });
+
+    it('ADR-0451: an Item ticked in Filter… draws its own row again and no other, and a Consumer\'s theme still styles each', async () => {
+        const drawn: string[] = [];
+        const items = (): string[] => [...new Set(drawn)].filter(label => trades.some(trade => trade.region === label));
+        const counting = createTheme({ cssVariables: true, components: { MuiFormControlLabel: { styleOverrides: { root: ({ ownerState }) => { if (typeof ownerState.label === 'string') drawn.push(ownerState.label); return {}; } } } } });
+        const { container } = render(createElement(MuiPivot, {
+            source: new RecordPivotSource(trades, fields), layout: createPivotLayout({ filters: ['Region'], values: ['Amount'] }), slicing, locale: 'en-US', viewportWidth: 600, viewportHeight: 320, showFieldList: false,
+        }), { wrapper: ({ children }) => createElement(ThemeProvider, { theme: counting }, children) });
+        await settled();
+        await act(async () => { within(container).getByRole('button', { name: 'Filter Region' }).click(); await Promise.resolve(); });
+        await settled();
+        const box = within(container).getByRole<HTMLInputElement>('checkbox', { name: 'US' });
+        expect(items()).toEqual(['EU', 'US']);
+        drawn.length = 0;
+        await act(async () => { box.click(); await Promise.resolve(); });
+        expect([box.checked, items()]).toEqual([false, ['US']]);
+    });
 });

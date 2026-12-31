@@ -4,7 +4,7 @@
 // stand in, the popovers and the boxes over a cell, are the core's, so Mantine's own Menu, Popover and Combobox,
 // which position themselves, are not used inside the grid.
 
-import { createContext, createElement, useCallback, useContext, type ReactElement } from 'react';
+import { createContext, createElement, memo, useCallback, useContext, type ReactElement } from 'react';
 import { Button, Checkbox, Loader, NativeSelect, Radio, Text, TextInput, type MantineSize } from '@mantine/core';
 import {
     filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, summaryLabelIds, type FilterOperator, type FilterPanelCondition, type FilterPanelConditions,
@@ -85,6 +85,14 @@ function operatorOf(value: string, allowed: readonly FilterOperator[]): FilterOp
     return found;
 }
 
+/** One value of the filter panel's list: its checkbox, drawn again only when what it shows changes. A tick redraws
+ * its own row and not the list, which cost 0.14 s for each tick in a list of 1,000 (ADR-0451). */
+const MantineFilterValue = memo(({ context, value, text, checked, size }: {
+    readonly context: GridFilterPanelSlotContext; readonly value: unknown; readonly text: string; readonly checked: boolean; readonly size: MantineSize;
+}): ReactElement => createElement(Checkbox, {
+    size, label: text, checked, onChange: event => { context.setChecked(value, event.currentTarget.checked); },
+}));
+
 /** The filter panel: the value list or the condition form as the core holds it, in Mantine's controls. */
 function MantineFilterPanel({ context }: { readonly context: GridFilterPanelSlotContext }): ReactElement {
     const handles = useFilterPanel(context);
@@ -115,9 +123,8 @@ function MantineFilterPanel({ context }: { readonly context: GridFilterPanelSlot
                 }),
                 // Keyed by position: two values may read the same (1.001 and 1.004 at two places), and the core's list
                 // is the order it stands in.
-                ...view.entries.map((each, at) => createElement(Checkbox, {
-                    key: at, size, label: each.text, checked: each.checked,
-                    onChange: event => { context.setChecked(each.value, event.currentTarget.checked); },
+                ...view.entries.map((each, at) => createElement(MantineFilterValue, {
+                    key: at, context, value: each.value, text: each.text, checked: each.checked, size,
                 }))),
         ]
         : view.period !== undefined ? [periodControl(context, view, size, handles)] : [

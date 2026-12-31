@@ -36,13 +36,13 @@
                              Color="Color.Primary" Class="mud-ex-pivot-select-all"
                              UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.All, "")" />
             }
-            @* MudCheckBox's own markup, without a component for each Item (MudCheckBoxMarkup). *@
+            @* MudCheckBox's own markup, without a component for each Item, in a section and not a div (MudCheckBoxMarkup). *@
             @for (var i = 0; i < View.Items.Count; i++)
             {
                 var item = View.Items[i];
-                <div @key="item.Key" class="@(MudCheckBoxMarkup.Control + " mud-ex-pivot-item")">
+                <section @key="item.Key" class="@(MudCheckBoxMarkup.Control + " mud-ex-pivot-item")">
                     @MudCheckBoxMarkup.Of(item.Ticked, item.Label, primary: true, PivotScriptSlotAttributes.Item, i)
-                </div>
+                </section>
             }
             @if (View.Note is { } note)
             {

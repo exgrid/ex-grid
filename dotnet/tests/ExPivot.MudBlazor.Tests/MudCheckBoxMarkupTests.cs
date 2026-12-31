@@ -24,7 +24,7 @@ public class MudCheckBoxMarkupTests : BunitContext
     private IRenderedComponent<MudPivotScriptItemFilter> Panel(params PivotItemChoiceView[] items) => Render<MudPivotScriptItemFilter>(ps => ps
         .Add(p => p.View, new PivotItemFilterView("Book", "", items, null, false, false, null, null, true, null, "Search", "(Select All)", "Loading", "OK", "Cancel")));
 
-    [Theory] // ADR-0451 / ADR-0062: an Item's checkbox is MudCheckBox's own markup, ticked and clear
+    [Theory] // ADR-0451 / ADR-0062: an Item's checkbox is MudCheckBox's own markup, ticked and clear, but for the outermost element's name
     [InlineData(true)]
     [InlineData(false)]
     public void ADR0451_an_Items_checkbox_is_written_as_MudCheckBox_writes_it(bool ticked)
@@ -39,7 +39,7 @@ public class MudCheckBoxMarkupTests : BunitContext
             .Add(p => p.Class, "mud-ex-pivot-item")
             .Add(p => p.UserAttributes, new Dictionary<string, object?> { [PivotScriptSlotAttributes.Item] = 0 }));
 
-        Assert.Equal(MarkupShape.Of(component.Find(".mud-ex-pivot-item")), MarkupShape.Of(drawn));
+        Assert.Equal(MarkupShape.Of(component.Find(".mud-ex-pivot-item"), named: "section"), MarkupShape.Of(drawn));
     }
 
     [Fact] // ADR-0451 / ADR-0003: an Item of the list is markup, and a longer list holds no more components
@@ -51,5 +51,14 @@ public class MudCheckBoxMarkupTests : BunitContext
         var few = Components(1);
         Assert.True(few > 1, "the panel's own controls are components, and none was found");
         Assert.Equal(few, Components(50));
+    }
+
+    [Fact] // ADR-0451: MudBlazor's stylesheet costs a run of divs the square of its length, so a longer list holds no longer one
+    public void ADR0451_an_Item_adds_no_div_beside_the_others()
+    {
+        int Divs(int items) => Panel([.. Enumerable.Range(0, items).Select(i => new PivotItemChoiceView($"k{i}", $"Book {i}", true))])
+            .Find(".mud-ex-pivot-item-list").Children.Count(child => child.LocalName == "div");
+
+        Assert.Equal(Divs(1), Divs(50));
     }
 }

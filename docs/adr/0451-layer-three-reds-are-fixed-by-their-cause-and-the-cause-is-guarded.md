@@ -707,7 +707,7 @@ The menu opens over a filter panel of 600 values, and `MudGridChrome` drew each 
 the key to the Settled Mark: 1.7 s for the first opening and 1.0 s for the next at full speed, 7 to 12 s and 6.7 s at a quarter of the CPU. Four fifths of the first is spent inside .NET's runtime. The panel draws the 600 values once, so no drawing was wasted. A
 person met it as well: 1.7 s of a page that answers nothing, and 0.2 s for each value ticked, since every tick draws the list again.
 
-**The fix** *(proposed; the user's choice awaited)*. A value's checkbox is `MudCheckBox`'s markup, written without the component (`MudCheckBoxMarkup`). The page holds the same elements, 5,504 of them, with the same classes, and pictures of the panel before and after do not differ by a pixel. Nothing the component did in .NET is
+**The fix** (decided with the user, 2026-12-31). A value's checkbox is `MudCheckBox`'s markup, written without the component (`MudCheckBoxMarkup`). The page holds the same elements, 5,504 of them, with the same classes, and pictures of the panel before and after do not differ by a pixel, light or dark. Nothing the component did in .NET is
 missed: the browser's script hears the change of a value, and never the component (ADR-0410 section 2).
 
 | From the key to the Settled Mark, 600 values | Component for each value | Markup |
@@ -720,11 +720,31 @@ missed: the browser's script hears the change of a value, and never the componen
 
 At a seventh of the CPU the test was red in 2 runs of 2 before, in Chrome, with the Hunt's own words, and green in 2 of 2 after.
 
-**The same mechanism elsewhere.** ExPivot's Filter… drew a `MudCheckBox` for each Item, and lists up to 10,000 (ADR-0061). With 2,000 Items it took 3.1 s to open on WebAssembly, and takes 0.9 s. No other part of a Wrapper draws a component for each value of the data: the rest are menus, a pivot's
-fields, a rule's settings, some tens at most.
+**The same mechanism elsewhere.** ExPivot's Filter… drew a `MudCheckBox` for each Item, and lists up to 10,000 (ADR-0061). With 2,000 Items it took 3.2 s to open on WebAssembly, and takes 0.5 s. No other part of a Blazor Wrapper draws a component for each value of the data: the rest are menus, a pivot's
+fields, a rule's settings, some tens at most. A Field List of 200 fields answers a tick in 0.12 s and opens Calculated Field… in 0.3 s; Format Cells opens in 0.1 s.
+
+**What a longer list showed** (the user asked, 2026-12-31, whether other places have the like). Every list whose length follows the data was timed at its cap, under every Chrome. Two more were slow, for causes of their own.
+
+*MudBlazor's stylesheet costs a run of `div`s the square of its length.* Filter… of 10,000 Items still took 27 s with the markup alone, 25 of them one calculation of the page's styles. The stylesheet has eight rules of the form `.mud-drawer… ~ div:not(.mud-main-content)`: of every `div` the browser asks whether a drawer stands
+anywhere before it among its siblings, and in a list of `div`s that is every row before it. With those rules taken off the page the list opened in 2 s. `MudCheckBoxMarkup`'s rows are now `section`s, which the rules do not ask about, and which look the same and are read the same. This is the browser's work, so it was the same on
+either hosting model. The built-in Chrome's rows are `label`s and never met it.
+
+*A tick drew the whole list again under Mantine and MUI.* Each tick made each row's checkbox anew. A row is now a component that React leaves alone while what it shows is the same.
+
+| | Before | After |
+|---|---|---|
+| ExPivot under MudBlazor, 10,000 Items, on WebAssembly: Filter… opens | 47 s | 1.9 s |
+| the same: one Item ticked | 2.0 s | 0.4 s |
+| ExGrid under Mantine, 1,000 values: one ticked | 0.14 to 0.16 s | 0.03 s |
+| ExGrid under MUI, 1,000 values: one ticked | 0.21 to 0.23 s | 0.03 to 0.04 s |
+| ExPivot under Mantine, 10,000 Items: one ticked | 1.2 to 1.4 s | 0.1 to 0.4 s |
+| ExPivot under MUI, 10,000 Items: one ticked | 1.5 to 1.9 s | 0.1 to 0.2 s |
+
+*Left as it is:* opening those lists under Mantine and MUI, 0.3 to 0.5 s for 1,000 values and 2 to 4 s for 10,000. Their checkboxes are styled by the Consumer's theme (`theme.components`), which markup of the Wrapper's own would no longer follow, and MudBlazor's have no such thing.
 
 **The guard.** Each Wrapper's layer-2 suite holds the markup to what `MudCheckBox` writes for the same parameters, ticked and clear, so a MudBlazor that changes its checkbox is a red by name and not a list that looks like the last version's. CI runs those suites at every MudBlazor version of the
-declared range (WR-10); 9.6.0, 9.9.0, 9.12.0 and 9.17.0, the newest, were run here. A second test in each holds that a longer list has no more components in it.
+declared range (WR-10); 9.6.0, 9.9.0, 9.12.0 and 9.17.0, the newest, were run here. A second test in each holds that a longer list has no more components in it, and a third that it puts no more `div`s side by side. In each Mantine and MUI Wrapper a test counts, through a theme's own style function, which rows a tick draws: the
+ticked one, and no other.
 
 *Option rejected: draw only the values in view.* It is no faster: a list cut to 20 values opened in the same 0.5 s. Tab and the browser's own search would not reach the values that are not drawn, and a scroll would show empty rows until .NET had drawn them, a round trip later on the Server host.
 

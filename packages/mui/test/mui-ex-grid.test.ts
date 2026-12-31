@@ -129,4 +129,22 @@ describe('MuiExGrid', () => {
             .toEqual(['small dense', 'small dense', 'medium', 'medium']);
         expect(() => muiSizeOf('huge' as never)).toThrow(RangeError);
     });
+
+    it('ADR-0451: a value ticked draws its own row again and no other, and a Consumer\'s theme still styles each', async () => {
+        const drawn: string[] = [];
+        const [trader] = columns;
+        if (trader === undefined) throw new Error('No column stands.');
+        const theme = createTheme({ cssVariables: true, components: { MuiFormControlLabel: { styleOverrides: { root: ({ ownerState }) => { if (typeof ownerState.label === 'string') drawn.push(ownerState.label); return {}; } } } } });
+        const { container } = render(createElement(MuiExGrid<Trade>, { columns: [{ ...trader, filterUi: 'valueList' }], rows, viewportHeight: 320, viewportWidth: 480 }), { wrapper: themed(theme) });
+        await settled();
+        const button = container.querySelector('.ex-header-cell > .ex-menu-button');
+        for (const type of ['mousedown', 'mouseup', 'click']) button?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+        await settled();
+        const box = [...container.querySelectorAll('.mui-ex-grid-filter-values input[type=checkbox]')].at(8);
+        if (!(box instanceof HTMLInputElement)) throw new Error('No value stands in the list.');
+        expect(new Set(drawn.filter(label => label.startsWith('Book-'))).size).toBe(rows.length);
+        drawn.length = 0;
+        await act(async () => { box.click(); await Promise.resolve(); });
+        expect([box.checked, [...new Set(drawn.filter(label => label.startsWith('Book-')))]]).toEqual([false, [box.labels?.[0]?.textContent.trim()]]);
+    });
 });

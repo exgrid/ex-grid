@@ -52,13 +52,13 @@
                                     : Own(MudExGridWords.SelectAll, View.Words.SelectAll))"
                          Dense="true" Size="Size.Small" Class="mud-ex-grid-filter-all"
                          UserAttributes="@Marked(ScriptSlotAttributes.FilterSelectAll, "")" />
-            @* MudCheckBox's own markup, without a component for each value (MudCheckBoxMarkup). *@
+            @* MudCheckBox's own markup, without a component for each value, in a section and not a div (MudCheckBoxMarkup). *@
             @for (var i = 0; i < list.Entries.Count; i++)
             {
                 var entry = list.Entries[i];
-                <div class="@(MudCheckBoxMarkup.Control + " mud-ex-grid-filter-value")">
+                <section class="@(MudCheckBoxMarkup.Control + " mud-ex-grid-filter-value")">
                     @MudCheckBoxMarkup.Of(entry.Checked, entry.Blank ? Own(MudExGridWords.BlankValue, entry.Text) : entry.Text, primary: false, ScriptSlotAttributes.FilterValue, i)
-                </div>
+                </section>
             }
         </div>
     }

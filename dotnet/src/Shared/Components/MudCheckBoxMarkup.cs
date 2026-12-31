@@ -19,11 +19,16 @@ internal static class MudCheckBoxMarkup
     private static readonly MarkupString Ticked = new(Icon + Icons.Material.Filled.CheckBox + "</svg>");
     private static readonly MarkupString Clear = new(Icon + Icons.Material.Filled.CheckBoxOutlineBlank + "</svg>");
 
-    /// <summary>The classes of the control's outermost element, a <c>div</c> the list writes itself, with its own class beside
-    /// them and the value's <c>@key</c> where the list moves: a key inside a fragment would key nothing.</summary>
+    /// <summary>
+    /// The classes of the control's outermost element, which the list writes itself, with its own class beside them and the
+    /// value's <c>@key</c> where the list moves: a key inside a fragment would key nothing. The component writes it as a
+    /// <c>div</c>. A list writes a <c>section</c>, which looks the same and, without a name, is read the same: MudBlazor's stylesheet asks of
+    /// every <c>div</c> whether a drawer stands anywhere before it among its siblings (<c>.mud-drawer… ~ div:not(.mud-main-content)</c>),
+    /// so a run of <c>div</c>s costs the browser the square of its length: 10,000 Items took it 25 s (ADR-0451).
+    /// </summary>
     internal const string Control = "mud-input-control mud-input-control-boolean-input";
 
-    /// <summary>What stands in that <c>div</c> for one value: <c>MudCheckBox</c> with <c>Dense</c>, <c>Size.Small</c>, this value, label and colour.</summary>
+    /// <summary>What stands in that element for one value: <c>MudCheckBox</c> with <c>Dense</c>, <c>Size.Small</c>, this value, label and colour.</summary>
     /// <param name="ticked">Whether it is ticked.</param>
     /// <param name="label">The value's words.</param>
     /// <param name="primary">Whether it is drawn in <c>Color.Primary</c>, or else in the default colour.</param>

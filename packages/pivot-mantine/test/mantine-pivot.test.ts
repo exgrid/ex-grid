@@ -4,7 +4,7 @@
 import { createElement, useState, type ReactNode } from 'react';
 import { act, cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MantineProvider } from '@mantine/core';
+import { Checkbox, MantineProvider, createTheme } from '@mantine/core';
 import { RecordPivotSource, createPivotLayout, pivotRecordField } from '@ex-grid/pivot-engine';
 import { showDetails } from '../../pivot-react/test/pivot-slot-contract';
 import { MantinePivot, MantinePivotFieldList, type MantinePivotProps } from '../src/index';
@@ -113,5 +113,22 @@ describe('MantinePivot', () => {
         expect(paper?.classList.contains('aside')).toBe(true);
         expect(paper?.querySelector('.mantine-ex-pivot-pane')).not.toBeNull();
         expect(container.querySelectorAll('.mantine-ex-pivot-pane')).toHaveLength(1);
+    });
+
+    it('ADR-0451: an Item ticked in Filter… draws its own row again and no other, and a Consumer\'s theme still styles each', async () => {
+        const drawn: string[] = [];
+        const items = (): string[] => [...new Set(drawn)].filter(label => trades.some(trade => trade.region === label));
+        const theme = createTheme({ components: { Checkbox: Checkbox.extend({ styles: (_theme, props) => { if (typeof props.label === 'string') drawn.push(props.label); return {}; } }) } });
+        const { container } = render(createElement(MantinePivot, {
+            source: new RecordPivotSource(trades, fields), layout: createPivotLayout({ filters: ['Region'], values: ['Amount'] }), slicing, locale: 'en-US', viewportWidth: 600, viewportHeight: 320, showFieldList: false,
+        }), { wrapper: ({ children }) => createElement(MantineProvider, { theme }, children) });
+        await settled();
+        await act(async () => { within(container).getByRole('button', { name: 'Filter Region' }).click(); await Promise.resolve(); });
+        await settled();
+        const box = within(container).getByRole<HTMLInputElement>('checkbox', { name: 'US' });
+        expect(items()).toEqual(['EU', 'US']);
+        drawn.length = 0;
+        await act(async () => { box.click(); await Promise.resolve(); });
+        expect([box.checked, items()]).toEqual([false, ['US']]);
     });
 });
