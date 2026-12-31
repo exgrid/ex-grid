@@ -40,23 +40,27 @@
                       UserAttributes="@Marked(ScriptSlotAttributes.FilterSearch, "", ScriptSlotAttributes.FilterFocus, "first search")" />
         @if (list.AddOffered)
         {
-            <MudCheckBox T="bool" Value="list.AddToCurrent" Label="@Own(MudExGridWords.AddToFilter, View.Words.AddToCurrent)"
-                         Dense="true" Size="Size.Small" Class="mud-ex-grid-filter-add"
-                         UserAttributes="@Marked(ScriptSlotAttributes.FilterAddToCurrent, "")" />
+            @MudDrawnCheckBox.Of(list.AddToCurrent, Own(MudExGridWords.AddToFilter, View.Words.AddToCurrent), Color.Default,
+                "mud-ex-grid-filter-add", Marked(ScriptSlotAttributes.FilterAddToCurrent, ""))
         }
         <div class="mud-ex-grid-filter-values ex-value-list" @attributes="@Marked(ScriptSlotAttributes.FilterValues, "")">
             @* "(Select All)" over the values shown, with Excel's mixed state (ADR-0009). *@
-            <MudCheckBox T="bool?" TriState="true" Value="@AllValue(list.SelectAll)"
-                         Label="@(list.Search.Length > 0
-                                    ? Own(MudExGridWords.SelectAllSearchResults, View.Words.SelectAllSearchResults)
-                                    : Own(MudExGridWords.SelectAll, View.Words.SelectAll))"
-                         Dense="true" Size="Size.Small" Class="mud-ex-grid-filter-all"
-                         UserAttributes="@Marked(ScriptSlotAttributes.FilterSelectAll, "")" />
-            @* MudCheckBox's own markup, without a component for each value, in a section and not a div (MudCheckBoxMarkup). *@
+            @MudDrawnCheckBox.Of(AllValue(list.SelectAll),
+                list.Search.Length > 0
+                    ? Own(MudExGridWords.SelectAllSearchResults, View.Words.SelectAllSearchResults)
+                    : Own(MudExGridWords.SelectAll, View.Words.SelectAll),
+                Color.Default, "mud-ex-grid-filter-all", Marked(ScriptSlotAttributes.FilterSelectAll, ""))
+            @* MudCheckBox's own markup, without a component for each value, in a section and not a div (MudCheckBoxMarkup).
+               Each is keyed by its value, so a search moves the boxes with their values: a box kept for the value that takes
+               its place would keep a press made before the list was drawn again (ADR-0410). Two values can read the same,
+               and are told apart by their order. *@
+            @{ var alike = new Dictionary<(string Text, bool Blank), int>(); }
             @for (var i = 0; i < list.Entries.Count; i++)
             {
                 var entry = list.Entries[i];
-                <section class="@(MudCheckBoxMarkup.Control + " mud-ex-grid-filter-value")">
+                var before = alike.GetValueOrDefault((entry.Text, entry.Blank));
+                alike[(entry.Text, entry.Blank)] = before + 1;
+                <section @key="(entry.Text, entry.Blank, before)" class="@(MudCheckBoxMarkup.Control + " mud-ex-grid-filter-value")">
                     @MudCheckBoxMarkup.Of(entry.Checked, entry.Blank ? Own(MudExGridWords.BlankValue, entry.Text) : entry.Text, primary: false, ScriptSlotAttributes.FilterValue, i)
                 </section>
             }

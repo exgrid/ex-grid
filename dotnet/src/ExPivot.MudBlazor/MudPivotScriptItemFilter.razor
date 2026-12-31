@@ -32,9 +32,7 @@
         {
             @if (View.Items.Count > 0)
             {
-                <MudCheckBox T="bool?" TriState="true" Value="View.AllTicked" Label="@View.SelectAllLabel" Dense="true" Size="Size.Small"
-                             Color="Color.Primary" Class="mud-ex-pivot-select-all"
-                             UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.All, "")" />
+                @MudDrawnCheckBox.Of(View.AllTicked, View.SelectAllLabel, Color.Primary, "mud-ex-pivot-select-all", PivotSlotMarkup.Marked(PivotScriptSlotAttributes.All, ""))
             }
             @* MudCheckBox's own markup, without a component for each Item, in a section and not a div (MudCheckBoxMarkup). *@
             @for (var i = 0; i < View.Items.Count; i++)

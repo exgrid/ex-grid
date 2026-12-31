@@ -29,10 +29,10 @@ public class MudCheckBoxMarkupTests : BunitContext
     [InlineData(false)]
     public void ADR0451_an_Items_checkbox_is_written_as_MudCheckBox_writes_it(bool ticked)
     {
-        var drawn = Panel(new PivotItemChoiceView("a", "Rates & Credit <1>", ticked)).Find(".mud-ex-pivot-item");
+        var drawn = Panel(new PivotItemChoiceView("a", "Rates &amp; <b>Credit</b>", ticked)).Find(".mud-ex-pivot-item");
         var component = Render<MudCheckBox<bool>>(ps => ps
             .Add(p => p.Value, ticked)
-            .Add(p => p.Label, "Rates & Credit <1>")
+            .Add(p => p.Label, "Rates &amp; <b>Credit</b>")
             .Add(p => p.Dense, true)
             .Add(p => p.Size, Size.Small)
             .Add(p => p.Color, Color.Primary)
@@ -40,6 +40,30 @@ public class MudCheckBoxMarkupTests : BunitContext
             .Add(p => p.UserAttributes, new Dictionary<string, object?> { [PivotScriptSlotAttributes.Item] = 0 }));
 
         Assert.Equal(MarkupShape.Of(component.Find(".mud-ex-pivot-item"), named: "section"), MarkupShape.Of(drawn));
+    }
+
+    [Fact] // ADR-0410: a press names an Item by its place, so each row's mark, words and tick are one Item's
+    public void ADR0410_each_row_is_marked_worded_and_ticked_for_its_own_Item()
+    {
+        var rows = Panel(new("a", "Rates", true), new("b", "Credit", false), new("c", "FX", true)).FindAll(".mud-ex-pivot-item");
+
+        Assert.Equal(["0 Rates True", "1 Credit False", "2 FX True"], rows.Select(row =>
+        {
+            var box = row.QuerySelector("input")!;
+            Assert.Equal(box.HasAttribute("checked"), row.QuerySelector(".mud-checkbox-true") is not null);
+            return $"{box.GetAttribute(PivotScriptSlotAttributes.Item)} {row.TextContent.Trim()} {box.HasAttribute("checked")}";
+        }));
+    }
+
+    [Fact] // ADR-0410 section 2: (Select All)'s change is the script's to hear, and it is ticked as the view says, never by itself
+    public void ADR0410_Select_All_pressed_is_drawn_as_the_view_says_until_the_view_says_otherwise()
+    {
+        var panel = Panel(new("a", "Rates", true), new("b", "Credit", false));
+        Assert.Contains("mud-checkbox-null", panel.Find(".mud-ex-pivot-select-all input").ParentElement!.ClassName);
+
+        panel.Find(".mud-ex-pivot-select-all input").Change(true);
+
+        Assert.Contains("mud-checkbox-null", panel.Find(".mud-ex-pivot-select-all input").ParentElement!.ClassName);
     }
 
     [Fact] // ADR-0451 / ADR-0003: an Item of the list is markup, and a longer list holds no more components

@@ -98,6 +98,10 @@ const formatsView = (operand: string): PivotConditionalFormatsView => ({
     ] }],
 });
 
+/** What each checkbox the contents hold says. */
+const boxesOf = (contents: HTMLElement): readonly (boolean | 'mixed')[] =>
+    [...contents.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(box => (box.indeterminate ? 'mixed' : box.checked));
+
 describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2: the toolbar\'s presses run its callbacks, and its controls and anchors are handed in by name and back as it goes', () => {
         const dotnet = new FakeDotNet();
@@ -208,9 +212,11 @@ describe('ExPivot\'s Razor slots', () => {
         });
         const contents = rendered(
             '<div data-ex-pivot-text="search" data-ex-pivot-first=""><input type="search"></div>'
-            + '<input type="checkbox" data-ex-pivot-all=""><input type="checkbox" data-ex-pivot-item="0" checked><input type="checkbox" data-ex-pivot-item="1">'
+            + '<input type="checkbox" data-ex-pivot-all=""><input type="checkbox" data-ex-pivot-item="0"><input type="checkbox" data-ex-pivot-item="1" checked>'
             + '<button data-ex-pivot-press="ok">OK</button><button data-ex-pivot-press="cancel">Cancel</button>', 1);
         withDotnet.rendered(1, 1, contents);
+        // Left by a press at what .NET, whose data for them did not change, would not write again: they say what the view says.
+        expect(boxesOf(contents)).toEqual(['mixed', true, false]);
         const search = contents.querySelector('input[type="search"]');
         if (!(search instanceof HTMLInputElement)) throw new Error('No search.');
         expect(focused).toEqual([search]);
@@ -336,9 +342,10 @@ describe('ExPivot\'s Razor slots', () => {
         mountOf(slots, 'group')(slotted(), panel);
         const contents = rendered(
             '<input type="date" data-ex-pivot-first data-ex-pivot-text="start"><input type="date" data-ex-pivot-text="end">'
-            + '<label data-ex-pivot-item="0"><input type="checkbox"></label><label data-ex-pivot-item="1"><input type="checkbox" checked></label>'
+            + '<label data-ex-pivot-item="0"><input type="checkbox" checked></label><label data-ex-pivot-item="1"><input type="checkbox"></label>'
             + '<input data-ex-pivot-text="days" value="1"><button data-ex-pivot-press="ok">OK</button>', 1);
         slots.rendered(1, 1, contents);
+        expect(boxesOf(contents)).toEqual([false, true]);
         const box = (name: string): HTMLInputElement => {
             const found = contents.querySelector<HTMLInputElement>(`[data-ex-pivot-text="${name}"]`);
             if (found === null) throw new Error(`No box '${name}'.`);
@@ -410,8 +417,9 @@ describe('ExPivot\'s Razor slots', () => {
         mountOf(slots, 'conditionalFormats')(slotted(), panel);
         const contents = rendered('<button data-ex-pivot-press="rule-1" data-ex-pivot-first>r</button><button data-ex-pivot-press="new">n</button>'
             + '<select data-ex-pivot-choice="rule-1-comparison"><option value="greaterThan"></option><option value="equals"></option></select>'
-            + '<input data-ex-pivot-text="rule-1-operand"><input type="color" data-ex-pivot-text="rule-1-fill"><input type="checkbox" data-ex-pivot-item="0" checked>', 1);
+            + '<input data-ex-pivot-text="rule-1-operand"><input type="color" data-ex-pivot-text="rule-1-fill"><input type="checkbox" data-ex-pivot-item="0">', 1);
         slots.rendered(1, 1, contents);
+        expect(boxesOf(contents)).toEqual([true]);
         for (const button of contents.querySelectorAll('button')) button.click();
         const select = contents.querySelector('select');
         const [operand, fill, bold] = contents.querySelectorAll('input');
@@ -529,13 +537,14 @@ describe('ExPivot\'s Razor slots', () => {
         mountOf(slots, 'fieldList')(slotted(), list);
         const contents = rendered(
             '<button data-ex-pivot-press="close">Hide</button><div data-ex-pivot-text="search" data-ex-pivot-control="search"><input></div>'
-            + '<div data-ex-pivot-fields=""><button data-ex-pivot-press=\'folder:["Where"]\' class="folder">Where</button><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" checked data-ex-pivot-control="field:Region"></div></div>'
+            + '<div data-ex-pivot-fields=""><button data-ex-pivot-press=\'folder:["Where"]\' class="folder">Where</button><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" data-ex-pivot-control="field:Region"></div></div>'
             + '<div data-ex-pivot-area="rows">'
             + '<div data-ex-pivot-entry="entry:rows:0" draggable="true"><button data-ex-pivot-press="entry:rows:0" data-ex-pivot-control="entry:rows:0">Region</button><span data-ex-pivot-anchor="entry:rows:0"></span></div>'
             + '<div data-ex-pivot-entry="entry:rows:1" draggable="true"><button data-ex-pivot-press="entry:rows:1" data-ex-pivot-control="entry:rows:1">Desk</button><span data-ex-pivot-anchor="entry:rows:1"><input type="checkbox" class="placed"></span></div>'
             + '</div><div data-ex-pivot-area="values"><div data-ex-pivot-entry="entry:values:0" draggable="true"><button data-ex-pivot-press="entry:values:0">Sum</button><span data-ex-pivot-anchor="entry:values:0"></span></div></div>'
-            + '<span data-ex-pivot-defer=""><input type="checkbox"></span><button data-ex-pivot-press="update">Update</button>', 1);
+            + '<span data-ex-pivot-defer=""><input type="checkbox" checked></span><button data-ex-pivot-press="update">Update</button>', 1);
         slots.rendered(1, 1, contents);
+        expect(boxesOf(contents)).toEqual([true, false, false]);
         const at = (selector: string): HTMLElement => {
             const found = contents.querySelector<HTMLElement>(selector);
             if (found === null) throw new Error(`No ${selector}.`);

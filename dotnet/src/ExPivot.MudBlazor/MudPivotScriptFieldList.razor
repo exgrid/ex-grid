@@ -2,6 +2,7 @@
    This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
    namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
 @using Microsoft.AspNetCore.Components
+@using global::ExGrid.MudBlazor
 @using global::ExPivot.Chrome
 @using global::MudBlazor
 @* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
@@ -45,8 +46,7 @@
                 {
                     <div @key="field.Name" role="listitem" aria-level="@row.Level" draggable="true" class="@(field.Dragging ? "mud-ex-pivot-field mud-ex-pivot-dragging" : "mud-ex-pivot-field")"
                          @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Field, field.Name)">
-                        <MudCheckBox T="bool" Value="field.Placed" Label="@field.Caption" Dense="true" Size="Size.Small" Color="Color.Primary"
-                                     Class="mud-ex-pivot-field-check" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Control, field.Key)" />
+                        @MudDrawnCheckBox.Of(field.Placed, field.Caption, Color.Primary, "mud-ex-pivot-field-check", PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Control, field.Key))
                         @if (field.Filtered)
                         {
                             <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" Color="Color.Primary" Class="mud-ex-pivot-filtered-mark" aria-hidden="true" />
@@ -112,8 +112,7 @@
             }
         </div>
         <div class="mud-ex-pivot-defer">
-            <MudCheckBox T="bool" Value="View.Deferred" Label="@View.DeferLabel" Dense="true" Size="Size.Small" Color="Color.Primary"
-                         Class="mud-ex-pivot-defer-check" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Defer, "")" />
+            @MudDrawnCheckBox.Of(View.Deferred, View.DeferLabel, Color.Primary, "mud-ex-pivot-defer-check", PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Defer, ""))
             <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" Class="mud-ex-pivot-update"
                        UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, "update").With("aria-disabled", View.CanUpdate ? null : "true")">@View.UpdateLabel</MudButton>
         </div>

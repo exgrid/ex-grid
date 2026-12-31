@@ -2,6 +2,7 @@
    This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
    namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
 @using Microsoft.AspNetCore.Components
+@using global::ExGrid.MudBlazor
 @using global::ExPivot.Chrome
 @using global::MudBlazor
 @* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
@@ -23,8 +24,7 @@
             @for (var i = 0; i < View.Units.Count; i++)
             {
                 var unit = View.Units[i];
-                <MudCheckBox @key="i" T="bool" Value="unit.Chosen" Label="@unit.Label" Dense="true" Size="Size.Small" Color="Color.Primary"
-                             Class="mud-ex-pivot-group-unit" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Item, i)" />
+                @MudDrawnCheckBox.Of(unit.Chosen, unit.Label, Color.Primary, "mud-ex-pivot-group-unit", PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Item, i))
             }
         </div>
         @Number(View.DaysLabel, View.Days, "days", disabled: !View.DaysEnabled)

@@ -750,6 +750,38 @@ ticked one, and no other.
 
 *Option rejected: give `settled` more time, or open a column of few values in the test.* The wait was right: a list that takes ten seconds to stand is what a user on a slow machine meets.
 
+## A value shown clear that was ticked, 2026-12-31
+
+The user asked of the section above whether anything in it passes by mistake, and named the worst kind: a screen that works
+and shows another value, or a press that lands on another row. The new tests were run against the product broken on purpose,
+and the lists were driven at random at machine speed, on every Chrome, each row's box and mark compared with an account
+kept apart from the product, and the filter applied compared with the values ticked.
+
+**One test passed that should not have.** The label the markup was compared with, `Rates & Credit <1>`, holds nothing a
+browser reads as markup, so a label written unescaped was green. It is `Rates &amp; <b>Credit</b>` now. Thirteen ways of
+breaking the lists are each red by name.
+
+**Three defects were in the product**, the first two under MudBlazor alone, since the Razor Chrome (ADR-0410):
+
+1. *ExGrid's filter panel, on the Server host.* A search typed and a value pressed within the round trip: the right value was
+   unticked, and the value that came to stand in its place was shown clear as well, though it was ticked. Applied, the
+   filter kept a value the list said was out. The rows were not keyed.
+2. *Both products, on a circuit too slow for each change.* With more than ten changes waiting, a box pressed and then put
+   back by "(Select All)" stayed as the press had left it, and "(Select All)" could stand clear over a list with every value
+   ticked.
+3. *ExPivot's built-in Filter….* "(Select All)" was drawn clear, as for none, while some Items were ticked and some not. It is
+   drawn mixed now, as in Excel, in the grid's list and in every Wrapper.
+
+The markup of the section above had mended the mark drawn in the first, and not the box under it, which a screen reader
+reads and the next press starts from: that press did nothing. ADR-0410 section 2's note of this date says what holds now. The
+other lists with a checkbox, ExPivot's Field List, Group… and Conditional Formatting…, are under the same rule. The built-in
+panels, Mantine and MUI draw in the task of the press: but for the third, 1,308 inputs on them showed no difference, nor did
+276 on MudBlazor in WebAssembly.
+
+**The guard.** Layer 3 holds the first two on both Blazor hosts, with the host's answers held back and not by timing
+(`script-grid-chrome.spec.mjs`, `script-pivot.spec.mjs`): red on main's Server host, and on the section above's. Layer 2 holds
+the rule for every such part, and the third.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

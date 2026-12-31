@@ -374,6 +374,8 @@ class ItemFilterPanel implements PivotPanel {
             const document = this.element.ownerDocument;
             if (view.items.length > 0) {
                 this.#selectAll.box.checked = view.allTicked === true;
+                // Some ticked and some not, as Excel's and the grid's own list say it: clear would say that none is.
+                this.#selectAll.box.indeterminate = view.allTicked === undefined;
                 parts.push(this.#selectAll.row);
             }
             // An Item keeps its row while it is listed, so the one with the keyboard keeps it.
