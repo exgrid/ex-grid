@@ -116,18 +116,25 @@ test('ADR-0410 / spine rule 6: a value pressed on a list the search has not yet 
     expect(await unticked()).toEqual([]);
     const all = await values.count();
 
+    // The value the press lands on, told by the press: read before it or after it, the row could be another's by then.
+    const landed = await grid(page).evaluateHandle(root => {
+        const texts = [];
+        root.addEventListener('click', event => { texts.push(event.target.closest('.mud-ex-grid-filter-value').textContent.trim()); }, { capture: true, once: true });
+        return texts;
+    });
+
     // Pressed while the host's answer to the search is held back, so on Server the list is still the whole one.
     await holdAnswers(true);
-    let pressed;
     try {
         await page.keyboard.type('8');
-        pressed = (await values.nth(3).textContent()).trim();
         await values.nth(3).click();
     } finally {
         await holdAnswers(false);
     }
     await settled(grid(page));
     await circuitQuiet();
+    const [pressed] = await landed.jsonValue();
+    expect(typeof pressed).toBe('string');
     const listed = (await values.allTextContents()).map(text => text.trim());
     expect(listed.length).toBeLessThan(all);
     expect(await unticked()).toEqual(listed.includes(pressed) ? [clear(pressed)] : []);
