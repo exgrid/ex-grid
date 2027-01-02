@@ -1,4 +1,4 @@
-import { test, expect, circuitQuiet, settled, setRoundTrip } from './fixtures.mjs';
+import { test, expect, circuitQuiet, holdAnswers, settled, setRoundTrip } from './fixtures.mjs';
 import { activeDescendant, expectKeyboardOn } from './keyboard.mjs';
 
 // A Chrome written in Razor over the Script Core (ADR-0410), on /script-grid-mud, on both Blazor hosts:
@@ -99,6 +99,63 @@ test('ADR-0410: the filter panel is MudBlazor\'s, and what is typed and chosen i
     await circuitQuiet();
     await expect(grid(page).locator('.ex-popover')).toHaveCount(0);
     expect(await numbers()).toEqual(before.filter(value => value > threshold));
+});
+
+test('ADR-0410 / spine rule 6: a value pressed on a list the search has not yet narrowed is the one pressed, and the value drawn in its place is told and pressed as it stands @blazor', async ({ page }) => {
+    await settled(grid(page));
+    await cell(page, 0, 0).click({ force: true });
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.keyboard.press('e');
+    await settled(grid(page));
+    const values = grid(page).locator('.ex-popover .mud-ex-grid-filter-value');
+    // The values whose box, or whose mark as drawn, says they are not ticked.
+    const unticked = () => values.evaluateAll(rows => rows
+        .filter(row => !row.querySelector('input').checked || row.querySelector('.mud-checkbox-true') === null)
+        .map(row => `${row.textContent.trim()}, box ${row.querySelector('input').checked}, drawn ${row.querySelector('.mud-checkbox-true') !== null}`));
+    const clear = value => `${value}, box false, drawn false`;
+    expect(await unticked()).toEqual([]);
+    const all = await values.count();
+
+    // The value the press lands on, told by the press: read before it or after it, the row could be another's by then.
+    const landed = await grid(page).evaluateHandle(root => {
+        const texts = [];
+        root.addEventListener('click', event => { texts.push(event.target.closest('.mud-ex-grid-filter-value').textContent.trim()); }, { capture: true, once: true });
+        return texts;
+    });
+
+    // Pressed while the host's answer to the search is held back, so on Server the list is still the whole one.
+    await holdAnswers(true);
+    try {
+        await page.keyboard.type('8');
+        await values.nth(3).click();
+    } finally {
+        await holdAnswers(false);
+    }
+    await settled(grid(page));
+    await circuitQuiet();
+    const [pressed] = await landed.jsonValue();
+    expect(typeof pressed).toBe('string');
+    const listed = (await values.allTextContents()).map(text => text.trim());
+    expect(listed.length).toBeLessThan(all);
+    expect(await unticked()).toEqual(listed.includes(pressed) ? [clear(pressed)] : []);
+
+    // The value that now stands where the press was made: it reads ticked, and one press unticks it.
+    const place = listed[3] === pressed ? 4 : 3;
+    const next = listed[place];
+    await values.nth(place).click();
+    await settled(grid(page));
+    await circuitQuiet();
+    expect(await unticked()).toEqual(listed.filter(value => value === pressed || value === next).map(clear));
+
+    // The whole list again, and the filter applied: the two values pressed are out, and no other.
+    await grid(page).locator('.ex-popover [data-ex-filter-search]').fill('');
+    await settled(grid(page));
+    await circuitQuiet();
+    expect((await unticked()).toSorted()).toEqual([pressed, next].toSorted().map(clear));
+    await grid(page).locator('.ex-popover .mud-ex-grid-filter-apply').click();
+    await settled(grid(page));
+    await circuitQuiet();
+    await expect(grid(page).locator('[aria-rowcount]')).toHaveAttribute('aria-rowcount', String(all - 2 + 1));
 });
 
 test('ADR-0410 / ADR-0055: Ctrl+F opens MudBlazor\'s find panel, and a text typed and entered at machine speed over a slow circuit is what the source finds @blazor', async ({ page }) => {

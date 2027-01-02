@@ -6,7 +6,7 @@
 // Menu, Popover, Modal and Combobox, which position and dismiss themselves, are not used; a select is Mantine's
 // NativeSelect, whose list is the browser's and opens no popup of the page's own.
 
-import { createElement, useContext, useId, useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { createElement, memo, useContext, useId, useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, Textarea, UnstyledButton, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
@@ -26,6 +26,9 @@ const claimsNothing = { 'data-ex-claims': '' } as const;
 
 /** One of the Field List's four areas, as the pivot names it. */
 type PivotArea = Parameters<PivotFieldListSlotContext['area']>[0];
+
+/** An Item of a field, as the pivot names it. */
+type PivotItem = Parameters<PivotItemFilterSlotContext['setTicked']>[0];
 
 /** A menu, a placed field's or the Layout menu: one of Mantine's subtle buttons per command, as its Menu draws an
  * item, a choice marked while it is the current one, and a group's heading where one starts. */
@@ -306,6 +309,14 @@ function MantineValueFieldSettings({ context }: { readonly context: PivotValueFi
         panelActions(context, size));
 }
 
+/** One Item of Filter…'s list: its checkbox, drawn again only when what it shows changes. A tick redraws its own row and
+ * not the list, which cost 1.4 s for each tick in a list of 10,000 (ADR-0451). */
+const MantineItem = memo(({ context, item, label, ticked, size }: {
+    readonly context: PivotItemFilterSlotContext; readonly item: PivotItem; readonly label: string; readonly ticked: boolean; readonly size: MantineSize;
+}): ReactElement => createElement(Checkbox, {
+    size, label, checked: ticked, ...claimsNothing, onChange: event => { context.setTicked(item, event.currentTarget.checked); },
+}));
+
 /** Filter…: the search, which takes the keyboard, (Select All) and each Item ticked while shown, why they cannot be
  * listed or that they are on their way, the note under them, and the pivot's refusal. */
 function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotContext }): ReactElement {
@@ -321,10 +332,7 @@ function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotC
                     onChange: event => { context.setAll(event.currentTarget.checked); },
                 }),
                 // Keyed by position: the pivot's list is the order the Items stand in.
-                ...view.items.map((item, at) => createElement(Checkbox, {
-                    key: at, size, label: item.label, checked: item.ticked, ...claimsNothing,
-                    onChange: event => { context.setTicked(item.key, event.currentTarget.checked); },
-                })),
+                ...view.items.map((item, at) => createElement(MantineItem, { key: at, context, item: item.key, label: item.label, ticked: item.ticked, size })),
                 view.note === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.note));
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(TextInput, {

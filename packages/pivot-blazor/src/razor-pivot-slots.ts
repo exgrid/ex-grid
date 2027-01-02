@@ -304,6 +304,7 @@ const groupKind: RazorSlotKind<PivotGroupSlotContext, PivotGroupView, PanelOpens
         };
     },
     subscribe: (panel, again) => panel.subscribe(again),
+    ticks: view => ({ [pivotSlotAttributes.item]: index => drawnAt(view.units, index, 'unit').chosen }),
     wire: (contents, panel, answered, drawn, later) => wirePanel(contents, panel, answered, later, {
         text: (name, value) => {
             if (name === 'start') panel.setStart(value);
@@ -380,8 +381,9 @@ function formatTexts(view: PivotConditionalFormatsView): PanelOpens {
         : control.kind === 'colour' ? [[control.id, control.value.toLowerCase()]] : [])));
 }
 
-function formatChecks(view: PivotConditionalFormatsView): readonly string[] {
-    return view.rows.flatMap(row => row.controls).filter(control => control.kind === 'check').map(control => control.id);
+// The rule's checkboxes, in the order their marks number them.
+function formatChecks(view: PivotConditionalFormatsView): readonly { readonly id: string; readonly value: boolean }[] {
+    return view.rows.flatMap(row => row.controls).filter(control => control.kind === 'check');
 }
 
 /** Conditional Formatting…'s kind (ADR-0913): the rules and the selected one's controls as data, each control by its id; the
@@ -392,7 +394,7 @@ const conditionalFormatsKind: RazorSlotKind<PivotConditionalFormatsSlotContext, 
     data: (panel, before) => {
         const view = panel.view();
         const opens = { ...formatTexts(view), ...before };
-        const checks = formatChecks(view);
+        const checks = formatChecks(view).map(control => control.id);
         return {
             json: JSON.stringify({
                 title: view.title, rulesLabel: view.rulesLabel, rules: view.rules, none: view.none, commands: view.commands,
@@ -413,9 +415,10 @@ const conditionalFormatsKind: RazorSlotKind<PivotConditionalFormatsSlotContext, 
         };
     },
     subscribe: (panel, again) => panel.subscribe(again),
+    ticks: view => ({ [pivotSlotAttributes.item]: index => drawnAt(formatChecks(view), index, 'checkbox').value }),
     wire: (contents, panel, answered, drawn, later) => {
         const view = drawn();
-        const checks = formatChecks(view);
+        const checks = formatChecks(view).map(control => control.id);
         return wirePanel(contents, panel, answered, later, {
             presses: {
                 ...Object.fromEntries(view.commands.map(command => [command.id, () => { panel.press(command.id); }])),
@@ -505,6 +508,10 @@ const itemFilterKind: RazorSlotKind<PivotItemFilterSlotContext, PivotItemFilterV
         };
     },
     subscribe: (panel, again) => panel.subscribe(again),
+    ticks: view => ({
+        [pivotSlotAttributes.item]: index => drawnAt(view.items, index, 'Item').ticked,
+        [pivotSlotAttributes.all]: () => view.allTicked,
+    }),
     wire: (contents, panel, answered, drawn, later) => wirePanel(contents, panel, answered, later, {
         text: (name, value) => {
             if (name === 'search') panel.setSearch(value);
@@ -560,6 +567,14 @@ const fieldListKind: RazorSlotKind<PivotFieldListSlotContext, PivotFieldListView
         };
     },
     subscribe: (list, again) => list.subscribe(again),
+    ticks: view => ({
+        [pivotSlotAttributes.field]: name => {
+            const field = view.fields.find(each => each.name === name);
+            if (field === undefined) throw new RangeError(`The Field List's field is marked ${pivotSlotAttributes.field}="${name}", which names no field it was drawn with.`);
+            return field.placed;
+        },
+        [pivotSlotAttributes.defer]: () => view.defer.ticked,
+    }),
     wire: (contents, list, _answered, drawn, later) => wireFieldList(contents, list, drawn, later),
 };
 
@@ -1040,6 +1055,13 @@ function indexOf(value: string, count: number, what: string): number {
     const index = Number(value);
     if (value === '' || !Number.isSafeInteger(index) || index < 0 || index >= count) throw new RangeError(`'${value}' names no ${what} of the ${String(count)} the panel offers.`);
     return index;
+}
+
+/** The one of `drawn`, what the contents show, that a checkbox marked with its index was drawn for. */
+function drawnAt<T>(drawn: readonly T[], index: string, what: string): T {
+    const found = drawn[indexOf(index, drawn.length, what)];
+    if (found === undefined) throw new Error(`Internal: ${what} ${index} is among the ${String(drawn.length)} drawn, and is none.`);
+    return found;
 }
 
 /** What a panel's controls do: each is the panel's own, and a panel without one refuses a control marked for it. */

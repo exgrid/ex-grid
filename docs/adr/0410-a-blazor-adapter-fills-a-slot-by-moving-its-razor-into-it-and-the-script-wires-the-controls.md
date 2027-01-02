@@ -98,6 +98,26 @@ element they are drawn in carries (`data-ex-version`): the value the user saw, t
 moved since. A text field is drawn with no value bound to the view, which arrives a round trip behind
 the typing (SRV-7); a value field is given the operand it opens with, and nothing after.
 
+*Note of 2026-12-31, as a value was found shown clear that was ticked (ADR-0451):* a press ticks the browser's own
+box at once, a round trip before .NET draws it, so the box is not what .NET last wrote. Two things made it stay wrong
+once everything was drawn. A search typed and a value pressed before the list was narrowed: Blazor kept that value's box
+for the value drawn in its place, tick and all. And several changes drawn at once, which is what a circuit does once ten
+drawings wait for the browser's word: a box pressed, and put back by "(Select All)", is to .NET as it was, and nothing is
+written. So:
+
+- **A list whose rows can change is keyed by what each row stands for** (`@key`), never left to its place. Two values that
+  read alike are told apart by their order.
+- **A slot's kind names the checkboxes its contents draw from the data** (`RazorSlotKind.ticks`), and once the contents
+  drawn from the data last sent stand, each box is given the tick those data say, "some of them" (`indeterminate`)
+  included. Not before: on older contents a press is on its way that the box already shows. It is the rule the panels' text
+  fields have.
+- **A component that ticks itself is not used for one.** `MudCheckBox` hears the change in .NET as well, which the
+  script cannot keep from it (Blazor listens on the document, before anything inside), and draws its own answer; it stays
+  so where the next `Value` is the one it had. The Wrappers draw it as `MudDrawnCheckBox`, which is ticked as its `Value`
+  says and nothing else.
+
+What a press means is as it was: the value the row said, to the other state than the one its box was in.
+
 ### 3. What crosses the circuit
 
 - **To .NET:** the slot's context as data: words, commands' ids and whether each is enabled, the column,

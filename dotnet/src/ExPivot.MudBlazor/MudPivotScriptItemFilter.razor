@@ -2,6 +2,7 @@
    This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
    namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
 @using Microsoft.AspNetCore.Components
+@using global::ExGrid.MudBlazor
 @using global::ExPivot.Chrome
 @using global::MudBlazor
 @* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
@@ -9,7 +10,7 @@
    may change in any version. *@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 @* Filter… when the Script Core draws the pivot (ADR-0410): MudPivotItemFilter's look, a MudTextField that narrows
-   the list, (Select All) as a tri-state MudCheckBox, a MudCheckBox per Item, and Cancel / OK, each marked for the
+   the list, (Select All) as a tri-state MudCheckBox, a checkbox in MudCheckBox's markup per Item, and Cancel / OK, each marked for the
    adapter's script, which hands every change to the pivot in the browser. The search opens with the text the
    script sends as it is mounted and is never written by a render after, which arrives a round trip behind the
    typing (SRV-7). A first listing on its way is a MudProgressLinear; while newer Items are on their way the list
@@ -31,15 +32,15 @@
         {
             @if (View.Items.Count > 0)
             {
-                <MudCheckBox T="bool?" TriState="true" Value="View.AllTicked" Label="@View.SelectAllLabel" Dense="true" Size="Size.Small"
-                             Color="Color.Primary" Class="mud-ex-pivot-select-all"
-                             UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.All, "")" />
+                @MudDrawnCheckBox.Of(View.AllTicked, View.SelectAllLabel, Color.Primary, "mud-ex-pivot-select-all", PivotSlotMarkup.Marked(PivotScriptSlotAttributes.All, ""))
             }
+            @* MudCheckBox's own markup, without a component for each Item, in a section and not a div (MudCheckBoxMarkup). *@
             @for (var i = 0; i < View.Items.Count; i++)
             {
                 var item = View.Items[i];
-                <MudCheckBox @key="item.Key" T="bool" Value="item.Ticked" Label="@item.Label" Dense="true" Size="Size.Small" Color="Color.Primary"
-                             Class="mud-ex-pivot-item" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Item, i)" />
+                <section @key="item.Key" class="@(MudCheckBoxMarkup.Control + " mud-ex-pivot-item")">
+                    @MudCheckBoxMarkup.Of(item.Ticked, item.Label, primary: true, PivotScriptSlotAttributes.Item, i)
+                </section>
             }
             @if (View.Note is { } note)
             {

@@ -4,7 +4,7 @@
 // so every product that draws a grid fills its slots alike: ExGrid's own, and a pivot's report grid.
 
 import {
-    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, wireCellEditor, wireEditorCompletion, wireFilterPanel, wireFindPanel, wireFormulaBarText, wireMenuItems, wireNameBox,
+    filterPanelAttributes, filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, wireCellEditor, wireEditorCompletion, wireFilterPanel, wireFindPanel, wireFormulaBarText, wireMenuItems, wireNameBox,
     type FilterPanelCondition, type FilterPanelView, type FindPanelView, type GridCellEditorSlotContext, type GridColumnMenuSlotContext,
     type GridContextMenuSlotContext, type GridEditorCompletionSlotContext, type GridFilterPanelSlotContext, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
     type GridFindPanelSlotContext, type GridLoadingIndicatorSlotContext,
@@ -54,6 +54,15 @@ const filterKind: RazorSlotKind<GridFilterPanelSlotContext, FilterPanelView> = {
     // anything typed or chosen in it. Until then the keyboard is not handed to the panel, and every input waits (spine
     // rule 6).
     standsWhole: view => !view.fetching,
+    ticks: view => view.kind !== 'valueList' ? {} : {
+        [filterPanelAttributes.value]: index => {
+            const entry = view.entries[Number(index)];
+            if (entry === undefined) throw new RangeError(`A filter panel's checkbox is marked ${filterPanelAttributes.value}="${index}", which names no entry of the value list it was drawn with.`);
+            return entry.checked;
+        },
+        [filterPanelAttributes.selectAll]: () => view.selectAll === 'mixed' ? undefined : view.selectAll === 'checked',
+        [filterPanelAttributes.addToCurrent]: () => view.addToCurrent,
+    },
 };
 
 /** The find panel's kind: the panel as data, its fields' texts as the panel opened, and the fields read in the browser. */

@@ -44,6 +44,10 @@ export interface RazorSlotKind<Context, Drawn = undefined, Memo = undefined> {
     /** Whether contents drawn from `drawn`, the data last sent, stand whole: until they do, the keyboard is not handed
      * to them and every input waits. Whole as drawn where not given. */
     standsWhole?(drawn: Drawn): boolean;
+    /** The checkboxes the contents draw from `drawn`: by the attribute each, or an element holding it, carries, the tick
+     * the data give the one marked with a value, `undefined` where it stands for some ticked and some not. Named here, a
+     * box says what the data say once the contents drawn from the data last sent stand, whatever was pressed on the way. */
+    ticks?(drawn: Drawn): Readonly<Record<string, (value: string) => boolean | undefined>>;
 }
 
 /** What the host is handed of the product: each optional where the product has no such thing. Each is handed the
@@ -396,6 +400,7 @@ export class RazorSlotHost {
         const unwire = standing.kind.wire(contents, context, answered, () => drawnView(standing, contents), take => { this.#later(standing, contents, take); });
         const native = keepTogglesNative(contents);
         standing.unwire = () => { unwire(); native(); };
+        if (current) tickAsDrawn(standing, contents);
         // The wiring reads the contents as they stand, which may be newer than the rendering .NET has told of.
         standing.wired = Math.max(standing.wired, versionOf(contents));
         if (current) standing.answered = context;
@@ -462,6 +467,31 @@ function keepTogglesNative(contents: HTMLElement): () => void {
     return () => {
         for (const type of types) contents.removeEventListener(type, stopToggleKey, true);
     };
+}
+
+/** The checkbox `marked` is, or holds; `undefined` where it is drawn with none. */
+function checkboxOf(marked: Element): HTMLInputElement | undefined {
+    const box = marked instanceof HTMLInputElement ? marked : marked.querySelector('input[type="checkbox"]');
+    return box instanceof HTMLInputElement && box.type === 'checkbox' ? box : undefined;
+}
+
+// A press ticks the browser's own box at once, and .NET, which writes a box only where its data change, never hears of
+// it: where several changes reach one drawing (a circuit too slow for each), a box pressed and then put back by (Select
+// All) is as .NET last wrote it, and nothing is written. It would go on saying what the press made it, and the next
+// press on it would ask for what the core already holds. Only on contents drawn from the data last sent: on older ones a
+// press is on its way that the box already shows (ADR-0410).
+function tickAsDrawn(standing: Standing, contents: HTMLElement): void {
+    if (standing.kind.ticks === undefined) return;
+    for (const [attribute, tickOf] of Object.entries(standing.kind.ticks(drawnView(standing, contents)))) {
+        for (const marked of contents.querySelectorAll(`[${attribute}]`)) {
+            const box = checkboxOf(marked);
+            const value = marked.getAttribute(attribute);
+            if (box === undefined || value === null) continue;
+            const ticked = tickOf(value);
+            if (box.indeterminate !== (ticked === undefined)) box.indeterminate = ticked === undefined;
+            if (box.checked !== (ticked === true)) box.checked = ticked === true;
+        }
+    }
 }
 
 /** Whether the contents .NET drew from the data last sent stand whole, as the slot's kind judges them. */

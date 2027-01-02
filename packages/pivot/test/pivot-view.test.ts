@@ -3155,11 +3155,11 @@ function optionTexts(select: HTMLSelectElement | undefined): readonly (string | 
     return [...select.options].map(option => option.textContent);
 }
 
-/** The open Filter…'s Items, each with whether it is ticked, (Select All) first when listed. */
+/** The open Filter…'s Items, each with whether it is ticked, (Select All), which can also stand for some of them, first when listed. */
 function filterItems(root: HTMLElement): readonly string[] {
     return [...panel(root).querySelectorAll<HTMLLabelElement>('.ex-pivot-item')].map(row => {
         const box = row.querySelector('input');
-        return `${box?.checked === true ? '☑' : '☐'} ${row.textContent}`;
+        return `${box?.indeterminate === true ? '◪' : box?.checked === true ? '☑' : '☐'} ${row.textContent}`;
     });
 }
 
@@ -3224,7 +3224,7 @@ describe('ExPivot\'s Filter… (ADR-0061, ADR-0066)', () => {
         await settled();
         expect(filterItems(root)).toEqual(['☑ (Select All)', '☑ Credit', '☑ FX', '☑ Rates']);
         tickItem(root, 'FX');
-        expect(filterItems(root)).toEqual(['☐ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
+        expect(filterItems(root)).toEqual(['◪ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
         press(root, 'ex-pivot-ok');
         expect(root.querySelector('.ex-pivot-popup')).toBeNull();
         expect(document.activeElement).toBe(entryButton(root, 'rows', 1));
@@ -3233,7 +3233,7 @@ describe('ExPivot\'s Filter… (ADR-0061, ADR-0066)', () => {
         entryButton(root, 'rows', 1).click();
         command(root, 'Filter…').click();
         await settled();
-        expect(filterItems(root)).toEqual(['☐ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
+        expect(filterItems(root)).toEqual(['◪ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
     });
 
     it('ADR-0060: unticking every Item is refused in the panel, and (Select All) ticks again only the Items the search lists', async () => {
@@ -3252,7 +3252,7 @@ describe('ExPivot\'s Filter… (ADR-0061, ADR-0066)', () => {
         tickItem(root, '(Select All)');
         expect(panel(root).querySelector('.ex-pivot-refusal')).toBeNull();
         typeInto(search(root), '');
-        expect(filterItems(root)).toEqual(['☐ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
+        expect(filterItems(root)).toEqual(['◪ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
         typeInto(search(root), 'zz');
         expect(panel(root).querySelector('.ex-pivot-note')?.textContent).toBe('No items match.');
         press(root, 'ex-pivot-cancel');
@@ -3947,7 +3947,7 @@ describe('ExPivot\'s report filter band (ADR-0061)', () => {
         expect(document.activeElement).toBe(button);
         button.click();
         await settled();
-        expect(filterItems(root)).toEqual(['☐ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
+        expect(filterItems(root)).toEqual(['◪ (Select All)', '☑ Credit', '☐ FX', '☑ Rates']);
         panel(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         expect(root.querySelector('.ex-pivot-popup')).toBeNull();
         expect(document.activeElement).toBe(button);

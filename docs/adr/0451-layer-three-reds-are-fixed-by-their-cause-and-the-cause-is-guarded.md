@@ -664,6 +664,7 @@ field or a panel of ordinary size is no load. The mark was the one thing asked o
 **What the ten seconds still hold.** Two things take their time in such an opening besides, and are left as they are. The reading of colours (ADR-1010) styles the page anew several times to read a menu it has not seen before, one
 to two seconds of the longest wait at a quarter of the CPU. And MudBlazor draws the 600 values as 600 `MudCheckBox`es, 5,504 elements that a circuit sends as 2 MB: 0.5 to 0.7 s from the key to a settled grid on a
 fast machine with none of the harness in the page. The built-in panel and the other Wrappers draw every value too, and to draw only those in view is a decision no ADR has made.
+*(2026-12-31: the 600 components were the cost, not the 600 rows, and they are gone: below, the hunt of 2026-12-30.)*
 
 *Option rejected: give `settled` more time in the slowed run.* It makes the red rarer, and the wait goes on keeping the page busy.
 
@@ -694,6 +695,92 @@ to such a cell as well, seen with ED-71's cell cut by the edge at four places. T
 Protocol and through `touchscreen.tap`: no other test sent one, and a place misread as this one was is said at once, with its figures, in place of a value that does not come for a minute.
 
 *Option rejected: wait until the visual viewport has not moved for a frame or two.* How long after the tap the pan comes is Chrome's and the machine's, and a wait for nothing to happen only makes the red rarer.
+
+## Six hundred components in one list: the hunt of 2026-12-30, begun at 21:28 UTC
+
+Run 52843659644, on `main` at 74153f6b. One test was red, once, and the red was the product's.
+
+**The Settled Mark did not come in ten seconds, again** (`script-grid-chrome.spec.mjs`, ADR-0410's column menu under MudBlazor), in the slowed run, in Edge on the WebAssembly host. It is the test of the hunt of 2026-12-29, whose
+wait was the harness's own load and was mended then. This time the load was the product's. In the four hunts before it the whole test took 19 to 37 s there, and 10 to 21 s on the Server host.
+
+The menu opens over a filter panel of 600 values, and `MudGridChrome` drew each value as a `MudCheckBox`. On WebAssembly .NET is interpreted, on the page's one thread. Measured with nothing of the harness in the page, in Chrome, from
+the key to the Settled Mark: 1.7 s for the first opening and 1.0 s for the next at full speed, 7 to 12 s and 6.7 s at a quarter of the CPU. Four fifths of the first is spent inside .NET's runtime. The panel draws the 600 values once, so no drawing was wasted. A
+person met it as well: 1.7 s of a page that answers nothing, and 0.2 s for each value ticked, since every tick draws the list again.
+
+**The fix** (decided with the user, 2026-12-31). A value's checkbox is `MudCheckBox`'s markup, written without the component (`MudCheckBoxMarkup`). The page holds the same elements, 5,504 of them, with the same classes, and pictures of the panel before and after do not differ by a pixel, light or dark. Nothing the component did in .NET is
+missed: the browser's script hears the change of a value, and never the component (ADR-0410 section 2).
+
+| From the key to the Settled Mark, 600 values | Component for each value | Markup |
+|---|---|---|
+| WebAssembly, first opening | 1.7 s | 0.5 s |
+| WebAssembly, the next | 1.0 s | 0.3 s |
+| WebAssembly, one value ticked | 0.24 s | 0.07 s |
+| WebAssembly at a quarter of the CPU, first opening | 7.3 s | 2.0 s |
+| Server host, first opening | 0.6 s | 0.4 s |
+
+At a seventh of the CPU the test was red in 2 runs of 2 before, in Chrome, with the Hunt's own words, and green in 2 of 2 after.
+
+**The same mechanism elsewhere.** ExPivot's Filter… drew a `MudCheckBox` for each Item, and lists up to 10,000 (ADR-0061). With 2,000 Items it took 3.2 s to open on WebAssembly, and takes 0.5 s. No other part of a Blazor Wrapper draws a component for each value of the data: the rest are menus, a pivot's
+fields, a rule's settings, some tens at most. A Field List of 200 fields answers a tick in 0.12 s and opens Calculated Field… in 0.3 s; Format Cells opens in 0.1 s.
+
+**What a longer list showed** (the user asked, 2026-12-31, whether other places have the like). Every list whose length follows the data was timed at its cap, under every Chrome. Two more were slow, for causes of their own.
+
+*MudBlazor's stylesheet costs a run of `div`s the square of its length.* Filter… of 10,000 Items still took 27 s with the markup alone, 25 of them one calculation of the page's styles. The stylesheet has eight rules of the form `.mud-drawer… ~ div:not(.mud-main-content)`: of every `div` the browser asks whether a drawer stands
+anywhere before it among its siblings, and in a list of `div`s that is every row before it. With those rules taken off the page the list opened in 2 s. `MudCheckBoxMarkup`'s rows are now `section`s, which the rules do not ask about, and which look the same and are read the same. This is the browser's work, so it was the same on
+either hosting model. The built-in Chrome's rows are `label`s and never met it.
+
+*A tick drew the whole list again under Mantine and MUI.* Each tick made each row's checkbox anew. A row is now a component that React leaves alone while what it shows is the same.
+
+| | Before | After |
+|---|---|---|
+| ExPivot under MudBlazor, 10,000 Items, on WebAssembly: Filter… opens | 47 s | 1.9 s |
+| the same: one Item ticked | 2.0 s | 0.4 s |
+| ExGrid under Mantine, 1,000 values: one ticked | 0.14 to 0.16 s | 0.03 s |
+| ExGrid under MUI, 1,000 values: one ticked | 0.21 to 0.23 s | 0.03 to 0.04 s |
+| ExPivot under Mantine, 10,000 Items: one ticked | 1.2 to 1.4 s | 0.1 to 0.4 s |
+| ExPivot under MUI, 10,000 Items: one ticked | 1.5 to 1.9 s | 0.1 to 0.2 s |
+
+*Left as it is:* opening those lists under Mantine and MUI, 0.3 to 0.5 s for 1,000 values and 2 to 4 s for 10,000. Their checkboxes are styled by the Consumer's theme (`theme.components`), which markup of the Wrapper's own would no longer follow, and MudBlazor's have no such thing.
+
+**The guard.** Each Wrapper's layer-2 suite holds the markup to what `MudCheckBox` writes for the same parameters, ticked and clear, so a MudBlazor that changes its checkbox is a red by name and not a list that looks like the last version's. CI runs those suites at every MudBlazor version of the
+declared range (WR-10); 9.6.0, 9.9.0, 9.12.0 and 9.17.0, the newest, were run here. A second test in each holds that a longer list has no more components in it, and a third that it puts no more `div`s side by side. In each Mantine and MUI Wrapper a test counts, through a theme's own style function, which rows a tick draws: the
+ticked one, and no other.
+
+*Option rejected: draw only the values in view.* It is no faster: a list cut to 20 values opened in the same 0.5 s. Tab and the browser's own search would not reach the values that are not drawn, and a scroll would show empty rows until .NET had drawn them, a round trip later on the Server host.
+
+*Option rejected: give `settled` more time, or open a column of few values in the test.* The wait was right: a list that takes ten seconds to stand is what a user on a slow machine meets.
+
+## A value shown clear that was ticked, 2026-12-31
+
+The user asked of the section above whether anything in it passes by mistake, and named the worst kind: a screen that works
+and shows another value, or a press that lands on another row. The new tests were run against the product broken on purpose,
+and the lists were driven at random at machine speed, on every Chrome, each row's box and mark compared with an account
+kept apart from the product, and the filter applied compared with the values ticked.
+
+**One test passed that should not have.** The label the markup was compared with, `Rates & Credit <1>`, holds nothing a
+browser reads as markup, so a label written unescaped was green. It is `Rates &amp; <b>Credit</b>` now. Thirteen ways of
+breaking the lists are each red by name.
+
+**Three defects were in the product**, the first two under MudBlazor alone, since the Razor Chrome (ADR-0410):
+
+1. *ExGrid's filter panel, on the Server host.* A search typed and a value pressed within the round trip: the right value was
+   unticked, and the value that came to stand in its place was shown clear as well, though it was ticked. Applied, the
+   filter kept a value the list said was out. The rows were not keyed.
+2. *Both products, on a circuit too slow for each change.* With more than ten changes waiting, a box pressed and then put
+   back by "(Select All)" stayed as the press had left it, and "(Select All)" could stand clear over a list with every value
+   ticked.
+3. *ExPivot's built-in Filter….* "(Select All)" was drawn clear, as for none, while some Items were ticked and some not. It is
+   drawn mixed now, as in Excel, in the grid's list and in every Wrapper.
+
+The markup of the section above had mended the mark drawn in the first, and not the box under it, which a screen reader
+reads and the next press starts from: that press did nothing. ADR-0410 section 2's note of this date says what holds now. The
+other lists with a checkbox, ExPivot's Field List, Group… and Conditional Formatting…, are under the same rule. The built-in
+panels, Mantine and MUI draw in the task of the press: but for the third, 1,308 inputs on them showed no difference, nor did
+276 on MudBlazor in WebAssembly.
+
+**The guard.** Layer 3 holds the first two on both Blazor hosts, with the host's answers held back and not by timing
+(`script-grid-chrome.spec.mjs`, `script-pivot.spec.mjs`): red on main's Server host, and on the section above's. Layer 2 holds
+the rule for every such part, and the third.
 
 ## Still open
 

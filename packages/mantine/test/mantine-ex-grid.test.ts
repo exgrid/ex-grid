@@ -5,7 +5,7 @@
 import { createElement, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { MantineProvider } from '@mantine/core';
+import { Checkbox, MantineProvider, createTheme } from '@mantine/core';
 import { GridSource, type GridColumn, type GridLoadingIndicatorSlotContext } from '@ex-grid/core';
 import { MantineExGrid, mantineDefaultFont, mantineSizeOf, type MantineExGridProps } from '../src/index';
 
@@ -110,5 +110,23 @@ describe('MantineExGrid', () => {
     it('ADR-0390: the Density picks the size Mantine\'s components are drawn at', () => {
         expect((['compact', 'excel', 'standard', 'comfortable'] as const).map(mantineSizeOf)).toEqual(['xs', 'xs', 'sm', 'md']);
         expect(() => mantineSizeOf('huge' as never)).toThrow(RangeError);
+    });
+
+    it('ADR-0451: a value ticked draws its own row again and no other, and a Consumer\'s theme still styles each', async () => {
+        const drawn: string[] = [];
+        const [trader] = columns;
+        if (trader === undefined) throw new Error('No column stands.');
+        const theme = createTheme({ components: { Checkbox: Checkbox.extend({ styles: (_theme, props) => { if (typeof props.label === 'string') drawn.push(props.label); return {}; } }) } });
+        const { container } = render(createElement(MantineExGrid<Trade>, { columns: [{ ...trader, filterUi: 'valueList' }], rows, viewportHeight: 320, viewportWidth: 480 }), { wrapper: ({ children }) => createElement(MantineProvider, { theme }, children) });
+        await settled();
+        const button = container.querySelector('.ex-header-cell > .ex-menu-button');
+        for (const type of ['mousedown', 'mouseup', 'click']) button?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+        await settled();
+        const box = [...container.querySelectorAll('.mantine-ex-grid-filter-values input[type=checkbox]')].at(8);
+        if (!(box instanceof HTMLInputElement)) throw new Error('No value stands in the list.');
+        expect(new Set(drawn.filter(label => label.startsWith('Book-'))).size).toBe(rows.length);
+        drawn.length = 0;
+        await act(async () => { box.click(); await Promise.resolve(); });
+        expect([box.checked, [...new Set(drawn.filter(label => label.startsWith('Book-')))]]).toEqual([false, [box.labels?.[0]?.textContent.trim()]]);
     });
 });

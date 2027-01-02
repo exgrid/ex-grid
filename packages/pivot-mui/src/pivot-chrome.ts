@@ -6,7 +6,7 @@
 // Dialog and Select, which position, dismiss or answer keys themselves, are not used; a select is MUI's native one,
 // whose list is the browser's and opens no popup of the page's own.
 
-import { createElement, useContext, useId, useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { createElement, memo, useContext, useId, useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import {
     Alert, Button, ButtonBase, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
@@ -27,6 +27,9 @@ const claimsNothing = { 'data-ex-claims': '' } as const;
 
 /** One of the Field List's four areas, as the pivot names it. */
 type PivotArea = Parameters<PivotFieldListSlotContext['area']>[0];
+
+/** An Item of a field, as the pivot names it. */
+type PivotItem = Parameters<PivotItemFilterSlotContext['setTicked']>[0];
 
 /** The size the pivot's density maps onto, read where the theme has been found readable: every slot's contents call it,
  * so a Consumer that frames the pivot itself under a theme without CSS variables is refused by name whichever slots it
@@ -339,6 +342,14 @@ function MuiValueFieldSettings({ context }: { readonly context: PivotValueFieldS
         panelActions(context, size));
 }
 
+/** One Item of Filter…'s list: its checkbox, drawn again only when what it shows changes. A tick redraws its own row and
+ * not the list, which cost 1.9 s for each tick in a list of 10,000 (ADR-0451). */
+const MuiItem = memo(({ context, item, label, ticked, size }: {
+    readonly context: PivotItemFilterSlotContext; readonly item: PivotItem; readonly label: string; readonly ticked: boolean; readonly size: MuiExGridSize['size'];
+}): ReactElement => labelled(label, createElement(Checkbox, {
+    size, checked: ticked, onChange: event => { context.setTicked(item, event.target.checked); },
+}), size, claimsNothing));
+
 /** Filter…: the search, which takes the keyboard, (Select All) and each Item ticked while shown, why they cannot be
  * listed or that they are on their way, the note under them, and the pivot's refusal. */
 function MuiItemFilter({ context }: { readonly context: PivotItemFilterSlotContext }): ReactElement {
@@ -356,9 +367,7 @@ function MuiItemFilter({ context }: { readonly context: PivotItemFilterSlotConte
                     onChange: event => { context.setAll(event.target.checked); },
                 }), size, claimsNothing),
                 // Keyed by position: the pivot's list is the order the Items stand in.
-                ...view.items.map((item, at) => labelled(item.label, createElement(Checkbox, {
-                    size, checked: item.ticked, onChange: event => { context.setTicked(item.key, event.target.checked); },
-                }), size, claimsNothing, at)),
+                ...view.items.map((item, at) => createElement(MuiItem, { key: at, context, item: item.key, label: item.label, ticked: item.ticked, size })),
                 view.note === undefined ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note));
     return createElement('div', { className: 'mui-ex-pivot-panel' },
         createElement(TextField, {

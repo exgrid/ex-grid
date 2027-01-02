@@ -309,6 +309,23 @@ describe('a filter panel filled with Razor', () => {
         expect(panel.ticked).toEqual([['Osei', false]]);
     });
 
+    it('ADR-0410 section 2: every checkbox of the list says what the view drawn says, whatever the box itself was left at', () => {
+        const { slots, slot } = made();
+        const panel = filter();
+        const drawn: FilterPanelView = {
+            kind: 'valueList', search: 'o', addOffered: true, addToCurrent: true, selectAll: 'mixed', canApply: true, fetching: false,
+            entries: [{ value: 'Novak', text: 'Novak', blank: false, checked: false }, { value: 'Osei', text: 'Osei', blank: false, checked: true }],
+        };
+        panel.move(drawn);
+        mountOf(slots, 'filterPanel')(slot, panel.context);
+        const contents = drawnPanel(1, drawn);
+        contents.innerHTML = `<input type="checkbox" ${filterPanelAttributes.addToCurrent}=""><input type="checkbox" ${filterPanelAttributes.selectAll}="">${contents.innerHTML}`;
+        slots.rendered(1, 1, contents);
+        const boxes = [...contents.querySelectorAll('input')].map(box => (box.indeterminate ? 'mixed' : box.checked));
+        expect(boxes).toEqual([true, 'mixed', false, true]);
+        expect(panel.ticked).toEqual([]);
+    });
+
     it('ADR-0240 / ADR-0410 section 5: inputs wait in their order while a part the keyboard reaches owes its contents, and not for a loading bar', async () => {
         const { slots, slot, order } = made();
         mountOf(slots, 'loadingIndicator')(document.createElement('div'), loading(true));

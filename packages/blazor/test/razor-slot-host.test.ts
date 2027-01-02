@@ -259,6 +259,80 @@ describe('the keys that toggle a control in a Razor slot', () => {
     });
 });
 
+describe('a checkbox .NET draws from the data', () => {
+    interface List { ticked: readonly (boolean | undefined)[]; again: (() => void) | undefined }
+
+    const listKind: RazorSlotKind<List, readonly (boolean | undefined)[]> = {
+        takesKeyboard: false,
+        data: list => ({ json: JSON.stringify(list.ticked.map(String)), drawn: list.ticked, memo: undefined }),
+        subscribe: (list, again) => { list.again = again; return () => { list.again = undefined; }; },
+        wire: () => () => undefined,
+        ticks: drawn => ({ 'data-tick': index => drawn[Number(index)] }),
+    };
+
+    /** A list standing, drawn from `ticked`: the second box is marked on an element that holds it, as a component library places an attribute. */
+    function standing(...ticked: readonly (boolean | undefined)[]): { readonly host: RazorSlotHost; readonly list: List; readonly contents: HTMLElement; readonly boxes: readonly HTMLInputElement[] } {
+        const host = new RazorSlotHost(new FakeDotNet(), new Map([['list', listKind]]));
+        const slot = document.createElement('div');
+        document.body.append(slot);
+        const list: List = { ticked, again: undefined };
+        const mount = host.mounts(['list'])['list'];
+        if (mount === undefined) throw new Error('No mount for the list.');
+        mount(slot, list);
+        const contents = rendered('<input type="checkbox" data-tick="0"><label data-tick="1"><input type="checkbox"></label><input type="checkbox">', 1);
+        host.rendered(1, 1, contents);
+        return { host, list, contents, boxes: [...contents.querySelectorAll('input')] };
+    }
+
+    it('ADR-0410 section 2: says what the data last sent say once they are drawn, though it was pressed on the way and .NET, whose data for it are the same, wrote nothing', () => {
+        const { host, list, contents, boxes } = standing(true, true);
+        expect(boxes.map(box => box.checked)).toEqual([true, true, false]);
+        // Unticked by a press, and ticked again by (Select All) before .NET drew either: the one drawing of both leaves the box alone.
+        boxes[1]?.click();
+        list.ticked = [true, false];
+        list.again?.();
+        list.ticked = [true, true];
+        list.again?.();
+        contents.setAttribute(drawnVersionAttribute, '3');
+        host.rendered(1, 3, contents);
+        expect(boxes.map(box => box.checked)).toEqual([true, true, false]);
+    });
+
+    it('ADR-0410 section 2: keeps what a press made it while the data that press sent are still to be drawn', () => {
+        const { host, list, contents, boxes } = standing(true, true);
+        boxes[0]?.click();
+        list.ticked = [false, true];
+        list.again?.();
+        boxes[1]?.click();
+        list.ticked = [false, false];
+        list.again?.();
+        // The first press is drawn, the second is not: its box says already what it was made.
+        contents.setAttribute(drawnVersionAttribute, '2');
+        host.rendered(1, 2, contents);
+        expect(boxes.map(box => box.checked)).toEqual([false, false, false]);
+    });
+
+    it('ADR-0410 section 2: one that stands for some ticked and some not is told as mixed, as the built-in panel tells it', () => {
+        const { host, list, contents, boxes } = standing(undefined, true);
+        expect(boxes.map(box => box.indeterminate)).toEqual([true, false, false]);
+        list.ticked = [true, true];
+        list.again?.();
+        contents.setAttribute(drawnVersionAttribute, '2');
+        host.rendered(1, 2, contents);
+        expect(boxes.map(box => [box.checked, box.indeterminate])).toEqual([[true, false], [true, false], [false, false]]);
+    });
+
+    it('ADR-0410 section 2: one the kind does not name is the contents\' own, and is left as it is', () => {
+        const { host, list, contents, boxes } = standing(true, true);
+        boxes[2]?.click();
+        list.ticked = [false, true];
+        list.again?.();
+        contents.setAttribute(drawnVersionAttribute, '2');
+        host.rendered(1, 2, contents);
+        expect(boxes.map(box => box.checked)).toEqual([false, true, true]);
+    });
+});
+
 describe('the options over a product being made', () => {
     it('ADR-0410 section 5: a hold or an order taken while the product is made holds it once it stands, before the task ends; handing the keyboard back then is a defect', async () => {
         const made: { product: SlotHostProduct | undefined } = { product: undefined };

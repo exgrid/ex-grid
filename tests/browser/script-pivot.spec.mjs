@@ -1,4 +1,4 @@
-import { test, expect, circuitQuiet, settled, setRoundTrip } from './fixtures.mjs';
+import { test, expect, circuitQuiet, holdAnswers, settled, setRoundTrip } from './fixtures.mjs';
 
 // Blazor's ExPivot over its Script Core (ADR-0370 section 1), on /script-pivot, on both Blazor hosts: the one path
 // no other layer sees whole. The report is built in the browser from the Leaf Aggregates the C# source answers in
@@ -92,6 +92,49 @@ test('ADR-0410: MudPivotChrome draws the Script pivot\'s report filter and its F
     await settled(report(page));
     await expect(panel).toHaveCount(0);
     await expect(grandTotal(page)).not.toHaveText(before);
+});
+
+test('ADR-0410 / spine rule 6: Items and (Select All) pressed faster than a circuit draws them are told, and drawn, as the last press left them @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud');
+    await pivot(page).getByRole('button', { name: 'Filter Currency', exact: true }).click();
+    const panel = pivot(page).locator('.mud-ex-pivot-item-filter');
+    const box = name => panel.getByRole('checkbox', { name, exact: true });
+    // What each box says and what is drawn over it.
+    const shown = () => panel.locator('.mud-ex-pivot-select-all, .mud-ex-pivot-item').evaluateAll(rows => rows.map(row => {
+        const input = row.querySelector('input');
+        return `${row.textContent.trim()}: ${input.indeterminate ? 'mixed' : input.checked}, ${/mud-checkbox-(true|false|null)/.exec(input.parentElement.className)[1]}`;
+    }));
+    await expect(box('USD')).toBeVisible();
+    const names = await panel.locator('.mud-ex-pivot-item').allTextContents();
+    const every = [`(Select All): true, true`, ...names.map(name => `${name.trim()}: true, true`)];
+    expect(await shown()).toEqual(every);
+
+    // With its answers held, the Server host draws ten changes and then waits, so the last presses reach it as one
+    // drawing: GBP unticked, and ticked again by (Select All). The keyboard walks there by Tab, as nothing settles meanwhile.
+    const at = names.findIndex(name => name.trim() === 'GBP');
+    const before = box(names[at - 1].trim());
+    await before.focus();
+    await holdAnswers(true);
+    try {
+        for (let press = 0; press < 12; press++) await page.keyboard.press('Space');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Space');
+        for (let step = 0; step <= at; step++) await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Space');
+    } finally {
+        await holdAnswers(false);
+    }
+    await settled(report(page));
+    await circuitQuiet();
+    await expect(box('(Select All)')).toBeFocused();
+    expect(await shown()).toEqual(every);
+
+    // One press unticks GBP: its box asked for nothing the panel already held.
+    await box('GBP').focus();
+    await page.keyboard.press('Space');
+    await settled(report(page));
+    await circuitQuiet();
+    expect(await shown()).toEqual(every.map(row => (row.startsWith('GBP') ? 'GBP: false, false' : row.startsWith('(Select All)') ? '(Select All): mixed, null' : row)));
 });
 
 test('ADR-0410: MudPivotChrome draws the Script pivot\'s Value Field Settings…, whose caption follows the Aggregation chosen in its native select, and OK reaches the pivot @blazor', async ({ page }) => {
