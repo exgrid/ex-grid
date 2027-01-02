@@ -35,9 +35,9 @@ MultiPolygons, taking the name from the property it is told; it refuses, by the 
 
 ### The kind says what is drawn
 
-- **A Level is a colour.** Its region is filled on one scale of nine bands, the heat map's ([ADR-0906](0906-a-heat-map-is-a-chart-whose-series-are-read-by-colour-on-one-scale-with-a-row-for-each.md)), with a colour bar beside the map and `centre` where the colours are to diverge
+- **A Level is a colour.** Its region is filled on one scale of nine bands, the heat map's ([ADR-0906](0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)), with a colour bar beside the map and `centre` where the colours are to diverge
   from a value. A rate, a price or a rating is as true of a small region as of a large one. At a place, which has no area, it is a dot of that colour.
-- **An Amount is a disc whose area is its value**, with a size key beside the map as an Observation's size has ([ADR-0320](0320-an-observations-colour-and-size-may-be-read-from-a-column-each-with-a-key-that-says-what-it-is.md)).
+- **An Amount is a disc whose area is its value**, with a size key beside the map as an Observation's size has ([ADR-0320](0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).
   It stands at the place of its name, or else in the middle of its region. A sum is read from the size of the disc and not from the size of the country.
 
 A chart has one of each at the most: the region's colour is its Level, and the disc on it its Amount. At a place that has both, the disc takes the colour. A disc has no size below zero: **a negative Amount is refused** by its name, and the refusal says to draw a Level

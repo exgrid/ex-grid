@@ -7,7 +7,7 @@ are the design it was built to, shown to the user with its pull request.*
 This rewrites one line of [ADR-0024](./0024-row-kind-is-a-declared-role-not-a-hierarchy.md) ("Not depth. … nothing is
 indented") and of [ADR-0710](./0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md) section 6
 ("No level and no indent reach the grid"), and extends
-[ADR-0610](./0610-the-grid-is-an-element-that-owns-its-rows-and-the-root-is-a-frame.md) (the Grid Element's role).
+[ADR-0610](./0610-the-grid-is-an-element-of-its-own-that-owns-the-rows-and-the-root-is-its-frame.md) (the Grid Element's role).
 
 ## Context
 

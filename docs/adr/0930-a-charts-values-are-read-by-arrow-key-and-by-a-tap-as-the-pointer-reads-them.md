@@ -31,7 +31,7 @@ screen reader speaks each step with no live region, and one that has no arrow ke
 
 - **Where the positions run down** ([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)) along and across change places, so a key always moves the way it points.
 - **One series is the current one.** It is named first by what a screen reader says and in bold in the tooltip, which still lists the others; its dot is larger. It is kept from position to position, a gap in it included, which is said as a gap.
-- **The strip of Event Marks** ([ADR-0815](0815-a-chart-says-what-happened-and-when-in-a-strip-above-its-plots.md)) is above the first panel, and Up goes there.
+- **The strip of Event Marks** ([ADR-0815](0815-a-chart-names-what-happened-in-a-strip-of-its-own-and-counts-the-names-it-had-no-room-for.md)) is above the first panel, and Up goes there.
 - **At the end a key stays where it is**: it does not wrap, which would read as a step on.
 - **A key goes on from what is shown**, the pointer's reading too, so a reader points at the peak and steps from there.
 

@@ -78,7 +78,7 @@ ApexCharts' and Plotly's third, a width by the count of the values, is not offer
 - **A logarithmic value axis.** A density is so many values for each unit, and on such an axis a unit has no one height: the area would say something false. The axis stays proportional and says why,
   as [ADR-0290](0290-a-scatter-is-a-series-of-observations-each-a-row.md) has it. Dots go there, since each is at its own value.
 - **An Axis Break** ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)) hides no value and no place of an outline.
-- **The Navigator's strip** ([ADR-0934](0934-a-navigator-is-a-strip-of-the-whole-chart-that-the-range-is-moved-on.md)) draws the outlines and no dots, which have no room there.
+- **The Navigator's strip** ([ADR-0934](0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md)) draws the outlines and no dots, which have no room there.
 
 The tooltip, the table and the CSV stay the box's figures. An outline's places are not data, and they are not offered as if they were.
 

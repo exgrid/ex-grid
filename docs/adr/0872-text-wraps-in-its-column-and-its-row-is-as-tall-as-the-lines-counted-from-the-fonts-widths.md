@@ -51,7 +51,7 @@ earlier would hide the last. Counted and painted by the same function, a row is 
   without, as a grid with a Measured Font already is (ADR-0630 section 2).
 
 **A line is one pixel short of the column.** A column's edges stand on Device Pixels, and it may be painted that much narrower than it declares
-([ADR-0090](./0090-geometry-is-painted-on-device-pixels.md)).
+([ADR-0090](./0090-the-grid-is-told-its-device-pixel-and-puts-column-edges-on-it.md)).
 
 **What stands beside the text takes its room from the lines, cell by cell**: a row's toggle, wider the deeper its row stands ([ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md)),
 a Cell Icon ([ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)) and a Cell Button inside its cell. An icon stands on the first line.

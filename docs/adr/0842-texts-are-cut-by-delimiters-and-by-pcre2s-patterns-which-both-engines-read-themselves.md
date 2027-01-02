@@ -10,7 +10,7 @@ read by the user.)*
 a regular expression. Microsoft's pages say that the last three read PCRE2's patterns. JavaScript's `RegExp` and .NET's
 `Regex` read others, each its own: `$`, `\d`, `\w`, `\s`, the case of letters, a group repeated, possessive repeats and
 the place of a match all differ somewhere, and a pattern can run for hours in either. An answer that depends on the
-language ExSheet runs in is what [ADR-0047](0047-the-formula-dialect-is-excels-function-by-function.md) refuses first.
+language ExSheet runs in is what [ADR-0047](0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md) refuses first.
 
 ## Decision
 

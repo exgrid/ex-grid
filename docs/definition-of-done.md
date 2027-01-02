@@ -17,7 +17,7 @@ that depend on them are marked `BLOCKED` rather than guessed at.**
 [ADR-0045](adr/0045-exgrid-is-a-desktop-grid.md) records the responsive/touch design agreed in
 Q1–Q27, including the revised Q9. The two-dimensional grid and its data semantics remain;
 touch operations and adaptive Chrome extend all three products and their existing Wrappers.
-[Section 33](#33-responsive-layout-and-touch-rt) states the acceptance criteria for claiming
+[Section 34](#34-responsive-layout-and-touch-rt) states the acceptance criteria for claiming
 mobile support. Existing desktop passes do not satisfy them. No mobile implementation or
 real-device verification is claimed by these documentation changes.
 

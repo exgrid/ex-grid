@@ -2,7 +2,7 @@
 
 *Decided on 2026-12-24 in the project thread "Rows of their own height", which was given Excel's merged cells with them (item 12 of the gap analysis). What Excel does is followed; where this ADR says a thing is its own, it is.*
 
-This replaces [ADR-0046](./0046-exsheet-is-a-general-purpose-sheet-drawn-by-exgrid-as-its-consumer.md)'s "Merged cells are not supported" and amends [ADR-0011](./0011-selection-is-rectangles-in-index-space.md) and [ADR-0012](./0012-anchor-focus-and-keyboard-navigation.md) (a range
+This replaces [ADR-0046](./0046-exsheet-is-a-general-purpose-sheet-drawn-by-exgrid-as-its-consumer.md)'s "Merged cells are not supported" and amends [ADR-0011](./0011-selection-is-rectangles-in-index-space-and-is-dropped-on-reorder.md) and [ADR-0012](./0012-anchor-focus-and-keyboard-navigation.md) (a range
 holds whole Merged Cells, and the Focus may take more than one cell), [ADR-0048](./0048-a-sheet-document-holds-entries-and-exsheet-holds-the-one-undo-stack.md) (Sheet Document version 22), [ADR-0050](./0050-what-exsheet-asks-of-exgrids-core.md) (one more thing asked of the core),
 [ADR-0125](./0125-a-formula-whose-result-is-an-array-spills-as-excel-365s-does.md) (a Merged Cell stops a spill) and [ADR-0330](./0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md) (`mergeCells` is carried).
 

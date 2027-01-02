@@ -132,7 +132,7 @@ instead of beside it.
   by the button's name, *Column menu, filtered* (`gridLabelIds.columnMenuFiltered`), or, where there is
   no button, by the mark as an image named *Filtered* (`gridLabelIds.columnFiltered`). Both go through
   `commandLabel`, and the Japanese words are in the bundled table. The button is still not a Tab stop
-  ([ADR-0080](./0080-the-keyboard-field-takes-the-keys-of-a-selected-cell.md)); Alt+↓ opens the menu of
+  ([ADR-0080](./0080-a-keyboard-field-holds-the-keyboard-so-an-ime-can-start-on-a-selected-cell.md)); Alt+↓ opens the menu of
   the Focus's column, and closing it returns the keyboard to the grid.
 - **A level of a multi-column Sort** shows its own direction on its own column, as in the standard
   header. Neither display numbers the levels.

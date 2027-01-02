@@ -5,7 +5,7 @@ sixth item of that work is a grid that takes input. The choices below are the au
 they make.*
 
 It extends [ADR-0341](0341-a-board-input-declares-its-columns-and-a-source-answers-its-shape-first.md) (what a Board Input
-declares) and [ADR-0340](0340-an-artifact-is-a-board-over-named-inputs-run-by-exboard.md) (outputs, and the Board Diff), and follows
+declares) and [ADR-0340](0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md) (outputs, and the Board Diff), and follows
 [ADR-0007](0007-edits-are-an-overlay-owned-by-the-consumer.md).
 
 ## Context
