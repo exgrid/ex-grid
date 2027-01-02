@@ -6,10 +6,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
 | ExGrid | 95.3% | 87.5% | 89.3% | 76.1% |
-| ExSheet | 95.9% | 86.7% | 92.2% | 86.2% |
-| ExPivot | 93% | 84.2% | 85% | 82.5% |
-| ExChart | 95.8% | 90.8% | 96.9% | 92% |
-| ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
+| ExSheet | 95.9% | 86.7% | 92.2% | 86.3% |
+| ExPivot | 93% | 84.3% | 85.1% | 82.5% |
+| ExChart | 95.8% | 90.8% | 97% | 92% |
+| ExBoard | 94.4% | 84.1% | 74% | 73.8% |
 | Data | 96.8% | 89.4% | 94.4% | 89.9% |
 | **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
@@ -17,37 +17,37 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 96.1% | 88.8% | 23348 |
+| `packages/core` | ExGrid | 96.1% | 88.7% | 23335 |
 | `packages/react` | ExGrid | 88.8% | 83.7% | 224 |
 | `packages/mantine` | ExGrid | 85.1% | 76.9% | 108 |
 | `packages/mui` | ExGrid | 87.1% | 78.5% | 117 |
-| `packages/blazor` | ExGrid | 86.8% | 70.9% | 1744 |
-| `packages/sheet` | ExSheet | 93.9% | 82.2% | 7904 |
-| `packages/sheet-engine` | ExSheet | 97.5% | 88.5% | 18388 |
-| `packages/sheet-xlsx` | ExSheet | 97.1% | 91.3% | 2325 |
+| `packages/blazor` | ExGrid | 86.9% | 71.1% | 1750 |
+| `packages/sheet` | ExSheet | 93.9% | 82.3% | 7902 |
+| `packages/sheet-engine` | ExSheet | 97.5% | 88.5% | 18380 |
+| `packages/sheet-xlsx` | ExSheet | 97.1% | 91.3% | 2312 |
 | `packages/sheet-react` | ExSheet | 88.6% | 81.9% | 229 |
 | `packages/sheet-mantine` | ExSheet | 85.4% | 79% | 193 |
 | `packages/sheet-mui` | ExSheet | 88.2% | 79.2% | 204 |
-| `packages/sheet-blazor` | ExSheet | 81.4% | 58.7% | 759 |
-| `packages/pivot` | ExPivot | 92.2% | 81.2% | 5919 |
-| `packages/pivot-engine` | ExPivot | 95.8% | 88.3% | 9122 |
-| `packages/pivot-xlsx` | ExPivot | 92.6% | 85% | 504 |
+| `packages/sheet-blazor` | ExSheet | 81.7% | 59.1% | 746 |
+| `packages/pivot` | ExPivot | 92.3% | 81.3% | 5911 |
+| `packages/pivot-engine` | ExPivot | 95.8% | 88.3% | 9101 |
+| `packages/pivot-xlsx` | ExPivot | 92.4% | 84.7% | 491 |
 | `packages/pivot-chart` | ExPivot | 100% | 96% | 186 |
 | `packages/pivot-react` | ExPivot | 94.1% | 76.6% | 86 |
 | `packages/pivot-mantine` | ExPivot | 73.2% | 63.9% | 187 |
 | `packages/pivot-mui` | ExPivot | 77.1% | 65.1% | 197 |
-| `packages/pivot-blazor` | ExPivot | 71% | 55.4% | 722 |
-| `packages/chart` | ExChart | 95.9% | 91.1% | 23674 |
+| `packages/pivot-blazor` | ExPivot | 71.6% | 56.3% | 709 |
+| `packages/chart` | ExChart | 95.9% | 91.1% | 23670 |
 | `packages/chart-react` | ExChart | 93.5% | 75.7% | 155 |
 | `packages/chart-mantine` | ExChart | 95.3% | 85.9% | 43 |
 | `packages/chart-mui` | ExChart | 94.2% | 83% | 52 |
-| `packages/chart-blazor` | ExChart | 92.9% | 82.1% | 539 |
+| `packages/chart-blazor` | ExChart | 92.9% | 82.2% | 537 |
 | `packages/board` | ExBoard | 94.9% | 84.8% | 5957 |
 | `packages/board-react` | ExBoard | 92.6% | 73.6% | 41 |
-| `packages/board-blazor` | ExBoard | 86% | 68.7% | 337 |
-| `packages/data` | Data | 97.5% | 90.5% | 7584 |
-| `packages/data-xlsx` | Data | 95.9% | 88.2% | 5018 |
-| `packages/shared` | Data | 96% | 87% | 580 |
+| `packages/board-blazor` | ExBoard | 85.9% | 68.9% | 335 |
+| `packages/data` | Data | 97.5% | 90.5% | 7570 |
+| `packages/data-xlsx` | Data | 95.9% | 88.2% | 5016 |
+| `packages/shared` | Data | 96% | 88.1% | 603 |
 
 </details>
 
@@ -56,29 +56,29 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 01/02/2027 - 09:21:56 |
+| Generated on: | 01/02/2027 - 09:52:31 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 2102 |
-| Files: | 828 |
-| **Line coverage:** | 90.5% (127029 of 140294) |
-| Covered lines: | 127029 |
-| Uncovered lines: | 13265 |
-| Coverable lines: | 140294 |
-| Total lines: | 195593 |
-| **Branch coverage:** | 86% (96739 of 112479) |
-| Covered branches: | 96739 |
-| Total branches: | 112479 |
+| Classes: | 2116 |
+| Files: | 831 |
+| **Line coverage:** | 90.5% (126977 of 140169) |
+| Covered lines: | 126977 |
+| Uncovered lines: | 13192 |
+| Coverable lines: | 140169 |
+| Total lines: | 195395 |
+| **Branch coverage:** | 86% (96754 of 112471) |
+| Covered branches: | 96754 |
+| Total branches: | 112471 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
 
 ## Coverage
-<details><summary>ExBoard - 73.9%</summary>
+<details><summary>ExBoard - 74%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExBoard**|**73.9%**|**73.8%**|
+|**ExBoard**|**74%**|**73.8%**|
 |ExBoard.BoardAi|100%|50%|
 |ExBoard.BoardAnswer|100%||
 |ExBoard.BoardAnswerOptions|100%||
@@ -134,10 +134,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoundSheetView|95.4%|100%|
 |ExBoard.BoundView|100%||
 |ExBoard.ChartValues|66.6%|73.4%|
-|ExBoard.Components.ExBoard|81.5%|75%|
+|ExBoard.Components.ExBoard|81.7%|75.4%|
 |ExBoard.Components.ExBoard.BoardSlots|100%||
 |ExBoard.Components.ExBoard.HeldPivot|100%||
-|ExBoard.Components.ExBoard<T>|81.5%|75%|
+|ExBoard.Components.ExBoard<T>|81.7%|75.4%|
 |ExBoard.Components.ScriptBridge|66%|33.3%|
 |ExBoard.Components.SourceCrossing|96.3%|78.8%|
 |ExBoard.Components.SourceCrossing.Held|100%||
@@ -228,8 +228,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Components.SurfaceValues|0%||
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|52%|38.8%|
+|ExGrid.Components.HeardEvents|97%|87.5%|
 |ExGrid.Components.HeldCalls|79.3%|64.2%|
 |ExGrid.Components.HeldCalls<T>|79.3%|64.2%|
+|ExGrid.Components.PackageFile|100%|100%|
 |ExGrid.Components.PivotRefreshes|9.5%|0%|
 |ExGrid.Components.PivotSourceCrossing|26.7%|12%|
 |ExGrid.Components.PivotSourceCrossing<T>|26.7%|12%|
@@ -238,6 +240,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
 |ExGrid.Components.ScriptFunctionJson|0%||
 |ExGrid.Components.ScriptJson|13.4%|10.7%|
+|ExGrid.Components.ScriptModule|100%|83.3%|
 |ExGrid.Components.SnapshotCrossing|94.8%|81.2%|
 |ExGrid.Components.SnapshotNaming|100%|100%|
 |ExGrid.Readings.DateReading|18.3%|26.4%|
@@ -247,11 +250,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Components.PivotRazorSlot|13.7%|18.1%|
 
 </details>
-<details><summary>ExChart - 89.1%</summary>
+<details><summary>ExChart - 89.5%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExChart**|**89.1%**|**80.3%**|
+|**ExChart**|**89.5%**|**80.6%**|
 |ExChart.ChartMotion|100%|100%|
 |ExChart.ChartPointClick|100%||
 |ExChart.ChartRange|85.7%|71.4%|
@@ -276,11 +279,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Components.ExChart|91%|90%|
 |ExChart.Components.ExChart.Remembered|100%|100%|
 |ExChart.Components.ExChartStylesheet|0%||
-|ExChart.Components.ExSurface|96.1%|80.4%|
+|ExChart.Components.ExSurface|96.7%|80.4%|
 |ExChart.Components.RowKeys|82.6%|71.6%|
 |ExChart.Components.ScriptBridge|88%|50%|
-|ExChart.Components.ScriptMount|77.5%|76.5%|
-|ExChart.Components.ScriptMount<T>|77.5%|76.5%|
+|ExChart.Components.ScriptMount|75.9%|77.5%|
+|ExChart.Components.ScriptMount<T>|75.9%|77.5%|
 |ExChart.Components.SurfaceValues|100%||
 |ExChart.GridCell|100%||
 |ExChart.GridChart|25%|0%|
@@ -299,11 +302,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.SnapshotChartData|100%|100%|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|92%|66.6%|
+|ExGrid.Components.HeardEvents|100%|100%|
 |ExGrid.Components.HeldCalls|80.4%|78.5%|
 |ExGrid.Components.HeldCalls<T>|80.4%|78.5%|
+|ExGrid.Components.PackageFile|100%|100%|
 |ExGrid.Components.RazorSlotHolders|92.3%|94.4%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
 |ExGrid.Components.ScriptFunctionJson|100%||
+|ExGrid.Components.ScriptModule|100%|83.3%|
 
 </details>
 <details><summary>ExChart.Engine - 98.5%</summary>
@@ -785,8 +791,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ExGrid.Heard<TRow>|100%||
 |ExGrid.Components.ExGrid.Turn<TRow>|100%||
 |ExGrid.Components.ExGrid.Work<TRow>|100%||
-|ExGrid.Components.ExGrid<TRow, T>|75.9%|70.2%|
-|ExGrid.Components.ExGrid<TRow>|75.9%|70.2%|
+|ExGrid.Components.ExGrid<TRow, T>|75.8%|70.1%|
+|ExGrid.Components.ExGrid<TRow>|75.8%|70.1%|
 |ExGrid.Components.ExGrid<TRow>|84.1%|76%|
 |ExGrid.Components.ExGridStylesheet|100%||
 |ExGrid.Components.FormatNames|100%||
@@ -804,7 +810,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.GridView|0%|0%|
 |ExGrid.Components.HeldCalls|83.5%|78.5%|
 |ExGrid.Components.HeldCalls<T>|83.5%|78.5%|
-|ExGrid.Components.PackageStylesheet|100%|100%|
+|ExGrid.Components.PackageFile|100%|100%|
+|ExGrid.Components.PackageStylesheet|100%||
 |ExGrid.Components.PopoverContents|100%|50%|
 |ExGrid.Components.PopoverSlot|100%||
 |ExGrid.Components.RazorSlot|91.5%|76.6%|
@@ -824,6 +831,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptJson|97.9%|87.5%|
 |ExGrid.Components.ScriptMetricsJson|96.9%|94.7%|
 |ExGrid.Components.ScriptMetricsJson.Written|100%||
+|ExGrid.Components.ScriptModule|85.7%|83.3%|
 |ExGrid.Components.ScriptRowFit|100%|80%|
 |ExGrid.Components.ScriptRows.Held<TRow>|100%||
 |ExGrid.Components.ScriptRows.Message<TRow>|100%||
@@ -965,8 +973,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.UnsavedChanges.Entry<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.Painted<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.PutBackPlan<TRow>|100%||
-|ExGrid.Rows.UnsavedChanges<TRow>|95.6%|90%|
 |ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
+|ExGrid.Rows.UnsavedChanges<TRow>|95.6%|90%|
 |ExGrid.Rows.UnsavedRow<TRow>|100%||
 |ExGrid.Rows.UnsavedRows<TRow>|100%||
 |ExGrid.Selection.GridFillIntent|100%||
@@ -1327,7 +1335,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|81.4%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|82%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.StandardInfo|100%||
@@ -1459,15 +1467,17 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.MudBlazor.ScriptSlotMarkup|100%|100%|
 
 </details>
-<details><summary>ExPivot - 46.6%</summary>
+<details><summary>ExPivot - 47%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExPivot**|**46.6%**|**43.8%**|
+|**ExPivot**|**47%**|**44.4%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|52%|38.8%|
+|ExGrid.Components.HeardEvents|100%|100%|
 |ExGrid.Components.HeldCalls|79.3%|64.2%|
 |ExGrid.Components.HeldCalls<T>|79.3%|64.2%|
+|ExGrid.Components.PackageFile|100%|100%|
 |ExGrid.Components.PivotRefreshes|95.2%|50%|
 |ExGrid.Components.PivotSourceCrossing|81.5%|71.1%|
 |ExGrid.Components.PivotSourceCrossing<T>|81.5%|71.1%|
@@ -1477,6 +1487,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptJson|0%|0%|
 |ExGrid.Components.ScriptMetricsJson|54%|34.2%|
 |ExGrid.Components.ScriptMetricsJson.Written|0%||
+|ExGrid.Components.ScriptModule|85.7%|83.3%|
 |ExGrid.Readings.DateReading|18.3%|11.7%|
 |ExGrid.Readings.DecimalReading|0%|0%|
 |ExGrid.Readings.FifteenDigits|0%|0%|
@@ -1518,7 +1529,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Chrome.PivotToolbarView|0%||
 |ExPivot.Chrome.PivotValueFieldSettingsView|0%||
 |ExPivot.Chrome.PivotValueFilterView|0%||
-|ExPivot.Components.ExPivot|69.3%|61.5%|
+|ExPivot.Components.ExPivot|69.1%|61.9%|
 |ExPivot.Components.ExPivotFieldList|80%|50%|
 |ExPivot.Components.ExPivotStylesheet|100%||
 |ExPivot.Components.PivotFieldListPlace|100%|83.3%|
@@ -1817,15 +1828,17 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.MudBlazor.PivotSlotMarkup|100%||
 
 </details>
-<details><summary>ExSheet - 75.6%</summary>
+<details><summary>ExSheet - 76.3%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet**|**75.6%**|**61.4%**|
+|**ExSheet**|**76.3%**|**61.9%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|92%|72.2%|
+|ExGrid.Components.HeardEvents|97%|87.5%|
 |ExGrid.Components.HeldCalls|80.4%|78.5%|
 |ExGrid.Components.HeldCalls<T>|80.4%|78.5%|
+|ExGrid.Components.PackageFile|100%|100%|
 |ExGrid.Components.RazorSlot|27.4%|25%|
 |ExGrid.Components.RazorSlotHolders|78.8%|83.3%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
@@ -1833,7 +1846,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptJson|14.4%|12.5%|
 |ExGrid.Components.ScriptMetricsJson|31.6%|28.9%|
 |ExGrid.Components.ScriptMetricsJson.Written|0%||
-|ExSheet.Components.ExSheet|82.6%|76%|
+|ExGrid.Components.ScriptModule|85.7%|83.3%|
+|ExSheet.Components.ExSheet|83.5%|76.6%|
 |ExSheet.Components.ExSheet.Opening|100%||
 |ExSheet.Components.ExSheet.Press|100%||
 |ExSheet.Components.ExSheet.Saving|100%||
