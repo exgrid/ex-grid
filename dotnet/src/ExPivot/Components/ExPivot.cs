@@ -262,8 +262,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     // Set once a disposed pivot has told the browser's pivot to stop, or has no pivot there left to tell: a question
     // refused because the pivot was disposed is answered only then, as a stopped pivot reads no answer (spine rule 6).
     private readonly TaskCompletionSource _letGo = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Queue<Func<Task>> _heard = new();
-    private bool _hearing;
+    private readonly HeardEvents _heard = new();
 
     // The Field List's place as last set, and the id of its element the browser holds, none while it holds none.
     private PivotFieldListPlace? _place;
@@ -437,7 +436,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         }
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
-        var address = "./" + AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
+        var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
         IJSObjectReference? module = null;
         string? stamp;
         try
@@ -459,14 +458,14 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         if (_disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         if (module is null || stamp != ScriptCoreAsset.Stamp)
         {
             // Another version's module is let go at once: nothing of it is called.
             _module = null;
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             _refused = true;
             _renderOwed = true;
             StateHasChanged();
@@ -477,7 +476,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         _labelIds = await module.InvokeAsync<string[]>("labelIds");
         if (_disposed)
         {
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         // What the attach carries is what the browser holds once it returns: anything that changes while it is on
@@ -499,7 +498,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         {
             // Disposed while it attached, and the attach failed with it, as it does when the circuit closes: what
             // DisposeAsync left to the attach is let go here, and nobody is left to tell of the failure.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             bridge.Dispose();
             CallOff();
             return;
@@ -518,7 +517,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         {
             // Disposed while it attached: the browser's pivot is stopped before the object it calls is let go, and
             // before what it asked meanwhile is refused or called off.
-            await ReleaseAsync(pivot, module);
+            await ScriptModule.ReleaseAsync(pivot, module);
             bridge.Dispose();
             CallOff();
             return;
@@ -872,50 +871,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     // it answers is whether a handler took the event: records nobody takes now open in the browser.
     internal async Task<bool> HeardAsync(string kind, JsonElement payload)
     {
-        var taken = true;
-        await InvokeAsync(async () =>
-        {
-            // Read in the component's turn, against the parameters as they stand when the event arrives.
-            Func<Task>? hand;
-            try
-            {
-                hand = Prepare(kind, payload);
-            }
-            catch (Exception ex)
-            {
-                // An event .NET cannot read fails the component in its turn, as a handler's exception does.
-                hand = () => Task.FromException(ex);
-            }
-            if (hand is null)
-            {
-                taken = false;
-                return;
-            }
-            _heard.Enqueue(hand);
-            if (_hearing)
-                return;
-            _hearing = true;
-            try
-            {
-                while (_heard.TryDequeue(out var next))
-                {
-                    if (_disposed)
-                        continue;
-                    try
-                    {
-                        await next();
-                    }
-                    catch (Exception ex)
-                    {
-                        await DispatchExceptionAsync(ex);
-                    }
-                }
-            }
-            finally
-            {
-                _hearing = false;
-            }
-        });
+        var taken = false;
+        await InvokeAsync(async () => taken = await _heard.HearAsync(() => Prepare(kind, payload), () => _disposed, DispatchExceptionAsync));
         return taken;
     }
 
@@ -1218,15 +1175,6 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    // The address a package's file is asked for at (ADR-0123), as ExGrid's PackageStylesheet gives it: the host's
-    // fingerprinted address where it knows one, else the path with the version as `?v=`. Written again here rather than
-    // taken from ExGrid's internals, which no package of the family reads (ADR-0201).
-    private static string AddressOf(ResourceAssetCollection assets, string path, string version)
-    {
-        var fingerprinted = assets[path];
-        return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
-    }
-
     /// <summary>
     /// Prints the whole report under the layout on screen, every row and column of it, in the browser (ADR-0886): the page
     /// around the pivot is not printed. The reader saves a PDF from the same dialog. The report is cut to
@@ -1321,7 +1269,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         // asked meanwhile is called off then (CallOff).
         if (_attaching)
             return;
-        await ReleaseAsync(_pivot, _module);
+        await ScriptModule.ReleaseAsync(_pivot, _module);
         _bridge?.Dispose();
         CallOff();
     }
@@ -1336,26 +1284,6 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         // A question's continuation may run inside Cancel and take itself off the list.
         foreach (var asked in _asked.Values.ToArray())
             asked.Cancel();
-    }
-
-    /// <summary>Stops the browser's pivot, and lets go what .NET holds of the browser.</summary>
-    private static async Task ReleaseAsync(IJSObjectReference? pivot, IJSObjectReference? module)
-    {
-        try
-        {
-            if (pivot is not null)
-            {
-                await pivot.InvokeVoidAsync("dispose");
-                await pivot.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
-            // pivot goes with it: nothing is left there to stop.
-        }
     }
 
     private static void WriteFolders(Utf8JsonWriter json, IReadOnlyList<PivotFieldFolder> folders)

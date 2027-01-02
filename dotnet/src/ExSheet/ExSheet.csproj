@@ -84,6 +84,10 @@
     <Compile Include="..\Shared\Components\HeldCalls.cs" Link="Components\HeldCalls.cs" />
     <Compile Include="..\Shared\Components\ClosingCircuit.cs" Link="Components\ClosingCircuit.cs" />
     <Compile Include="..\Shared\Components\CrossedText.cs" Link="Components\CrossedText.cs" />
+    <!-- The browser's events in their order, the module's address, and its letting go, alike in every Script adapter. -->
+    <Compile Include="..\Shared\Components\HeardEvents.cs" Link="Components\HeardEvents.cs" />
+    <Compile Include="..\Shared\Components\ScriptModule.cs" Link="Components\ScriptModule.cs" />
+    <Compile Include="..\Shared\Components\PackageFile.cs" Link="Components\PackageFile.cs" />
     <!-- Chrome slots filled with Razor (ADR-0410): the holders every adapter renders, and the Sheet's grid's slots,
          read and drawn as ExGrid's own adapter reads and draws them. -->
     <Compile Include="..\Shared\Components\RazorSlotHolders.cs" Link="Components\RazorSlotHolders.cs" />

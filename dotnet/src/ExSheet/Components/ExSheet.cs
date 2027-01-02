@@ -319,8 +319,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     // note of 2026-10-30).
     private readonly DocumentChangesReader _documentsHeard = new();
 
-    private readonly Queue<Func<Task>> _heard = new();
-    private bool _hearing;
+    private readonly HeardEvents _heard = new();
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -550,7 +549,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         }
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
-        var address = "./" + AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
+        var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
         IJSObjectReference? module = null;
         string? stamp;
         try
@@ -572,13 +571,13 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         }
         if (_disposed)
         {
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         if (module is null || stamp != ScriptCoreAsset.Stamp)
         {
             _module = null;
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             _refused = true;
             _ready.TrySetResult(null);
             _renderOwed = true;
@@ -605,7 +604,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         _labelIds = await module.InvokeAsync<string[]>("labelIds");
         if (_disposed)
         {
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         // What the attach carries is what the browser holds once it returns: anything that changes while it is on its
@@ -630,7 +629,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         {
             // Disposed while it attached, and the attach failed with it, as it does when the circuit closes.
             Calls.Stopped();
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             bridge.Dispose();
             return;
         }
@@ -640,7 +639,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             Calls.Stopped();
             _module = null;
             _bridge = null;
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             bridge.Dispose();
             throw;
         }
@@ -650,7 +649,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         }
         if (_disposed)
         {
-            await ReleaseAsync(sheet, module);
+            await ScriptModule.ReleaseAsync(sheet, module);
             bridge.Dispose();
             return;
         }
@@ -994,7 +993,8 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
 
     // The Sheet's events, handed to the Consumer one at a time in the order the browser raised them: a handler that
     // awaits finishes before the next is called. What a handler throws fails the component, as Blazor's own do.
-    internal Task HeardAsync(string kind, JsonElement payload) => InvokeAsync(() => HearAsync(Prepared(kind, payload)));
+    internal Task HeardAsync(string kind, JsonElement payload) => InvokeAsync(() =>
+        _heard.HearAsync(() => Prepare(kind, payload), () => _disposed, DispatchExceptionAsync));
 
     /// <summary>
     /// The Consumer's <see cref="ToolbarButton"/> numbered <paramref name="number"/> was pressed (ADR-0100): its
@@ -1082,48 +1082,6 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
 
     // Each slot drawn again is handed to the script, which moves it in, or wires it for the context it now holds.
     private Task ReportSlotsAsync() => _slots.ReportAsync(_sheet, () => _disposed);
-
-    // Read in the component's turn, against the parameters as they stand when the event arrives.
-    private Func<Task> Prepared(string kind, JsonElement payload)
-    {
-        try
-        {
-            return Prepare(kind, payload);
-        }
-        catch (Exception ex)
-        {
-            // An event .NET cannot read fails the component in its turn, as a handler's exception does.
-            return () => Task.FromException(ex);
-        }
-    }
-
-    private async Task HearAsync(Func<Task> hand)
-    {
-        _heard.Enqueue(hand);
-        if (_hearing)
-            return;
-        _hearing = true;
-        try
-        {
-            while (_heard.TryDequeue(out var next))
-            {
-                if (_disposed)
-                    continue;
-                try
-                {
-                    await next();
-                }
-                catch (Exception ex)
-                {
-                    await DispatchExceptionAsync(ex);
-                }
-            }
-        }
-        finally
-        {
-            _hearing = false;
-        }
-    }
 
     private Func<Task> Prepare(string kind, JsonElement payload)
     {
@@ -1813,15 +1771,6 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    // The address a package's file is asked for at (ADR-0123), as ExGrid's PackageStylesheet gives it: the host's
-    // fingerprinted address where it knows one, else the path with the version as `?v=`. Written again here rather than
-    // taken from ExGrid's internals, which no package of the family reads (ADR-0201).
-    private static string AddressOf(ResourceAssetCollection assets, string path, string version)
-    {
-        var fingerprinted = assets[path];
-        return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
-    }
-
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -1836,27 +1785,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         // While it attaches, the Sheet it makes is stopped once it is made, and the bridge let go after it.
         if (_attaching)
             return;
-        await ReleaseAsync(_sheet, _module);
+        await ScriptModule.ReleaseAsync(_sheet, _module);
         _bridge?.Dispose();
-    }
-
-    /// <summary>Stops the browser's Sheet, and lets go what .NET holds of the browser.</summary>
-    private static async Task ReleaseAsync(IJSObjectReference? sheet, IJSObjectReference? module)
-    {
-        try
-        {
-            if (sheet is not null)
-            {
-                await sheet.InvokeVoidAsync("dispose");
-                await sheet.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
-            // Sheet goes with it: nothing is left there to stop.
-        }
     }
 }

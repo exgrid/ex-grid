@@ -160,8 +160,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
     /// <summary>The browser's calls, in the order it made them, a call too large for a circuit's message among them.</summary>
     internal global::ExGrid.Components.HeldCalls Calls { get; } = new();
 
-    private readonly Queue<Func<Task>> _heard = new();
-    private bool _hearing;
+    private readonly HeardEvents _heard = new();
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -349,7 +348,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         }
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
-        var address = "./" + AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
+        var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
         IJSObjectReference? module = null;
         string? stamp;
         try
@@ -371,14 +370,14 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         if (_disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         if (module is null || stamp != ScriptCoreAsset.Stamp)
         {
             // Another version's module is let go at once: nothing of it is called.
             _module = null;
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             _refused = true;
             _renderOwed = true;
             StateHasChanged();
@@ -419,7 +418,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         {
             // Disposed while it attached, and the attach failed with it, as it does when the circuit closes: what
             // DisposeAsync left to the attach is let go here, and nobody is left to tell of the failure.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             bridge.Dispose();
             CallOff();
             return;
@@ -438,7 +437,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         {
             // Disposed while it attached: the browser's Board is stopped before the object it calls is let go, and
             // before what it asked meanwhile is refused or called off.
-            await ReleaseAsync(view, module);
+            await ScriptModule.ReleaseAsync(view, module);
             bridge.Dispose();
             CallOff();
             return;
@@ -623,45 +622,10 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
 
     // The Board's events, handed to the Consumer one at a time in the order the browser raised them: a handler that
     // awaits finishes before the next is called. What a handler throws fails the component, as Blazor's own do.
-    internal Task HeardAsync(string kind, JsonElement payload) => InvokeAsync(async () =>
-    {
+    internal Task HeardAsync(string kind, JsonElement payload) => InvokeAsync(() =>
         // What it names is found in the component's turn, as the event arrives: the Snapshot or the source it was raised
         // from, which the browser still holds, since it lets one go only after telling what it raised from it.
-        Func<Task> hand;
-        try
-        {
-            hand = Prepare(kind, payload);
-        }
-        catch (Exception ex)
-        {
-            // An event .NET cannot read fails the component in its turn, as a handler's exception does.
-            hand = () => Task.FromException(ex);
-        }
-        _heard.Enqueue(hand);
-        if (_hearing)
-            return;
-        _hearing = true;
-        try
-        {
-            while (_heard.TryDequeue(out var next))
-            {
-                if (_disposed)
-                    continue;
-                try
-                {
-                    await next();
-                }
-                catch (Exception ex)
-                {
-                    await DispatchExceptionAsync(ex);
-                }
-            }
-        }
-        finally
-        {
-            _hearing = false;
-        }
-    });
+        _heard.HearAsync(() => Prepare(kind, payload), () => _disposed, DispatchExceptionAsync));
 
     private Func<Task> Prepare(string kind, JsonElement payload)
     {
@@ -1078,15 +1042,6 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    // The address a package's file is asked for at (ADR-0123), as ExGrid's PackageStylesheet gives it: the host's
-    // fingerprinted address where it knows one, else the path with the version as `?v=`. Written again here rather than
-    // taken from ExGrid's internals, which no package of the family reads (ADR-0201).
-    private static string AddressOf(ResourceAssetCollection assets, string path, string version)
-    {
-        var fingerprinted = assets[path];
-        return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
-    }
-
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -1097,7 +1052,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         // asked meanwhile is called off then (CallOff).
         if (_attaching)
             return;
-        await ReleaseAsync(_view, _module);
+        await ScriptModule.ReleaseAsync(_view, _module);
         _bridge?.Dispose();
         CallOff();
     }
@@ -1116,27 +1071,5 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         _pivots.Clear();
         foreach (var asked in _asked.Values.Concat(_pivotAsked.Values.Select(asked => asked.Cancellation)))
             asked.Cancel();
-    }
-
-    /// <summary>Stops the browser's Board, and lets go what .NET holds of the browser.</summary>
-    private static async Task ReleaseAsync(IJSObjectReference? view, IJSObjectReference? module)
-    {
-        try
-        {
-            if (view is not null)
-            {
-                await view.InvokeVoidAsync("dispose");
-                await view.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
-            // Board goes with it: nothing is left there to stop. ExPivot, ExSheet and ExChart let go the same way; a
-            // Board that raised the cancellation put it in the host's log as an unhandled exception (the Hunt's
-            // widened Server runs, 2026-10-30 to 2026-11-02, where it failed the test that came after the Board's).
-        }
     }
 }

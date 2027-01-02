@@ -875,7 +875,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
-        var address = "./" + PackageStylesheet.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
+        var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
         IJSObjectReference? module = null;
         string? stamp;
         try
@@ -897,7 +897,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (_disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return;
         }
         if (module is null || stamp != ScriptCoreAsset.Stamp)
@@ -916,7 +916,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             var refusal = await module.InvokeAsync<string?>("loadScripts", ScriptsJson());
             if (_disposed)
             {
-                await ReleaseAsync(null, module);
+                await ScriptModule.ReleaseAsync(null, module);
                 return;
             }
             if (refusal is not null)
@@ -956,7 +956,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (_disposed)
         {
             // Disposed while it attached: the browser's grid is stopped before the object it calls is let go.
-            await ReleaseAsync(grid, module);
+            await ScriptModule.ReleaseAsync(grid, module);
             bridge.Dispose();
             return;
         }
@@ -3197,27 +3197,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         // While it attaches, the grid it makes is stopped once it is made, and the bridge let go after it.
         if (_attaching)
             return;
-        await ReleaseAsync(_grid, _module);
+        await ScriptModule.ReleaseAsync(_grid, _module);
         _bridge?.Dispose();
-    }
-
-    /// <summary>Stops the browser's grid, and lets go what .NET holds of the browser.</summary>
-    private static async Task ReleaseAsync(IJSObjectReference? grid, IJSObjectReference? module)
-    {
-        try
-        {
-            if (grid is not null)
-            {
-                await grid.InvokeVoidAsync("dispose");
-                await grid.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
-            // grid goes with it: nothing is left there to stop.
-        }
     }
 }
