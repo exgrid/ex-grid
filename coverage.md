@@ -5,12 +5,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 95.3% | 87.5% | 89.2% | 76.1% |
+| ExGrid | 95.3% | 87.5% | 89.3% | 76.1% |
 | ExSheet | 95.9% | 86.7% | 92.2% | 86.2% |
-| ExPivot | 93% | 84.2% | 84.8% | 82.4% |
+| ExPivot | 93% | 84.2% | 85% | 82.5% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84.1% | 73.9% | 73.8% |
-| Data | 96.8% | 89.4% | 94.5% | 89.9% |
+| Data | 96.8% | 89.4% | 94.4% | 89.9% |
 | **Total** | **95.4%** | **87.6%** | **90.5%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
@@ -19,9 +19,9 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |---|---|---|---|---|
 | `packages/core` | ExGrid | 96.1% | 88.8% | 23348 |
 | `packages/react` | ExGrid | 88.8% | 83.7% | 224 |
-| `packages/mantine` | ExGrid | 84.9% | 76.9% | 106 |
-| `packages/mui` | ExGrid | 86.9% | 78.5% | 115 |
-| `packages/blazor` | ExGrid | 86.7% | 70.7% | 1726 |
+| `packages/mantine` | ExGrid | 85.1% | 76.9% | 108 |
+| `packages/mui` | ExGrid | 87.1% | 78.5% | 117 |
+| `packages/blazor` | ExGrid | 86.8% | 70.9% | 1744 |
 | `packages/sheet` | ExSheet | 93.9% | 82.2% | 7904 |
 | `packages/sheet-engine` | ExSheet | 97.5% | 88.5% | 18388 |
 | `packages/sheet-xlsx` | ExSheet | 97.1% | 91.3% | 2325 |
@@ -29,14 +29,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/sheet-mantine` | ExSheet | 85.4% | 79% | 193 |
 | `packages/sheet-mui` | ExSheet | 88.2% | 79.2% | 204 |
 | `packages/sheet-blazor` | ExSheet | 81.4% | 58.7% | 759 |
-| `packages/pivot` | ExPivot | 92.2% | 81.2% | 5918 |
+| `packages/pivot` | ExPivot | 92.2% | 81.2% | 5919 |
 | `packages/pivot-engine` | ExPivot | 95.8% | 88.3% | 9122 |
 | `packages/pivot-xlsx` | ExPivot | 92.6% | 85% | 504 |
 | `packages/pivot-chart` | ExPivot | 100% | 96% | 186 |
 | `packages/pivot-react` | ExPivot | 94.1% | 76.6% | 86 |
-| `packages/pivot-mantine` | ExPivot | 72.9% | 63.3% | 185 |
-| `packages/pivot-mui` | ExPivot | 76.9% | 64.6% | 195 |
-| `packages/pivot-blazor` | ExPivot | 70.5% | 55.5% | 709 |
+| `packages/pivot-mantine` | ExPivot | 73.2% | 63.9% | 187 |
+| `packages/pivot-mui` | ExPivot | 77.1% | 65.1% | 197 |
+| `packages/pivot-blazor` | ExPivot | 71% | 55.4% | 722 |
 | `packages/chart` | ExChart | 95.9% | 91.1% | 23674 |
 | `packages/chart-react` | ExChart | 93.5% | 75.7% | 155 |
 | `packages/chart-mantine` | ExChart | 95.3% | 85.9% | 43 |
@@ -56,19 +56,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/30/2026 - 16:51:44 |
+| Generated on: | 01/02/2027 - 09:21:56 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 2098 |
-| Files: | 826 |
-| **Line coverage:** | 90.5% (126882 of 140181) |
-| Covered lines: | 126882 |
-| Uncovered lines: | 13299 |
-| Coverable lines: | 140181 |
-| Total lines: | 195479 |
-| **Branch coverage:** | 86% (96719 of 112459) |
-| Covered branches: | 96719 |
-| Total branches: | 112459 |
+| Classes: | 2102 |
+| Files: | 828 |
+| **Line coverage:** | 90.5% (127029 of 140294) |
+| Covered lines: | 127029 |
+| Uncovered lines: | 13265 |
+| Coverable lines: | 140294 |
+| Total lines: | 195593 |
+| **Branch coverage:** | 86% (96739 of 112479) |
+| Covered branches: | 96739 |
+| Total branches: | 112479 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -965,8 +965,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.UnsavedChanges.Entry<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.Painted<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.PutBackPlan<TRow>|100%||
-|ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
 |ExGrid.Rows.UnsavedChanges<TRow>|95.6%|90%|
+|ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
 |ExGrid.Rows.UnsavedRow<TRow>|100%||
 |ExGrid.Rows.UnsavedRows<TRow>|100%||
 |ExGrid.Selection.GridFillIntent|100%||
@@ -1209,7 +1209,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
+|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
@@ -1327,7 +1327,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|82%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|95%|81.4%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.StandardInfo|100%||
@@ -1438,16 +1438,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Workbooks.DateFormats|66%|64.5%|
 
 </details>
-<details><summary>ExGrid.MudBlazor - 87.2%</summary>
+<details><summary>ExGrid.MudBlazor - 87.9%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid.MudBlazor**|**87.2%**|**51%**|
+|**ExGrid.MudBlazor**|**87.9%**|**51.7%**|
+|ExGrid.MudBlazor.MudCheckBoxMarkup|94.1%|62.5%|
+|ExGrid.MudBlazor.MudDrawnCheckBox|100%||
 |ExGrid.MudBlazor.MudExGridFont|100%||
 |ExGrid.MudBlazor.MudExGridPaper|100%|96.8%|
 |ExGrid.MudBlazor.MudExGridPresentation|100%|100%|
 |ExGrid.MudBlazor.MudExGridScriptCompletion|0%|0%|
-|ExGrid.MudBlazor.MudExGridScriptFilterPanel|93.4%|79.1%|
+|ExGrid.MudBlazor.MudExGridScriptFilterPanel|94.5%|80.7%|
 |ExGrid.MudBlazor.MudExGridScriptFindPanel|100%|90%|
 |ExGrid.MudBlazor.MudExGridScriptMenu|100%|100%|
 |ExGrid.MudBlazor.MudExGridStylesheet|100%||
@@ -1457,11 +1459,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.MudBlazor.ScriptSlotMarkup|100%|100%|
 
 </details>
-<details><summary>ExPivot - 46%</summary>
+<details><summary>ExPivot - 46.6%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExPivot**|**46%**|**43.8%**|
+|**ExPivot**|**46.6%**|**43.8%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|52%|38.8%|
 |ExGrid.Components.HeldCalls|79.3%|64.2%|
@@ -1504,8 +1506,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Chrome.PivotFormatRuleView|0%||
 |ExPivot.Chrome.PivotGroupUnitView|0%||
 |ExPivot.Chrome.PivotGroupView|0%||
-|ExPivot.Chrome.PivotItemChoiceView|0%||
-|ExPivot.Chrome.PivotItemFilterView|0%||
+|ExPivot.Chrome.PivotItemChoiceView|100%||
+|ExPivot.Chrome.PivotItemFilterView|100%||
 |ExPivot.Chrome.PivotLabelFilterView|0%||
 |ExPivot.Chrome.PivotMenuItemView|100%||
 |ExPivot.Chrome.PivotMenuView|100%||
@@ -1766,8 +1768,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.RecordColumns.FieldColumns<TRecord>|89.7%|93.7%|
 |ExPivot.Engine.RecordColumns<TRecord>|91.5%|94%|
 |ExPivot.Engine.RecordColumns<TRecord>|90%|90%|
-|ExPivot.Engine.RecordPivotSource<TRecord>|93.8%|70%|
 |ExPivot.Engine.RecordPivotSource<TRecord>|100%|100%|
+|ExPivot.Engine.RecordPivotSource<TRecord>|93.8%|70%|
 |ExPivot.Engine.ReportBuilder|99.7%|99.5%|
 |ExPivot.Engine.ReportBuilder.ChildOrder|100%|100%|
 |ExPivot.Engine.ReportBuilder.Walk|100%|100%|
@@ -1783,16 +1785,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.ValueFieldPlan|100%||
 
 </details>
-<details><summary>ExPivot.MudBlazor - 0.2%</summary>
+<details><summary>ExPivot.MudBlazor - 8.1%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExPivot.MudBlazor**|**0.2%**|**0%**|
+|**ExPivot.MudBlazor**|**8.1%**|**7.6%**|
+|ExGrid.MudBlazor.MudCheckBoxMarkup|94.1%|62.5%|
+|ExGrid.MudBlazor.MudDrawnCheckBox|100%||
 |ExPivot.MudBlazor.MudExPivotStylesheet|100%||
 |ExPivot.MudBlazor.MudPivotChrome|0%|0%|
 |ExPivot.MudBlazor.MudPivotChrome<TPart, TView>|0%|0%|
 |ExPivot.MudBlazor.MudPivotIcons|0%|0%|
-|ExPivot.MudBlazor.MudPivotScriptActions|0%||
+|ExPivot.MudBlazor.MudPivotScriptActions|100%||
 |ExPivot.MudBlazor.MudPivotScriptCalculatedField|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptConditionalFormats|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptDetailsDialog|0%||
@@ -1801,7 +1805,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.MudBlazor.MudPivotScriptFieldList|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptFieldSettings|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptGroup|0%|0%|
-|ExPivot.MudBlazor.MudPivotScriptItemFilter|0%|0%|
+|ExPivot.MudBlazor.MudPivotScriptItemFilter|59.2%|66.6%|
 |ExPivot.MudBlazor.MudPivotScriptLabelFilter|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptMenu|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptReportFilters|0%|0%|
@@ -1810,7 +1814,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.MudBlazor.MudPivotScriptToolbar|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptValueFieldSettings|0%|0%|
 |ExPivot.MudBlazor.MudPivotScriptValueFilter|0%|0%|
-|ExPivot.MudBlazor.PivotSlotMarkup|0%||
+|ExPivot.MudBlazor.PivotSlotMarkup|100%||
 
 </details>
 <details><summary>ExSheet - 75.6%</summary>
