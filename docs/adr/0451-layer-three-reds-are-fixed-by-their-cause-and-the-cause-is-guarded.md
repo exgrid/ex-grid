@@ -802,3 +802,22 @@ the rule for every such part, and the third.
   it waits in place of saying that the source failed. The same change, made for every call the browser makes, closes it.)*
 - **The fourth widened night's cause 2**, a lost row Action that was not said: one run, not reproduced. Its test now
   makes its input on one path only, and the input journal names its numbers next time.
+- **A page that stood still in the browser's own code** (run 53204153654, the hunt of `main` at 74153f6b begun on
+  2027-01-01 at 21:43 UTC): one red, once in its ten, at full speed, on the Server host in Edge 158.0.4370.45. Not
+  reproduced, its cause not known. In `circuit.spec.mjs`, "a click straight after a key keeps each pair in order" (ED-22),
+  the click on F10 never came back. The page answered nothing from then on. The host gave its circuit up half a minute
+  later, as it does where no ping comes, and the page still stood when the test's five minutes were over.
+
+  *It was no script's loop.* The harness ends the script that holds such a page, through a session attached before, and the
+  page did not answer then either. An endless loop, an endless chain of promises and a `MutationObserver` that sets itself
+  off were each ended so within 25 ms, tried in the same version of Edge and in Chromium. So the page's main thread was in
+  the browser's own code: in work that does not end, such as a layout the page had asked for, or waiting for another of
+  the browser's threads or processes. Which of the two is not known, so the product is not cleared. In the same version of
+  Edge, with four lanes, the test and the five around it a hundred times over, and then its twelve clicks a thousand
+  times, were green throughout. The night's trace could not be read.
+
+  **The guard** is for the next time. A test that times out on a page that no longer answers now prints, before anything is
+  ended, what each of the browser's processes was doing (`browser-processes.mjs`): a renderer at work is the first of the
+  two, one asleep the second, beside the threads and processes it may be waiting for. `harness-reading.spec.mjs` holds it
+  to telling a page at work from one that stands still, and a page whose process the system had stopped on purpose gave
+  the night's own error, with those lines before it.

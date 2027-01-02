@@ -1,4 +1,5 @@
-import { test, expect, alterPage, circuitQuiet, holdAnswers, scrollRowToTop, setRoundTrip, settled } from './fixtures.mjs';
+import { browserProcesses } from './browser-processes.mjs';
+import { test, expect, alterPage, circuitQuiet, holdAnswers, ownContext, scrollRowToTop, setRoundTrip, settled } from './fixtures.mjs';
 import { BASE_URL, LATENCY_CONTROL_URL, SERVER } from './hosting.mjs';
 import { blend, offDevicePixels, onDeviceGrid, paints, pixelsApart, stillPictures, wholePixelCentres } from './pixels.mjs';
 
@@ -197,4 +198,34 @@ test('where to read: the edges off the device pixels, the pixels a box covers wh
     const inDevicePixels = (box, scale) => Object.fromEntries(Object.entries(box).map(([k, v]) => [k, +(v * scale).toFixed(6)]));
     expect(inDevicePixels(onDeviceGrid({ x: 10.2, y: 5, width: 3, height: 3 }, 2), 2)).toEqual({ x: 20, y: 10, width: 7, height: 6 });
     expect(inDevicePixels(onDeviceGrid({ x: 10, y: 5, width: 3, height: 3 }, 1.5, 1), 1.5)).toEqual({ x: 13, y: 6, width: 8, height: 8 });
+});
+
+test('browserProcesses tells a page at work from one that stands still, without asking the page (ADR-0451) @behaviour', async ({ browser }) => {
+    test.skip(browser.browserType().name() !== 'chromium' || process.platform !== 'linux', 'the processes are named by the DevTools protocol, and read from /proc');
+    const context = await ownContext(browser);
+    try {
+        const page = await context.newPage();
+        await page.goto('/repeated-values');
+        const renderers = async () => (await browserProcesses(page, { over: 300 }))
+            .map((line) => /^renderer (\d+).*: main thread ([A-Z]), (\d+) ticks in 300 ms/.exec(line)).filter(Boolean)
+            .map(([, pid, state, ticks]) => ({ pid: Number(pid), state, ticks: Number(ticks) }));
+
+        // A script that holds the page for good, begun once this call has come back; closing the page ends it. Its renderer is
+        // the one that works: the file's own page is idle.
+        // spec-lint: fixed-wait: no wait: the timer only lets this call come back before the loop holds the page
+        await page.evaluate(() => { setTimeout(() => { for (;;); }); });
+        const [working] = (await renderers()).sort((a, b) => b.ticks - a.ticks);
+        expect(working, 'the renderer of a page at work').toEqual({ pid: expect.any(Number), state: 'R', ticks: expect.any(Number) });
+        expect(working.ticks, 'the CPU it used').toBeGreaterThan(0);
+
+        process.kill(working.pid, 'SIGSTOP');
+        try {
+            expect((await renderers()).find(({ pid }) => pid === working.pid), 'the same renderer, stopped by the system')
+                .toEqual({ pid: working.pid, state: 'T', ticks: 0 });
+        } finally {
+            process.kill(working.pid, 'SIGCONT');
+        }
+    } finally {
+        await context.close();
+    }
 });
