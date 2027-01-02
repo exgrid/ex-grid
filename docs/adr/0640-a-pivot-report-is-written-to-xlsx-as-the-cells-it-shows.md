@@ -109,7 +109,7 @@ One worksheet, named by the application or `Pivot Report`.
   formula over them in Excel answers as it would over Excel's own.
 - **The header rows and the label columns are frozen**, as they are pinned on screen.
 - **Bold says what a row is**: the header, a group row, a subtotal and a grand total, the rows the
-  grid paints in a heavier weight ([ADR-0024](./0024-row-kind-is-separate-from-cell-state.md)). No colour is written: the report's colours are Visual Tokens of the application's
+  grid paints in a heavier weight ([ADR-0024](./0024-row-kind-is-a-declared-role-not-a-hierarchy.md)). No colour is written: the report's colours are Visual Tokens of the application's
   theme ([ADR-0027](./0027-appearance-travels-in-css-geometry-travels-in-csharp.md)), which a file does
   not have.
 - **A column is as wide as its longest text**, counted in characters (a wide East Asian character as
