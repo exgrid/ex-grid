@@ -85,6 +85,19 @@ public class ScriptGridHandleTests : BunitContext
         Assert.Empty(cut.FindAll("[aria-busy]"));
     }
 
+    [Fact] // ADR-0123, ERR-10: a script whose load the circuit calls off, as it does one it has waited a minute for, is refused as one that does not load is, never left busy and silent
+    public void ADR0123_a_script_whose_load_the_circuit_calls_off_is_refused_and_said()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var cut = Grid();
+
+        stamp.SetException(new TaskCanceledException("The import took longer than the circuit waits."));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-ex-notice='script']")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Empty(_module.Invocations["attach"]);
+    }
+
     [Fact] // ADR-0331 / ADR-0441 section 1: a view is read from the browser, and handed back by the number it keeps it under, ahead of the state that brings its rows
     public async Task ADR0441_a_view_read_crosses_back_by_its_number_ahead_of_the_rows()
     {

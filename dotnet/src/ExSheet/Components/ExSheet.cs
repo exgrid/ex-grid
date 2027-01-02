@@ -550,34 +550,15 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
         var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
-        IJSObjectReference? module = null;
-        string? stamp;
-        try
-        {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", address);
-            _module = module;
-            stamp = await module.InvokeAsync<string?>("stamp");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
-        {
-            // A module that does not load, by a fault of the page's or of the circuit's, or one older than the stamp,
-            // which has no `stamp` to call: refused as another version's is (ADR-0123), so a command waiting is told.
-            stamp = null;
-        }
-        catch (JsonException)
-        {
-            // An answer that is not a string is no stamp of this family's.
-            stamp = null;
-        }
+        var module = await ScriptModule.LoadAsync(JS, address, ScriptCoreAsset.Stamp, loading => _module = loading);
         if (_disposed)
         {
             await ScriptModule.ReleaseAsync(null, module);
             return;
         }
-        if (module is null || stamp != ScriptCoreAsset.Stamp)
+        if (module is null)
         {
             _module = null;
-            await ScriptModule.ReleaseAsync(null, module);
             _refused = true;
             _ready.TrySetResult(null);
             _renderOwed = true;

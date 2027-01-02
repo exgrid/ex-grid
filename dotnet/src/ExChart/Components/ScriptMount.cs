@@ -192,35 +192,16 @@ internal sealed class ScriptMount(
     private async Task<Mounted> AttachAsync(ResourceAssetCollection assets, ElementReference root, string function, Func<string> attach)
     {
         var address = "./" + PackageFile.AddressOf(assets, ScriptPath, ScriptCoreAsset.Version);
-        IJSObjectReference? module = null;
-        string? stamp;
-        try
-        {
-            module = await js.InvokeAsync<IJSObjectReference>("import", address);
-            _module = module;
-            stamp = await module.InvokeAsync<string?>("stamp");
-        }
-        catch (JSException)
-        {
-            // A module that does not load, or one older than the stamp, which has no `stamp` to call.
-            stamp = null;
-        }
-        catch (JsonException)
-        {
-            // An answer that is not a string is no stamp of this family's.
-            stamp = null;
-        }
+        var module = await ScriptModule.LoadAsync(js, address, ScriptCoreAsset.Stamp, loading => _module = loading);
         if (Disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
             await ScriptModule.ReleaseAsync(null, module);
             return Mounted.Gone;
         }
-        if (module is null || stamp != ScriptCoreAsset.Stamp)
+        if (module is null)
         {
-            // Another version's module is let go at once: nothing of it is called.
             _module = null;
-            await ScriptModule.ReleaseAsync(null, module);
             return Mounted.Refused;
         }
         var json = attach();

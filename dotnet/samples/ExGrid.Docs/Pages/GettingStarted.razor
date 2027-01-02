@@ -135,12 +135,13 @@
         </p>
         <ul>
             <li>
-                <b>"This page holds another version of the grid's script. Reload the page."</b> The grid shows this
-                in place of its rows, and says it once to a screen reader, when the script it loaded is not the one
-                it was built with: a tab opened before a deploy, a proxy that ignores the address's version, or a
-                script that did not load at all. It attaches nothing to that script, so nothing in the grid can be
-                selected or typed in, and it still asks your application for its rows. Reloading brings the
-                matching files.
+                <b>"This page holds another version of the grid's script. Reload the page."</b> A grid, a Sheet, a
+                pivot, a chart or a board shows this in place of what it draws, and says it once to a screen reader,
+                when the script it loaded is not the one it was built with: a tab opened before a deploy, a proxy that
+                ignores the address's version, or a script that did not load at all. On Blazor Server that is also a
+                script the browser has not loaded by the time the circuit stops waiting for it, a minute unless you
+                set <code>JSInteropDefaultCallTimeout</code>. It attaches nothing to that script, so nothing in it can
+                be selected or typed in. Reloading brings the matching files.
             </li>
             <li>
                 <b>"This page holds another version's stylesheet. Reload the page."</b> A grid, a Sheet or a pivot

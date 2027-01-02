@@ -436,6 +436,23 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(isRefused ? 0 : 1, _module.Invocations[isSurface ? "attachSurface" : "attachChart"].Count);
     }
 
+    [Theory] // ADR-0123, ERR-10: a script whose load the circuit calls off, as it does one it has waited a minute for, is refused as one that does not load is, never left busy and silent
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADR0123_a_script_whose_load_the_circuit_calls_off_is_refused_and_said(bool isSurface)
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        IRenderedComponent<IComponent> cut = isSurface
+            ? Render<ScriptSurface>(ps => ps.Add(c => c.Definition, Vol()))
+            : Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1))));
+
+        stamp.SetException(new TaskCanceledException("The import took longer than the circuit waits."));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ex-chart-script-notice")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Empty(_module.Invocations[isSurface ? "attachSurface" : "attachChart"]);
+    }
+
     [Fact] // A11Y-20's note of 2026-12-26, ADR-0344: a chart that reads a source is mounting no longer once the script has attached, and Busy still until the answer
     public void A11Y20_a_chart_that_reads_a_source_stays_busy_once_it_has_attached()
     {

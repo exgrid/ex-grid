@@ -94,6 +94,20 @@ public class ScriptGridFormulaEntryTests : BunitContext
             "The module \"./js/formula.js\" did not load: 404.", cut.Find("[data-ex-notice=script-function]").TextContent));
     }
 
+    [Fact] // ADR-0431 section 1, ADR-0123: a module whose load the circuit calls off is said in the grid's place too, by its address, never left busy and silent
+    public void ADR0431_a_module_whose_load_the_circuit_calls_off_is_said_in_the_grids_place()
+    {
+        _module.Setup<string?>("loadScripts", _ => true).SetException(new TaskCanceledException("The load took longer than the circuit waits."));
+
+        var cut = Grid(ps => ps.Add(g => g.ReferencesIn, ReferencesIn).Add(g => g.PointAt, PointAt).Add(g => g.ReferenceText, ReferenceText));
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "The module \"./js/formula.js\" did not load: the browser did not answer in time. Reload the page.",
+            cut.Find("[data-ex-notice=script-function]").TextContent));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Empty(_module.Invocations["attach"]);
+    }
+
     [Fact] // ADR-0431 section 1: a function first given after the grid was made is refused by name
     public void ADR0431_a_function_first_given_later_is_refused()
     {

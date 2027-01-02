@@ -876,32 +876,16 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         // The script this build was made with, by an address that changes with its content (ADR-0123), and refused
         // when the browser holds another version's: nothing is attached, and the root says so.
         var address = "./" + PackageFile.AddressOf(Assets, ScriptPath, ScriptCoreAsset.Version);
-        IJSObjectReference? module = null;
-        string? stamp;
-        try
-        {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", address);
-            _module = module;
-            stamp = await module.InvokeAsync<string?>("stamp");
-        }
-        catch (JSException)
-        {
-            // A module that does not load, or one older than the stamp, which has no `stamp` to call.
-            stamp = null;
-        }
-        catch (JsonException)
-        {
-            // An answer that is not a string is no stamp of this family's.
-            stamp = null;
-        }
+        var module = await ScriptModule.LoadAsync(JS, address, ScriptCoreAsset.Stamp, loading => _module = loading);
         if (_disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
             await ScriptModule.ReleaseAsync(null, module);
             return;
         }
-        if (module is null || stamp != ScriptCoreAsset.Stamp)
+        if (module is null)
         {
+            _module = null;
             _refused = true;
             _renderOwed = true;
             StateHasChanged();
@@ -913,7 +897,18 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (_scripts.Count > 0)
         {
             // The Consumer's functions, loaded before the grid is mounted, so no key is decided without them (ADR-0431).
-            var refusal = await module.InvokeAsync<string?>("loadScripts", ScriptsJson());
+            string? refusal;
+            try
+            {
+                refusal = await module.InvokeAsync<string?>("loadScripts", ScriptsJson());
+            }
+            catch (OperationCanceledException)
+            {
+                // Called off by the circuit, as the grid's own script may be (ScriptModule.LoadAsync): said as a module
+                // the browser could not load is, since Blazor lets the cancellation pass without a word.
+                refusal = string.Join(" ", _scripts.Select(script => script.Module).Distinct(StringComparer.Ordinal)
+                    .Select(at => $"The module \"{at}\" did not load: the browser did not answer in time.")) + " Reload the page.";
+            }
             if (_disposed)
             {
                 await ScriptModule.ReleaseAsync(null, module);
