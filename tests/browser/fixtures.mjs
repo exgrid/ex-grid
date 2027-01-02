@@ -1,5 +1,6 @@
 import { test as base, expect, errors } from '@playwright/test';
 import fs from 'node:fs';
+import { browserProcesses } from './browser-processes.mjs';
 import { BASE_URL, HOSTING, HOST_LOG, HOST_PORT, LATENCY_CONTROL_URL, REACT, SERVER } from './hosting.mjs';
 import { readTextContrast } from './text-contrast.mjs';
 
@@ -1225,9 +1226,10 @@ async function watchForHang(page) {
  * no reading comes back, and an assertion waiting on one reports what it last saw, or nothing: seen in CI
  * on WebAssembly (PR #348), where a page stopped answering after a click and its teardown then waited five
  * minutes more for nothing. Ended, the script lets the page answer again, and the input journal says which
- * inputs led there. Answers null for a page that answers, and otherwise what was done. How long a page may
- * take to answer bounds this diagnosis only, never an outcome: it is asked only of a test that has timed
- * out already.
+ * inputs led there. A page no script holds stands still in the browser's own code, and nothing in it can be
+ * asked why, so what the browser's processes are doing is printed first (browser-processes.mjs). Answers null
+ * for a page that answers, and otherwise what was done. How long a page may take to answer bounds this
+ * diagnosis only, never an outcome: it is asked only of a test that has timed out already.
  */
 async function endHungScript(page, { wait = 5_000 } = {}) {
     const answers = async () => {
@@ -1244,6 +1246,8 @@ async function endHungScript(page, { wait = 5_000 } = {}) {
     if (watched.session === undefined) {
         return `the page stopped answering, and the script holding it could not be ended: ${watched.refused}`;
     }
+    const doing = await browserProcesses(page).catch((error) => [`what its browser is doing could not be read: ${error.message}`]);
+    doing.forEach((line) => console.log(`hung-page ${line}`));
     // Its answer is not awaited: it is the page's to give, once the script has ended; the page answering
     // again is what is read.
     const ended = watched.session.send('Runtime.terminateExecution').then(() => '', (error) => `: ${error.message}`);

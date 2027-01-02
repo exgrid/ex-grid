@@ -566,6 +566,16 @@ voided and answered. On WebAssembly the core runs in the page and logs nothing (
 empty there and the script's calls and replies are the record. A passing test attaches nothing.
 `input-journal.spec.mjs` reads the journal from a grid that passed, to pin what it says.
 
+### A page that stopped answering says what its browser was doing
+
+A test that timed out on a page that no longer answers prints `hung-page` lines in the run's output: one
+for the main thread of each of the browser's processes, and one for every other thread that was awake or
+used the CPU, over one second (`browser-processes.mjs`, read from `/proc`, so on Linux alone). A renderer
+whose main thread is at `R`, with some hundred ticks, was at work, and one at `S` with none waited for
+another thread or process. Then the harness ends the script that holds the page, and the last line says
+whether the page answered again. If it did not, no script held it: it stood still in the browser's own
+code, and the lines before are all there is to go by.
+
 ## What a test shares with the rest of its file
 
 A spec file boots the app once; every test in it mounts its page afresh (ADR-0056). Booting
@@ -789,8 +799,8 @@ nobody had asked for. What that means when writing a test:
   block, and naming the chunks that kept a busy wire from going quiet; `stillPictures` taking
   every picture again after a change made between them, failing with the change named when the
   page never holds still, and not counting Playwright's own write to the fields; `paints`
-  admitting either byte of ticket 92's 78.53 and only the byte of a whole value; and the
-  device-pixel tools.
+  admitting either byte of ticket 92's 78.53 and only the byte of a whole value; the
+  device-pixel tools; and `browserProcesses` telling a page at work from one that stands still.
 - `settled-mark.spec.mjs` — the Settled Mark (ADR-0220) read with no retry: off in the keydown on the
   Server host, back once the key's move is painted, changing once each way; twenty arrows typed at
   once over a 150 ms round trip, the Name Box read once straight after the mark; the offset after a
