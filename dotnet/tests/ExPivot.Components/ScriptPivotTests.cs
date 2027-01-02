@@ -90,6 +90,19 @@ public class ScriptPivotTests : BunitContext
         Assert.Empty(cut.FindAll("[aria-busy]"));
     }
 
+    [Fact] // ADR-0123, ERR-10: a script whose load the circuit calls off, as it does one it has waited a minute for, is refused as one that does not load is, never left busy and silent
+    public void ADR0123_a_script_whose_load_the_circuit_calls_off_is_refused_and_said()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var cut = Pivot(SalesData.Bundled());
+
+        stamp.SetException(new TaskCanceledException("The import took longer than the circuit waits."));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-ex-notice='script']")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Empty(_module.Invocations["attach"]);
+    }
+
     [Fact] // ADR-0060, ADR-0370 section 10: the attach carries the Consumer's word for each id the module names, and none it does not answer
     public void ADR0370_the_attach_carries_the_words_Label_answers()
     {

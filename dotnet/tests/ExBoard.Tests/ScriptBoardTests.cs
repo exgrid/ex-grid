@@ -173,6 +173,19 @@ public sealed class ScriptBoardTests : BunitContext
         Assert.Empty(cut.FindAll("[aria-busy]"));
     }
 
+    [Fact] // ADR-0123, ERR-10: a script whose load the circuit calls off, as it does one it has waited a minute for, is refused as one that does not load is, never left busy and silent
+    public void ADR0123_a_script_whose_load_the_circuit_calls_off_is_refused_and_said()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var cut = Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("""[{"desk": "Rates", "day": "2026-10-19"}]""") });
+
+        stamp.SetException(new TaskCanceledException("The import took longer than the circuit waits."));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-ex-notice='script']")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Empty(_module.Invocations["attach"]);
+    }
+
     [Fact] // ADR-0123, ERR-9: the script is imported by the host's fingerprinted address where it knows one, else by the plain one with the shipped file's version
     public void ERR9_the_script_is_imported_by_an_address_that_moves_with_its_content()
     {
