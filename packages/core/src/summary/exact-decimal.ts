@@ -5,6 +5,7 @@
 // written as a format shows it.
 
 import { type SnapshotDecimal } from '@ex-grid/data';
+import { canonicalDecimal } from '../../../shared/src/canonical-decimal';
 import { decimalPartsOf } from '../query/numbers';
 
 export { decimalAdd, decimalCanonical, decimalCompare, decimalDivide, decimalToNumber } from '@ex-grid/data';
@@ -24,7 +25,7 @@ export type Midpoint = 'toEven' | 'awayFromZero';
 /** The decimal C# reads a value as, or `undefined` where no decimal holds it: a `number` as .NET converts a
  * double (fifteen significant digits), a `bigint` exactly while a decimal can hold it. */
 export function decimalOf(value: number | bigint): ExactDecimal | undefined {
-    if (typeof value === 'bigint') return value >= limit || value <= -limit ? undefined : canonical(value, 0);
+    if (typeof value === 'bigint') return value >= limit || value <= -limit ? undefined : canonicalDecimal(value, 0);
     const parts = decimalPartsOf(value);
     if (parts === undefined) return undefined;
     // Trailing zeros come off while the digits are still a safe integer, as .NET's VarDecFromR8 takes them
@@ -43,7 +44,7 @@ export function decimalOf(value: number | bigint): ExactDecimal | undefined {
 export function decimalRound(value: ExactDecimal, places: number, midpoint: Midpoint = 'toEven'): ExactDecimal {
     if (!Number.isInteger(places) || places < 0 || places > maxScale) throw new RangeError(`A decimal rounds to 0 to 28 places, not ${places}.`);
     if (value.scale <= places) return value;
-    return canonical(roundedQuotient(value.mantissa, tenToThe(value.scale - places), midpoint), places);
+    return canonicalDecimal(roundedQuotient(value.mantissa, tenToThe(value.scale - places), midpoint), places);
 }
 
 /** The decimal's text as C# writes it in the invariant culture: its digits, a point and its places. */
@@ -52,16 +53,6 @@ export function decimalText(value: ExactDecimal): string {
     const sign = value.mantissa < 0n ? '-' : '';
     if (value.scale === 0) return sign + digits;
     return `${sign}${digits.slice(0, -value.scale)}.${digits.slice(-value.scale)}`;
-}
-
-function canonical(mantissa: bigint, scale: number): ExactDecimal {
-    let digits = mantissa;
-    let places = scale;
-    while (places > 0 && digits % 10n === 0n) {
-        digits /= 10n;
-        places -= 1;
-    }
-    return Object.freeze({ mantissa: digits, scale: digits === 0n ? 0 : places });
 }
 
 let bigPowersOfTen: readonly bigint[] | undefined;

@@ -4,16 +4,15 @@
 // nothing: the Workbook, its Formulas and what each input means are the Script Core's, in the browser.
 
 import {
-    builtInLabelIds, type AggregateResult, type GridChromeStylesheet, type GridSelection, type GridSummaryRequest, type GridSummaryResult, type SelectionSummary,
-    type GridFont, type SummaryFigure, type ViewportSize,
+    builtInLabelIds, type GridChromeStylesheet, type GridSummaryRequest, type GridFont, type SummaryFigure, type ViewportSize,
 } from '@ex-grid/core';
 import {
-    crossingCalls, describeAnswer, HeldMessages, holdPointingScope, isGridRazorSlotName, RazorSlotHost, ScriptModules, slotHostOptionsOf, takeMount, WireMetrics, type GridRazorSlotName,
+    crossingCalls, describeAnswer, HeldMessages, holdPointingScope, isGridRazorSlotName, parsed, RazorSlotHost, ScriptModules, slotHostOptionsOf, takeMount, WireMetrics, wireSelection,
+    wireSummary, type GridRazorSlotName,
     type LoadedScriptFunction, type WireScript,
     type PagePointingScope,
     type WireHeld, type WirePresentationDefaults,
 } from '@ex-grid/blazor-shared';
-import { decimalText } from '@ex-grid/data';
 import {
     createSheet, PointingScope, sheetWords, type FocusFormatReading, type GridPointedAt, type PointingRefusal, type SheetChrome, type SheetHandle, type SheetLabel, type SheetOptions, type SheetTurn,
     type SheetToolbarCommand, type SheetToolbarContent, type SheetWordId, type TableRow,
@@ -595,13 +594,6 @@ function attached(root: HTMLElement, bridge: DotNetHandle, init: WireAttach, fun
     });
 }
 
-/** JSON .NET wrote, in a shape the adapter's own C# writes, member for member. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote, and so the one assertion is here
-export function parsed<T>(json: string): T {
-    if (typeof json !== 'string') throw new TypeError('Internal: .NET sent the bridge something other than JSON text.');
-    return JSON.parse(json) as T; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shapes ExSheet.Components writes; each reader checks what it reads
-}
-
 // A command's answer, or the Sheet's refusal of it, which crosses as data: any other failure is the command's.
 function answered<T>(command: () => T): WireAnswer<T> {
     try {
@@ -731,7 +723,7 @@ function handlers(
         onShowToolbarChanged: shown => { send('showToolbarChanged', shown); },
         onSummaryFiguresChanged: figures => { send('summaryFiguresChanged', figures); },
         onSelectionChanged: selection => { send('selectionChanged', wireSelection(selection)); },
-        onSelectionSummaryChanged: summary => { send('selectionSummaryChanged', wireSummary(summary)); },
+        onSelectionSummaryChanged: summary => { send('selectionSummaryChanged', wireSummary(summary, wireRequest)); },
         onEditingChanged: open => { send('editingChanged', open); },
         // Raised as the operation that moved it ends, ahead of its document, so .NET has it when the Consumer renders on the
         // document and before the command's answer.
@@ -794,25 +786,8 @@ function sheetPageScope(id: string): { readonly scope: SheetPageScope; readonly 
     return { scope: held.scope, release: held.release };
 }
 
-/** A Selection as .NET reads it back (`GridSelection.Reported`): its ranges, its Focus, and which range holds the
- * Focus; no range and no Focus for none. Written as Blazor's ExGrid and ExPivot write their own. */
-export function wireSelection(selection: Pick<GridSelection, 'ranges' | 'focus' | 'focusRange'>): unknown {
-    const { focus, focusRange } = selection;
-    if (focus === undefined || focusRange === undefined) return { ranges: [], focus: null, focusRangeIndex: 0 };
-    // By identity: the Focus range is one of the ranges, and a rectangle selected twice is two ranges alike.
-    const focusRangeIndex = selection.ranges.indexOf(focusRange);
-    if (focusRangeIndex < 0) throw new Error('Internal: a Selection\'s Focus range is not among its ranges.');
-    return { ranges: selection.ranges, focus, focusRangeIndex };
-}
-
-/** A Selection Summary as .NET reads it back: its status, the question and the answer, an exact figure as its
- * decimal's digits, which no JSON number holds. Written as Blazor's ExPivot writes its own, but for the columns: a
- * Sheet's are its letters, A onwards, as many as the Sheet Size holds (ADR-0460), which .NET makes again from their
- * count rather than read up to 16,384 names on every selection. */
-export function wireSummary(summary: SelectionSummary): unknown {
-    return { status: summary.status, request: summary.request === undefined ? null : wireRequest(summary.request), result: summary.result === undefined ? null : wireResult(summary.result) };
-}
-
+// The question a Selection Summary answers. A Sheet's columns are its letters, A onwards, as many as the Sheet Size holds
+// (ADR-0460), which .NET makes again from their count rather than read up to 16,384 names on every selection.
 function wireRequest(request: GridSummaryRequest): unknown {
     lettersChecked(request.columns);
     return {
@@ -835,19 +810,6 @@ function lettersChecked(columns: readonly string[]): void {
     if (columns.length > all.length || columns.some((name, at) => name !== all[at]))
         throw new Error('Internal: a Sheet\'s columns are not its letters from A.');
     lettered.add(columns);
-}
-
-function wireResult(result: GridSummaryResult): unknown {
-    if (result.kind === 'declined') return { reason: result.reason };
-    return {
-        figures: Object.fromEntries(Object.entries(result.figures).map(([figure, answer]) => [figure, wireFigure(answer)])),
-        texts: result.texts,
-    };
-}
-
-function wireFigure(answer: AggregateResult): unknown {
-    if (answer.kind !== 'number') return answer;
-    return answer.exact === undefined ? { kind: 'number', number: answer.number } : { kind: 'number', exact: decimalText(answer.exact) };
 }
 
 /** The Consumer's words as the Sheet takes them: the grid's ids through `commandLabel`, ExSheet's through `label`, by

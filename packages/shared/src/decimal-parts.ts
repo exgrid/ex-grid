@@ -1,6 +1,8 @@
 // The decimal the family reads a double as (ADR-0560), as C#'s DecimalReading reads it: what a grid's number, a filter, a sum
 // and a cell of a worksheet (ADR-1002) all mean by one.
 
+import { roundHalfToEven } from './rounding';
+
 /**
  * The decimal C# reads a `number` as, `digits` × 10^-`power` with the sign apart: .NET's VarDecFromR8,
  * fifteen significant digits at most and at most 28 decimal places. `undefined` where no decimal holds the
@@ -52,10 +54,4 @@ export function tenTo(power: number): number {
     const ten = powersOfTen[power];
     if (ten === undefined) throw new Error(`Internal: 10^${power.toString()} is outside the table.`);
     return ten;
-}
-
-function roundHalfToEven(value: number): number {
-    const whole = Math.floor(value);
-    const fraction = value - whole;
-    return fraction > 0.5 || (fraction === 0.5 && whole % 2 === 1) ? whole + 1 : whole;
 }

@@ -2,8 +2,9 @@
 // Arrow by, a run of rows at a time. An entry of the column's dictionary is read once, when a row first has it, so a
 // dictionary's order, and an entry no row has, are nothing to the Snapshot.
 
+import { canonicalDecimal } from '../../../shared/src/canonical-decimal';
 import { ByteTextCache, notKept } from '../csv/byte-text-cache';
-import { canonicalDecimal, exactDecimal, unscaledText } from '../decimal';
+import { exactDecimal, unscaledText } from '../decimal';
 import { widenFloat } from '../float32';
 import { int64Max, int64Min } from '../must';
 import { grouped } from '../snapshot-error';

@@ -21,8 +21,10 @@ One directory per package:
 
 `shared/` beside them is no package: it holds the sources more than one package carries in itself, which each takes by
 its relative path (`../../shared/src/…`) and none exports ([ADR-0370](../docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md),
-section 9): .NET's custom number format and text comparison, the checks of `must.ts`, and the definitions of the Chart
-Spec that the AI tools of ExBoard and ExChart both say. It is held by the tests of the packages that take it.
+section 9): .NET's custom number format, rounding and text comparison, the checks of `must.ts`, and the definitions of the
+Chart Spec that the AI tools of ExBoard and ExChart both say. It is held by the tests of the packages that take it. A function
+that two packages would each write goes there: `npm test` refuses a second writing of one
+(`tools/scripts/written-twice.test.mjs`), but for those it names with why one writing would not do.
 
 The design-system Wrappers, `@ex-grid/mantine` first and `@ex-grid/mui`, each with a `sheet-`, `pivot-` and
 `chart-` counterpart, join it as they are built (ADR-0350 section 11, ADR-0390).

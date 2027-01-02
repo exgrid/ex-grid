@@ -21,6 +21,8 @@ import { InputNumbers, LostCall } from './input-numbers';
 import { DotNetSource, type DotNetHandle, type SummarizeOf, type WireSourceTraits, type WireState } from './dotnet-source';
 import { RazorSlots } from './razor-slots';
 import { ColumnSet, RowSet, type BlazorRow, type ChoicesOf, type RowCollector, type VerdictOf, type WireColumn } from './wire-rows';
+import { parsed } from './wire-json';
+import { wireSelection } from './wire-selection';
 import { WriteGate } from './write-gate';
 
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
@@ -726,13 +728,6 @@ function tableRowOf(row: BlazorRow): readonly unknown[] {
     return row.table;
 }
 
-/** JSON .NET wrote, in a shape the adapter's own C# writes, member for member. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote, and so the one assertion is here
-export function parsed<T>(json: string): T {
-    if (typeof json !== 'string') throw new TypeError('Internal: .NET sent the bridge something other than JSON text.');
-    return JSON.parse(json) as T; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shapes ExGrid.Components writes; each reader checks what it reads
-}
-
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
     | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onRowHeightChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onPinnedTrailingCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
@@ -1321,16 +1316,6 @@ function isReference(value: unknown): value is GridEditorReference {
     const { range, key } = value;
     const isRange = isRecord(range) && ['topRow', 'leftColumn', 'rowCount', 'columnCount'].every(part => typeof range[part] === 'number');
     return (range === undefined || isRange) && (key === undefined || typeof key === 'string');
-}
-
-/** A Selection as .NET reads it back: its ranges, its Focus, and which range holds the Focus. */
-export function wireSelection(selection: GridSelection): unknown {
-    const { focus, focusRange } = selection;
-    if (focus === undefined || focusRange === undefined) return { ranges: [], focus: null, focusRangeIndex: 0 };
-    // By identity: the Focus range is one of the ranges, and a rectangle selected twice is two ranges alike.
-    const focusRangeIndex = selection.ranges.indexOf(focusRange);
-    if (focusRangeIndex < 0) throw new Error('Internal: a Selection\'s Focus range is not among its ranges.');
-    return { ranges: selection.ranges, focus, focusRangeIndex };
 }
 
 /** A refusal as .NET reads it back: a row it names by its id, or `null` where the Window no longer holds it. */

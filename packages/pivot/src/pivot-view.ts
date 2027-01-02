@@ -48,6 +48,7 @@ import { PivotMenuFrame, SlottedMenuFrame, type PivotMenu, type PivotMenuCommand
 import { clearStyle, element, writeStyle } from './dom';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { inSlices } from '../../shared/src/in-slices';
+import { roundHalfToEven } from '../../shared/src/rounding';
 import { defined, elementAt, unreachable } from './must';
 import { groupExtent } from './group-extent';
 import { groupPanel } from './group-panel';
@@ -3570,15 +3571,6 @@ function missingField(layout: PivotLayout, declared: ReadonlyMap<string, unknown
 // Whether `layout` has a group of that name.
 function groupNamed(layout: PivotLayout, name: string): boolean {
     return layout.groups?.some(group => group.name === name) === true;
-}
-
-// .NET's Math.Round, which sends a tie to the even number (CONVENTIONS.md).
-function roundHalfToEven(value: number): number {
-    const floor = Math.floor(value);
-    const diff = value - floor;
-    if (diff < 0.5) return floor;
-    if (diff > 0.5) return floor + 1;
-    return floor % 2 === 0 ? floor : floor + 1;
 }
 
 // The name a report filter's button and the anchor around it are handed in by.

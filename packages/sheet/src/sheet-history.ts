@@ -2,6 +2,7 @@
 // engine steps it took, and an undo or a redo of it says which Sheet to show and which range to select.
 
 import { CellAddress, CellRange, type Sheet, type Workbook, type WorkbookChange, type WorkbookStep } from '@ex-grid/sheet-engine';
+import { overlaps } from '../../shared/src/cell-ranges';
 import { elementAt } from './must';
 
 /** One operation on the stack: its engine steps in the order done, the Sheet it was done from, and the ranges an
@@ -38,7 +39,7 @@ export class SheetOperation {
         const right = Math.max(...distinct.map(r => r.last.column));
         for (let i = 0; i < distinct.length; i++) {
             for (let j = i + 1; j < distinct.length; j++) {
-                if (overlap(elementAt(distinct, i), elementAt(distinct, j))) return first;
+                if (overlaps(elementAt(distinct, i), elementAt(distinct, j))) return first;
             }
         }
         const cells = distinct.reduce((sum, r) => sum + r.cellCount, 0);
@@ -128,8 +129,4 @@ export class SheetHistory {
         this.#done.length = 0;
         this.#undone.length = 0;
     }
-}
-
-function overlap(a: CellRange, b: CellRange): boolean {
-    return a.first.row <= b.last.row && b.first.row <= a.last.row && a.first.column <= b.last.column && b.first.column <= a.last.column;
 }

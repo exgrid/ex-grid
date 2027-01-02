@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
     checkedGridFont, familyNames, MeasuredFont, measuredGlyphs, measuredWeights, runLength, type FontKey, type FontReading,
 } from '../src/columns/measured-font';
-import { isFullWidth } from '../src/columns/cell-text-metrics';
+import { isFullWidth } from '../../shared/src/east-asian-width';
 import { defined } from '../src/must';
 import { FontLedger } from '../src/dom/font-ledger';
 import { GridMetrics } from '../src/grid-metrics';

@@ -3,6 +3,7 @@
 // shared cases under tests/cases/export.
 
 import { roundTrip } from './invariant';
+import { wholeMember } from './whole-member';
 
 /** A day, and a time of it where the value has one, as the clock of its own offset shows it. */
 export interface ExportDate {
@@ -95,7 +96,7 @@ function moment(value: object): ExportValue {
 function dated(value: object, timed: boolean, offset: string | undefined): ExportValue {
     // The day it names in ISO's calendar, whatever calendar it is held in.
     const iso: unknown = Reflect.get(value, 'calendarId') === 'iso8601' ? value : called(value, 'withCalendar', 'iso8601');
-    const [year, month, day] = typeof iso === 'object' && iso !== null ? [whole(iso, 'year'), whole(iso, 'month'), whole(iso, 'day')] : [];
+    const [year, month, day] = typeof iso === 'object' && iso !== null ? [wholeMember(iso, 'year'), wholeMember(iso, 'month'), wholeMember(iso, 'day')] : [];
     const nanoseconds = timed ? timeOf(value) : undefined;
     if (year === undefined || month === undefined || day === undefined || (timed && nanoseconds === undefined)) {
         return refused('the Temporal value does not hold the date it names.');
@@ -104,8 +105,8 @@ function dated(value: object, timed: boolean, offset: string | undefined): Expor
 }
 
 function timeOf(value: object): number | undefined {
-    const [hour, minute, second] = [whole(value, 'hour'), whole(value, 'minute'), whole(value, 'second')];
-    const [milli, micro, nano] = [whole(value, 'millisecond'), whole(value, 'microsecond'), whole(value, 'nanosecond')];
+    const [hour, minute, second] = [wholeMember(value, 'hour'), wholeMember(value, 'minute'), wholeMember(value, 'second')];
+    const [milli, micro, nano] = [wholeMember(value, 'millisecond'), wholeMember(value, 'microsecond'), wholeMember(value, 'nanosecond')];
     if (hour === undefined || minute === undefined || second === undefined || milli === undefined || micro === undefined || nano === undefined) return undefined;
     return (((hour * 60 + minute) * 60 + second) * 1_000 + milli) * 1_000_000 + micro * 1_000 + nano;
 }
@@ -118,11 +119,6 @@ function decimalDigits(value: object): string | undefined {
     const digits = (mantissa < 0n ? -mantissa : mantissa).toString().padStart(scale + 1, '0');
     const point = digits.length - scale;
     return `${mantissa < 0n ? '-' : ''}${digits.slice(0, point)}${scale === 0 ? '' : `.${digits.slice(point)}`}`;
-}
-
-function whole(value: object, name: string): number | undefined {
-    const read: unknown = Reflect.get(value, name);
-    return typeof read === 'number' && Number.isSafeInteger(read) ? read : undefined;
 }
 
 function called(value: object, name: string, ...args: unknown[]): unknown {

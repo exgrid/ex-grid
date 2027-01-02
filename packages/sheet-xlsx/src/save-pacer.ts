@@ -1,3 +1,4 @@
+import { macrotask } from '../../shared/src/macrotask';
 import type { XlsxSaveOptions, XlsxSaveProgress } from './save-error';
 
 // Paces a write in slices sized by time (ADR-0330 §9, as a read is paced), as ExSheet.Xlsx's SavePacer paces it: a slice
@@ -6,12 +7,6 @@ import type { XlsxSaveOptions, XlsxSaveProgress } from './save-error';
 
 /** The elements written between two looks at the clock and the signal. */
 const batch = 256;
-
-function macrotask(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
-}
 
 export class SavePacer {
     readonly #budget: number;

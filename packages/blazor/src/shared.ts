@@ -53,4 +53,5 @@ export { HeldSnapshots, type DotNetStream, type SnapshotsRead } from './snapshot
 export { awaitPointingScope, holdPointingScope, type PagePointingScope } from './pointing-scopes';
 export { slotHostOptionsOf } from './razor-slot-host';
 export { gridRazorSlotKinds, isGridRazorSlotName, type GridRazorSlotName } from './grid-razor-slot-kinds';
+export { wireSelection, wireSummary } from './wire-selection';
 export { WireMetrics, type WireCellMetrics, type WireGlyphWidths, type WirePresentationDefaults } from './wire-metrics';

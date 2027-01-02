@@ -149,11 +149,6 @@ export function readyBars(fill: SheetDataBarFill): readonly (readonly [SheetData
         : { colour, borderColour: colour, negativeColour: negativeRed, negativeBorderColour: negativeRed })] as const);
 }
 
-/** Whether two ranges share a cell. */
-export function rangesMeet(a: CellRange, b: CellRange): boolean {
-    return a.first.row <= b.last.row && b.first.row <= a.last.row && a.first.column <= b.last.column && b.first.column <= a.last.column;
-}
-
 /** The ranges a rule applies to, as its dialog and the Rules Manager write them: `A1:B10, D4`, whole columns `A:C`, whole rows `2:3`. */
 export function rangesText(ranges: readonly CellRange[]): string {
     return ranges.map(({ first, last }) => {

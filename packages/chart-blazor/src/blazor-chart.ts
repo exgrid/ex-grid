@@ -10,7 +10,7 @@ import {
 } from '@ex-grid/chart';
 import { saidOfPart, surfaces, type LatePart, type SurfaceElement } from '@ex-grid/chart-later';
 import type { GridDensity } from '@ex-grid/core';
-import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-base';
+import { crossingCalls, HeldMessages, parsed, type WireHeld } from '@ex-grid/blazor-base';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
 import { SyncHeld } from './syncs';
@@ -796,11 +796,4 @@ function surfaceOptions(
 function fileFormat(format: unknown): ChartFileFormat {
     if (format === 'csv' || format === 'svg' || format === 'png') return format;
     throw new TypeError(`Internal: .NET asked for a file of the format ${JSON.stringify(format)}.`);
-}
-
-/** JSON .NET wrote, in a shape the adapter's own C# writes, member for member. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote, and so the one assertion is here
-export function parsed<T>(json: string): T {
-    if (typeof json !== 'string') throw new TypeError('Internal: .NET sent the bridge something other than JSON text.');
-    return JSON.parse(json) as T; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shapes ExChart.Components writes; the Script Core checks what it is handed
 }

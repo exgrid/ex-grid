@@ -3,6 +3,7 @@
 // browser cuts off a wider one and says nothing. Every width is a whole number, so the C# engine's
 // PivotReportTable.ToHtml writes the same document character for character.
 
+import { textWidth } from '../../../shared/src/text-width';
 import { elementAt } from '../must';
 import type { PivotReportTable, PivotTableHeader, PivotTableRow } from './report-table';
 
@@ -194,22 +195,3 @@ const blank = (columns: number): string => (columns === 0 ? '' : columns === 1 ?
 const pixels = (width: number): number => Math.floor(width * 2 / 15);
 
 const escaped = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-
-// How wide a text is in characters: a UTF-16 unit counts one, a wide East Asian character and a character outside the Basic
-// Multilingual Plane two, as the .xlsx writers count it (ADR-0640 section 4).
-function textWidth(text: string): number {
-    let width = 0;
-    for (let i = 0; i < text.length; i++) {
-        const c = text.charCodeAt(i);
-        if (c >= 0xD800 && c <= 0xDBFF) {
-            width += 2;
-            i++;
-        } else if ((c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) || (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF)
-            || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6)) {
-            width += 2;
-        } else {
-            width++;
-        }
-    }
-    return width;
-}

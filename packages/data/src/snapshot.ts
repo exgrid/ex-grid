@@ -3,7 +3,8 @@
 // holds and travels between them as Arrow (ADR-0065, ADR-0370 section 3); it is data, not a query engine.
 // A Change Batch makes the next version (change-batch.ts), copying the rows it keeps in runs.
 
-import { canonicalDecimal, isSnapshotDecimal, type SnapshotDecimal } from './decimal';
+import { canonicalDecimal } from '../../shared/src/canonical-decimal';
+import { isSnapshotDecimal, type SnapshotDecimal } from './decimal';
 import { maxTicks, ticksOfTemporal } from './dates';
 import { SnapshotError } from './snapshot-error';
 import { elementAt, int64Max, int64Min, unreachable } from './must';

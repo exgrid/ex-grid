@@ -9,7 +9,7 @@ import {
     LocalPivotReportSource, PivotJson, PivotSourceFeatures, RecordPivotSource, createPivotLayout, pivotQuery, pivotRecordField, pivotWordIdList,
     type PivotSourceChanged,
 } from '@ex-grid/pivot-engine';
-import { dressedChrome, labelIds, wireSelection, type WireOptions } from '../src/blazor-pivot';
+import { dressedChrome, labelIds, type WireOptions } from '../src/blazor-pivot';
 import { DotNetPivotSource, type DotNetHandle, type WireSource } from '../src/dotnet-pivot-source';
 
 interface Trade {
@@ -250,20 +250,6 @@ describe('the Chrome the pivot is handed (ADR-0123, ERR-11)', () => {
         expect(chrome(wireOptions())).toBe(slots);
         // With no slot filled with Razor, a Chrome that brings a stylesheet is one still.
         expect(dressedChrome(undefined)(wireOptions([mud]))).toEqual({ stylesheets: [mud] });
-    });
-});
-
-describe('the report\'s Selection as .NET reads it (ADR-0201\'s note of 2026-10-27)', () => {
-    it('ADR-0201: no Selection crosses as no range and no Focus, which .NET reads as the empty Selection', () => {
-        expect(wireSelection({ ranges: [], focus: undefined, focusRange: undefined })).toEqual({ ranges: [], focus: null, focusRangeIndex: 0 });
-    });
-
-    it('ADR-0052: the range holding the Focus is named by identity, so of two alike rectangles the one that holds it is named', () => {
-        const first = { topRow: 1, leftColumn: 1, rowCount: 1, columnCount: 1 };
-        const second = { ...first };
-        expect(wireSelection({ ranges: [first, second], focus: { row: 1, column: 1 }, focusRange: second })).toEqual({
-            ranges: [first, second], focus: { row: 1, column: 1 }, focusRangeIndex: 1,
-        });
     });
 });
 

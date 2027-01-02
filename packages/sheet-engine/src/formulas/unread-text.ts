@@ -2,6 +2,7 @@
 // writes one, not by reading the Formula: outside quotation marks and brackets, a word such as `$B$7`, `A1:C3`, `A:A`
 // or `1:1`, with the Sheet named before it, is a Reference and can be nothing else. A word followed by `(` is a
 // function's name, and one followed by `!` a Sheet's.
+import { afterBrackets } from '../../../shared/src/formula-brackets';
 import type { Reference } from './reference';
 import { rewriteReferences } from './formula-text';
 
@@ -142,18 +143,6 @@ function afterQuoted(text: string, at: number): number {
         if (text.charAt(i) !== quote) continue;
         if (text.charAt(i + 1) !== quote) return i + 1;
         i++;
-    }
-    return text.length;
-}
-
-/** Past the bracket that opens at `at`, those inside it included; `'` before a character takes it as it is. */
-function afterBrackets(text: string, at: number): number {
-    let depth = 0;
-    for (let i = at; i < text.length; i++) {
-        const c = text.charAt(i);
-        if (c === "'") i++;
-        else if (c === '[') depth++;
-        else if (c === ']' && --depth === 0) return i + 1;
     }
     return text.length;
 }

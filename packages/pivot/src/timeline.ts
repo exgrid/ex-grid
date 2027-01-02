@@ -7,6 +7,7 @@
 import {
     dayPassesDateFilter, formatPivotDay, pivotTimeLevels, setDateFilter, type PivotDateFilter, type PivotField, type PivotLayout, type PivotSource, type PivotTimeLevel,
 } from '@ex-grid/pivot-engine';
+import { dayOf } from '../../shared/src/days';
 import { groupExtent } from './group-extent';
 import { itemsProblemText, type FieldItems } from './items';
 import { defined, elementAt } from './must';
@@ -69,12 +70,6 @@ interface Period extends DayExtent {
     readonly heading: string | undefined;
 }
 
-function dayAt(year: number, month: number, day: number): string {
-    const date = new Date(0);
-    date.setUTCFullYear(year, month - 1, day);
-    return date.toISOString().slice(0, 10);
-}
-
 /** The periods from the one that holds the extent's first day to the one that holds its last, or `undefined` where there
  * are more than {@link timelineTileCap}. */
 export function timelinePeriods(level: PivotTimeLevel, extent: DayExtent): readonly Period[] | undefined {
@@ -85,12 +80,12 @@ export function timelinePeriods(level: PivotTimeLevel, extent: DayExtent): reado
     const periods: Period[] = [];
     let headed: string | undefined;
     for (let i = 0; ; i++) {
-        const from = span === 0 ? dayAt(year, month, day + i) : dayAt(year, first + i * span, 1);
+        const from = span === 0 ? dayOf(year, month, day + i) : dayOf(year, first + i * span, 1);
         // The calendar ends with the year 9999, past which a year is written with a sign.
         if (from.startsWith('+') || from > extent.to) return periods;
         if (periods.length === timelineTileCap) return undefined;
         const heading = level === 'years' ? undefined : from.slice(0, level === 'days' ? 7 : 4);
-        periods.push(Object.freeze({ from, to: span === 0 ? from : dayAt(year, first + (i + 1) * span, 0), heading: heading === headed ? undefined : heading }));
+        periods.push(Object.freeze({ from, to: span === 0 ? from : dayOf(year, first + (i + 1) * span, 0), heading: heading === headed ? undefined : heading }));
         headed = heading;
     }
 }
@@ -102,7 +97,7 @@ function shownOf(period: DayExtent, filter: PivotDateFilter | undefined, today: 
     let failed = false;
     const [year, month, first] = [Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7)), Number(period.from.slice(8, 10))];
     for (let i = 0; ; i++) {
-        const day = dayAt(year, month, first + i);
+        const day = dayOf(year, month, first + i);
         if (dayPassesDateFilter(filter, day, today)) passed = true;
         else failed = true;
         if (passed && failed) return 'mixed';

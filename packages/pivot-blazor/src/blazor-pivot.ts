@@ -4,9 +4,8 @@
 // computes nothing: the report, the Field List and what each input means are the Script Core's, and the data
 // is the Consumer's, in .NET.
 
-import { builtInLabelIds, type AggregateResult, type GridSelection, type GridSummaryRequest, type GridSummaryResult, type SelectionSummary } from '@ex-grid/core';
-import { decimalText } from '@ex-grid/data';
-import { crossingCalls, HeldMessages, takeMount, WireMetrics, type WireCellMetrics, type WirePresentationDefaults } from '@ex-grid/blazor-shared';
+import { builtInLabelIds, type GridSummaryRequest } from '@ex-grid/core';
+import { crossingCalls, HeldMessages, parsed, takeMount, WireMetrics, wireSelection, wireSummary, type WireCellMetrics, type WirePresentationDefaults } from '@ex-grid/blazor-shared';
 import { createPivot, PivotPictureError, pivotReportPicture, printPivotReport, type PivotChrome, type PivotChromeStylesheet, type PivotHandle, type PivotShowDetailsEvent, type PivotViewOptions } from '@ex-grid/pivot';
 import {
     emptyPivotLayout, LocalPivotReportSource, PivotJson, pivotReportTable, PivotTableError, pivotWordIdList, readPivotLayoutJson, writePivotLayoutJson,
@@ -294,13 +293,6 @@ export function browserCollector(collected: (generation: number) => void): Sourc
     return { register: (source, generation) => { registry.register(source, generation); } };
 }
 
-/** JSON .NET wrote, in a shape the adapter's own C# writes, member for member. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote, and so the one assertion is here
-export function parsed<T>(json: string): T {
-    if (typeof json !== 'string') throw new TypeError('Internal: .NET sent the bridge something other than JSON text.');
-    return JSON.parse(json) as T; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shapes ExPivot.Components writes; each reader checks what it reads
-}
-
 type Handlers = Required<Pick<PivotViewOptions,
     'onLayoutChanged' | 'onShowFieldListChanged' | 'onShowDetails' | 'onSelectionChanged' | 'onSummaryFiguresChanged' | 'onSelectionSummaryChanged'
     | 'onFontProblem' | 'onSaveReport' | 'onDeleteReport'>>;
@@ -325,7 +317,7 @@ function handlers(
         // The figures menu's choice, which the pivot holds; .NET raises it as SummaryFigures.
         onSummaryFiguresChanged: figures => { void send('summaryFiguresChanged', figures); },
         // The Selection Summary as it stands, which .NET reads back as a SelectionSummary.
-        onSelectionSummaryChanged: summary => { void send('selectionSummaryChanged', wireSummary(summary)); },
+        onSelectionSummaryChanged: summary => { void send('selectionSummaryChanged', wireSummary(summary, wireRequest)); },
         // The report grid's Selection, which .NET reads back as a GridSelection; what its cells stand for is the
         // report's, in the browser, and is not carried yet.
         onSelectionChanged: event => { void send('selectionChanged', wireSelection(event.selection)); },
@@ -348,23 +340,7 @@ function handlers(
     });
 }
 
-/** A Selection as .NET reads it back (`GridSelection.Reported`): its ranges, its Focus, and which range holds the
- * Focus; no range and no Focus for none. Written as Blazor's ExGrid writes its own. */
-export function wireSelection(selection: Pick<GridSelection, 'ranges' | 'focus' | 'focusRange'>): unknown {
-    const { focus, focusRange } = selection;
-    if (focus === undefined || focusRange === undefined) return { ranges: [], focus: null, focusRangeIndex: 0 };
-    // By identity: the Focus range is one of the ranges, and a rectangle selected twice is two ranges alike.
-    const focusRangeIndex = selection.ranges.indexOf(focusRange);
-    if (focusRangeIndex < 0) throw new Error('Internal: a Selection\'s Focus range is not among its ranges.');
-    return { ranges: selection.ranges, focus, focusRangeIndex };
-}
-
-/** A Selection Summary as .NET reads it back: its status, the question and the answer, an exact figure as its
- * decimal's digits, which no JSON number holds. */
-export function wireSummary(summary: SelectionSummary): unknown {
-    return { status: summary.status, request: summary.request === undefined ? null : wireRequest(summary.request), result: summary.result === undefined ? null : wireResult(summary.result) };
-}
-
+// The question a Selection Summary answers, its columns by their names.
 function wireRequest(request: GridSummaryRequest): unknown {
     return {
         ranges: request.ranges,
@@ -373,19 +349,6 @@ function wireRequest(request: GridSummaryRequest): unknown {
         figures: request.figures,
         focus: request.focus === undefined ? null : request.focus,
     };
-}
-
-function wireResult(result: GridSummaryResult): unknown {
-    if (result.kind === 'declined') return { reason: result.reason };
-    return {
-        figures: Object.fromEntries(Object.entries(result.figures).map(([figure, answer]) => [figure, wireFigure(answer)])),
-        texts: result.texts,
-    };
-}
-
-function wireFigure(answer: AggregateResult): unknown {
-    if (answer.kind !== 'number') return answer;
-    return answer.exact === undefined ? { kind: 'number', number: answer.number } : { kind: 'number', exact: decimalText(answer.exact) };
 }
 
 // The label the Consumer's words make, or none to keep the English.

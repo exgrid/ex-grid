@@ -1,5 +1,6 @@
 // The serialisable form of a Sheet (C#'s SheetDocument.cs; CONTEXT.md, ADR-0048), read and written as the C#
 // engine reads and writes it, so a document written by either opens in the other.
+import { overlaps } from '../../shared/src/cell-ranges';
 import { CellAddress } from './cell-address';
 import { CellBorders, CellColour, CellFill, CellFont, isFontSize, largestFontSize, leastFontSize, maxIndent, NormalFont, TextPlacement, whyNotAFontName, type HorizontalAlignment } from './cell-format';
 import { colourText, readColour, readSide, writeSide } from './cell-format-json';
@@ -29,7 +30,7 @@ import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { unreadEntered, UnreadFormula, unreadReasons, type UnreadEntered, type UnreadReason } from './unread-formula';
 import { parseTypedError, Value } from './value';
-import { overlaps, whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
+import { whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
 import type { DefinedName } from './workbook';
 
 /** The parts of a Sheet Document besides its culture, name, Linked Tables and cells. */

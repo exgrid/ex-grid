@@ -2,6 +2,8 @@
 // them so that a browser keeps painting while a million rows load, reporting its progress after each, and
 // seeing a cancellation between them. The Arrow read and the CSV read both pace themselves this way.
 
+import { macrotask } from '../../shared/src/macrotask';
+
 /** How far a read has come. */
 export interface SnapshotProgress {
     /** The rows read so far. */
@@ -30,12 +32,6 @@ export interface SnapshotReadOptions {
     /** The most bytes a file packed with gzip may unpack to, and a Parquet file's pages and rows may take: one that holds
      * more is refused, so that a small file cannot take a page's memory. 2 GiB when left out. */
     readonly maxUnpackedBytes?: number;
-}
-
-function macrotask(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
 }
 
 /** Paces a read in slices sized by time; cancellation is looked at between chunks. */
@@ -73,4 +69,3 @@ export class Pacer {
         this.#onProgress?.(progress);
     }
 }
-

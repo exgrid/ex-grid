@@ -1,5 +1,6 @@
 // The Sheets ExSheet holds, in order, under one culture, with one dependency graph across them (C#'s Workbook.cs and
 // its partials, WorkbookChange and WorkbookStep; CONTEXT.md, ADR-0331).
+import { overlaps } from '../../shared/src/cell-ranges';
 import { CellAddress } from './cell-address';
 import type { AnnotatedCell } from './annotation';
 import { CellRange } from './cell-range';
@@ -31,7 +32,7 @@ import { quoteSheetName } from './formulas/reference';
 import { Value } from './value';
 import { StructuredReference } from './formulas/structured-reference';
 import {
-    absoluteReference, cellsOf, dataRows, grown, namedByHeader, overlaps, whyNotASheetTableName, whyNotATable, withoutHolder, type HeldTable, type SheetTable,
+    absoluteReference, cellsOf, dataRows, grown, namedByHeader, whyNotASheetTableName, whyNotATable, withoutHolder, type HeldTable, type SheetTable,
 } from './sheet-table';
 import { WorkbookDocument } from './workbook-document';
 

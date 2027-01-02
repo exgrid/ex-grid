@@ -75,11 +75,6 @@ export function dataRows(table: Pick<SheetTable, 'range' | 'hasHeaders' | 'hasTo
     return [table.range.first.row + Number(table.hasHeaders), table.range.last.row - Number(table.hasTotals)];
 }
 
-/** Whether two ranges share a cell. @internal */
-export function overlaps(a: CellRange, b: CellRange): boolean {
-    return a.first.row <= b.last.row && b.first.row <= a.last.row && a.first.column <= b.last.column && b.first.column <= a.last.column;
-}
-
 /**
  * The columns' names as the header's texts leave them, as Excel names them: a text kept, one another column has without
  * regard to case with the first number from 2 that tells it apart, and a blank `Column` with the first number free. A

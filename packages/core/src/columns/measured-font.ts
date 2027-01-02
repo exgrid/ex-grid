@@ -2,7 +2,8 @@
 // reading is the browser's (BrowserReports.readFont); the rules that turn it into Cell Metrics are here, free of
 // any DOM, so layer 1 holds them.
 
-import { CellTextMetrics, classGlyphs, isDigitClass, isFullWidth, isPictograph, pictograph } from './cell-text-metrics';
+import { isFullWidth } from '../../../shared/src/east-asian-width';
+import { CellTextMetrics, classGlyphs, isDigitClass, isPictograph, pictograph } from './cell-text-metrics';
 import { GlyphWidthTable } from './glyph-width-table';
 import { defined, itemAt } from '../must';
 

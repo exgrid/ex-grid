@@ -1,3 +1,4 @@
+import { afterBrackets } from '../../shared/src/formula-brackets';
 import { startsWithIgnoreCase, trimWhiteSpace } from '../../shared/src/text-casing';
 
 // A Formula's text as an .xlsx stores it, read into the text ExSheet's engine reads (ADR-0330 §4), as ExSheet.Xlsx's
@@ -35,7 +36,7 @@ export function stripPrefixes(stored: string): string {
     while (i < stored.length) {
         const c = stored.charAt(i);
         if (c === '"' || c === "'" || c === '[') {
-            const end = c === '[' ? skipBrackets(stored, i) : skipQuoted(stored, i);
+            const end = c === '[' ? afterBrackets(stored, i) : skipQuoted(stored, i);
             text += stored.slice(i, end);
             i = end;
             continue;
@@ -78,7 +79,7 @@ function refusalOf(stored: string): StoredFormulaProblem {
             const before = i > 0 ? stored.charAt(i - 1) : '\0';
             // `[1]Sheet1!A1` and `[1]!Rate` read another workbook; any other bracket is a structured reference's (ADR-0833).
             if (!isNameChar(before) && /^\[[0-9]+\](?:!|[^!(),[\]"']+!)/.test(stored.slice(i))) return 'otherWorkbook';
-            i = skipBrackets(stored, i) - 1;
+            i = afterBrackets(stored, i) - 1;
             continue;
         }
     }
@@ -93,7 +94,7 @@ function singles(text: string): string {
     for (let i = 0; i < text.length;) {
         const c = text.charAt(i);
         if (c === '"' || c === "'" || c === '[') {
-            const end = c === '[' ? skipBrackets(text, i) : skipQuoted(text, i);
+            const end = c === '[' ? afterBrackets(text, i) : skipQuoted(text, i);
             written += text.slice(i, end);
             i = end;
             continue;
@@ -131,7 +132,7 @@ function closeOf(text: string, at: number): { readonly close: number; readonly l
     while (i < text.length) {
         const c = text.charAt(i);
         if (c === '"' || c === "'" || c === '[') {
-            i = c === '[' ? skipBrackets(text, i) : skipQuoted(text, i);
+            i = c === '[' ? afterBrackets(text, i) : skipQuoted(text, i);
             continue;
         }
         if (c === ')' && depth === 0) break;
@@ -159,7 +160,7 @@ function anchorArrays(text: string): { readonly text: string; readonly read: boo
     for (let i = 0; i < text.length; i++) {
         const c = text.charAt(i);
         if (c === '"' || c === "'" || c === '[') {
-            i = (c === '[' ? skipBrackets(text, i) : skipQuoted(text, i)) - 1;
+            i = (c === '[' ? afterBrackets(text, i) : skipQuoted(text, i)) - 1;
             continue;
         }
         if ((c !== 'A' && c !== 'a') || (i > 0 && isNameChar(text.charAt(i - 1))) || !startsWithIgnoreCase(text, i, name)) continue;
@@ -176,18 +177,6 @@ function anchorArrays(text: string): { readonly text: string; readonly read: boo
         i = close;
     }
     return anchored ? { text: written + text.slice(at), read: true } : { text, read: true };
-}
-
-/** Where the brackets that open at `start` end: past the `]` that closes them, `'` taking the next character as it is. */
-function skipBrackets(text: string, start: number): number {
-    let depth = 0;
-    for (let i = start; i < text.length; i++) {
-        const c = text.charAt(i);
-        if (c === "'") i++;
-        else if (c === '[') depth++;
-        else if (c === ']' && --depth === 0) return i + 1;
-    }
-    return text.length;
 }
 
 /** Where the quoted run that starts at `start` ends: past its closing quote, a doubled quote read as one. */
