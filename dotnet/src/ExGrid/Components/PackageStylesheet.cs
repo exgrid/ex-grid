@@ -35,31 +35,12 @@ public abstract class PackageStylesheet : ComponentBase
     /// which the plain address carries as <c>?v=</c> (ADR-0123).</summary>
     protected abstract string Version { get; }
 
-    /// <summary>The address a package's file is asked for at (ADR-0123): the host's fingerprinted
-    /// address for <paramref name="path"/> where <paramref name="assets"/> knows one, else
-    /// <paramref name="path"/> with <paramref name="version"/> as <c>?v=</c>. Either way a new
-    /// version of the file is a new address, so a normal reload brings it. Relative, like the
-    /// path: it resolves against the document's base.</summary>
-    /// <param name="assets">The host's static assets: <see cref="ComponentBase.Assets"/>.</param>
-    /// <param name="path">The file's path under the application's base, as the package serves it.</param>
-    /// <param name="version">The first twelve hex digits of the SHA-256 of the file as shipped.</param>
-    internal static string AddressOf(ResourceAssetCollection assets, string path, string version)
-    {
-        ArgumentNullException.ThrowIfNull(assets);
-        ArgumentException.ThrowIfNullOrEmpty(path);
-        ArgumentException.ThrowIfNullOrEmpty(version);
-        // The collection answers the key itself for a file it does not know: no MapStaticAssets,
-        // or a standalone application, whose host page is not rendered by .NET at all.
-        var fingerprinted = assets[path];
-        return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
-    }
-
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         builder.OpenElement(0, "link");
         builder.AddAttribute(1, "rel", "stylesheet");
-        builder.AddAttribute(2, "href", AddressOf(Assets, Path, Version));
+        builder.AddAttribute(2, "href", PackageFile.AddressOf(Assets, Path, Version));
         builder.CloseElement();
     }
 }

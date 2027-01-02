@@ -43,8 +43,7 @@ internal sealed class ScriptMount(
     /// <summary>The script's address under the application's base: ExChart's minified Script Core and bridge.</summary>
     private const string ScriptPath = "_content/ExChart/ex-chart-core.min.js";
 
-    private readonly Queue<Func<Task>> _heard = new();
-    private bool _hearing;
+    private readonly HeardEvents _heard = new();
     private IJSObjectReference? _module;
     private IJSObjectReference? _handle;
     private DotNetObjectReference<ScriptBridge>? _bridge;
@@ -192,7 +191,7 @@ internal sealed class ScriptMount(
     /// </summary>
     private async Task<Mounted> AttachAsync(ResourceAssetCollection assets, ElementReference root, string function, Func<string> attach)
     {
-        var address = "./" + AddressOf(assets, ScriptPath, ScriptCoreAsset.Version);
+        var address = "./" + PackageFile.AddressOf(assets, ScriptPath, ScriptCoreAsset.Version);
         IJSObjectReference? module = null;
         string? stamp;
         try
@@ -214,14 +213,14 @@ internal sealed class ScriptMount(
         if (Disposed)
         {
             // Disposed while the module loaded: what DisposeAsync could not yet see is let go here.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return Mounted.Gone;
         }
         if (module is null || stamp != ScriptCoreAsset.Stamp)
         {
             // Another version's module is let go at once: nothing of it is called.
             _module = null;
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             return Mounted.Refused;
         }
         var json = attach();
@@ -237,7 +236,7 @@ internal sealed class ScriptMount(
         {
             // Disposed while it attached, and the attach failed with it, as it does when the circuit closes: what
             // DisposeAsync left to the attach is let go here, and nobody is left to tell of the failure.
-            await ReleaseAsync(null, module);
+            await ScriptModule.ReleaseAsync(null, module);
             bridge.Dispose();
             return Mounted.Gone;
         }
@@ -254,7 +253,7 @@ internal sealed class ScriptMount(
         if (Disposed)
         {
             // Disposed while it attached: the browser's drawing is stopped before the object it calls is let go.
-            await ReleaseAsync(handle, module);
+            await ScriptModule.ReleaseAsync(handle, module);
             bridge.Dispose();
             return Mounted.Gone;
         }
@@ -348,49 +347,8 @@ internal sealed class ScriptMount(
     }
 
     // The browser's events, handed to the Consumer one at a time in the order the browser raised them.
-    internal async Task HeardAsync(string kind, JsonElement payload)
-    {
-        await invoke(async () =>
-        {
-            // Read in the component's turn, against the parameters as they stand when the event arrives.
-            Func<Task>? hand;
-            try
-            {
-                hand = prepare(kind, payload);
-            }
-            catch (Exception ex)
-            {
-                // An event .NET cannot read fails the component in its turn, as a handler's exception does.
-                hand = () => Task.FromException(ex);
-            }
-            if (hand is null)
-                return;
-            _heard.Enqueue(hand);
-            if (_hearing)
-                return;
-            _hearing = true;
-            try
-            {
-                while (_heard.TryDequeue(out var next))
-                {
-                    if (Disposed)
-                        continue;
-                    try
-                    {
-                        await next();
-                    }
-                    catch (Exception ex)
-                    {
-                        await fail(ex);
-                    }
-                }
-            }
-            finally
-            {
-                _hearing = false;
-            }
-        });
-    }
+    internal Task HeardAsync(string kind, JsonElement payload) =>
+        invoke(() => _heard.HearAsync(() => prepare(kind, payload), () => Disposed, fail));
 
     /// <summary>Stops the browser's drawing, and lets go what .NET holds of the browser.</summary>
     public async ValueTask DisposeAsync()
@@ -402,35 +360,7 @@ internal sealed class ScriptMount(
         // While it attaches, the drawing it makes is stopped once it is made, and the bridge let go after it.
         if (_attaching)
             return;
-        await ReleaseAsync(_handle, _module);
+        await ScriptModule.ReleaseAsync(_handle, _module);
         _bridge?.Dispose();
-    }
-
-    private static async Task ReleaseAsync(IJSObjectReference? handle, IJSObjectReference? module)
-    {
-        try
-        {
-            if (handle is not null)
-            {
-                await handle.InvokeVoidAsync("dispose");
-                await handle.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
-            // drawing goes with it: nothing is left there to stop.
-        }
-    }
-
-    // The address a package's file is asked for at (ADR-0123), as ExGrid's PackageStylesheet gives it: the host's
-    // fingerprinted address where it knows one, else the path with the version as `?v=`. Written again here rather than
-    // taken from ExGrid's internals, which no package of the family reads (ADR-0201).
-    private static string AddressOf(ResourceAssetCollection assets, string path, string version)
-    {
-        var fingerprinted = assets[path];
-        return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
     }
 }

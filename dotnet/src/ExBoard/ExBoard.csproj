@@ -27,6 +27,10 @@
     <Compile Include="..\Shared\Components\HeldCalls.cs" Link="Components\HeldCalls.cs" />
     <Compile Include="..\Shared\Components\ClosingCircuit.cs" Link="Components\ClosingCircuit.cs" />
     <Compile Include="..\Shared\Components\CrossedText.cs" Link="Components\CrossedText.cs" />
+    <!-- The browser's events in their order, the module's address, and its letting go, alike in every Script adapter. -->
+    <Compile Include="..\Shared\Components\HeardEvents.cs" Link="Components\HeardEvents.cs" />
+    <Compile Include="..\Shared\Components\ScriptModule.cs" Link="Components\ScriptModule.cs" />
+    <Compile Include="..\Shared\Components\PackageFile.cs" Link="Components\PackageFile.cs" />
     <!-- A C# Pivot Source asked by the browser's pivot, as ExPivot's adapter asks one: a pivot over a source. -->
     <Compile Include="..\Shared\Components\PivotSourceCrossing.cs" Link="Components\PivotSourceCrossing.cs" />
     <Compile Include="..\Shared\Components\PivotRefreshes.cs" Link="Components\PivotRefreshes.cs" />
