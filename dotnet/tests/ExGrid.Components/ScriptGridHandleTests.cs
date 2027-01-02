@@ -58,6 +58,17 @@ public class ScriptGridHandleTests : BunitContext
     private void ReadsView(int number) => _grid.Setup<JsonElement>("readView", _ => true).SetResult(Json(
         $$"""{"number":{{number}},"rowSequenceVersion":4,"selection":{{FocusOnRowTwo}},"scrollTopPx":480,"scrollLeftPx":12}"""));
 
+    [Fact] // ADR-0123, ERR-9: the script is imported by the host's fingerprinted address where it knows one, else by the plain one with the shipped file's version
+    public void ERR9_the_script_is_imported_by_an_address_that_moves_with_its_content()
+    {
+        Grid();
+        AddAsset("_content/ExGrid/vmw8r6y1tt/ex-grid-core.min.js", "_content/ExGrid/ex-grid-core.min.js");
+        Grid();
+
+        Assert.Equal(["./_content/ExGrid/ex-grid-core.min.js?v=" + global::ExGrid.Components.ScriptCoreAsset.Version, "./_content/ExGrid/vmw8r6y1tt/ex-grid-core.min.js"],
+            JSInterop.Invocations["import"].Select(import => import.Arguments[0]));
+    }
+
     [Fact] // A11Y-20's note of 2026-10-30: the element the script mounts on is Busy and says it is mounting until the script attaches, and a refused script's says neither
     public void A11Y20_the_mount_is_busy_until_the_script_attaches_and_a_refused_one_is_not()
     {

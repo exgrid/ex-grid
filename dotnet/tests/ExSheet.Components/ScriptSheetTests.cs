@@ -194,6 +194,73 @@ public class ScriptSheetTests : BunitContext
         Assert.Equal([typed.ToDocument().ToJson(), WorkbookOf("again").ToDocument().ToJson()], workbooks.Skip(1).Select(w => w.ToJson()));
     }
 
+    [Fact] // ADR-0123, ERR-9: the script is imported by the host's fingerprinted address where it knows one, else by the plain one with the shipped file's version
+    public void ERR9_the_script_is_imported_by_an_address_that_moves_with_its_content()
+    {
+        Sheet();
+        AddAsset("_content/ExSheet/vmw8r6y1tt/ex-sheet.min.js", "_content/ExSheet/ex-sheet.min.js");
+        Sheet();
+
+        Assert.Equal(["./_content/ExSheet/ex-sheet.min.js?v=" + global::ExSheet.Components.ScriptCoreAsset.Version, "./_content/ExSheet/vmw8r6y1tt/ex-sheet.min.js"],
+            JSInterop.Invocations["import"].Select(import => import.Arguments[0]));
+    }
+
+    [Fact] // ADR-0370 section 1, spine rule 6: events are handed one at a time in the order raised; one .NET cannot read and one whose handler throws fail the component in their turn, and the one after them is handed still
+    public async Task ADR0370_the_sheets_events_are_handed_one_at_a_time_and_a_failed_one_holds_up_none_after_it()
+    {
+        var holding = new TaskCompletionSource();
+        var failures = new List<string>();
+        var heard = new List<bool>();
+        var cut = Sheet(ps => ps.Add(p => p.ShowToolbarChanged, async (bool shown) =>
+        {
+            heard.Add(shown);
+            if (heard.Count == 1)
+                await holding.Task;
+            // The renderer answers the failure raised last.
+            if (Renderer.UnhandledException.IsCompleted)
+                failures.Add((await Renderer.UnhandledException).Message);
+            if (heard.Count == 2)
+                throw new InvalidOperationException("The handler failed.");
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+
+        var first = Raise("showToolbarChanged", "true");
+        await Raise("noSuchEvent", "null");
+        await Raise("showToolbarChanged", "false");
+        await Raise("showToolbarChanged", "true");
+        Assert.Single(heard);
+        Assert.False(first.IsCompleted);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+
+        holding.SetResult();
+        await first;
+        Assert.Equal([true, false, true], heard);
+        Assert.Equal(["Internal: the Script Core raised an event of the kind 'noSuchEvent'.", "The handler failed."], failures);
+    }
+
+    [Fact] // ADR-0370 section 1, spine rule 6: an event still waiting for its turn when the sheet is disposed is handed to nobody
+    public async Task ADR0370_an_event_waiting_as_the_sheet_is_disposed_is_handed_to_nobody()
+    {
+        _sheet.SetupVoid("dispose", _ => true).SetVoidResult();
+        var holding = new TaskCompletionSource();
+        var heard = new List<bool>();
+        var cut = Sheet(ps => ps.Add(p => p.ShowToolbarChanged, async (bool shown) =>
+        {
+            heard.Add(shown);
+            await holding.Task;
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+        var first = Raise("showToolbarChanged", "true");
+        await Raise("showToolbarChanged", "false");
+
+        await DisposeComponentsAsync();
+        holding.SetResult();
+        await first;
+
+        Assert.Equal([true], heard);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
+
     [Fact] // ADR-0048: CanUndo and CanRedo are taken as the browser tells them, while a handler ahead of them still awaits
     public async Task ADR0048_can_undo_and_redo_are_taken_as_told_ahead_of_an_awaiting_handler()
     {

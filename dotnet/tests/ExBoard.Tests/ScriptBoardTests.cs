@@ -173,6 +173,81 @@ public sealed class ScriptBoardTests : BunitContext
         Assert.Empty(cut.FindAll("[aria-busy]"));
     }
 
+    [Fact] // ADR-0123, ERR-9: the script is imported by the host's fingerprinted address where it knows one, else by the plain one with the shipped file's version
+    public void ERR9_the_script_is_imported_by_an_address_that_moves_with_its_content()
+    {
+        Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("[]") });
+        AddAsset("_content/ExBoard/vmw8r6y1tt/ex-board.min.js", "_content/ExBoard/ex-board.min.js");
+        Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("[]") });
+
+        Assert.Equal(["./_content/ExBoard/ex-board.min.js?v=" + global::ExBoard.Components.ScriptCoreAsset.Version, "./_content/ExBoard/vmw8r6y1tt/ex-board.min.js"],
+            JSInterop.Invocations["import"].Select(import => import.Arguments[0]));
+    }
+
+    private static string Chosen(string desk) => JsonSerializer.Serialize(new
+    {
+        output = $$"""{"output":"chosen","input":"trades","version":0,"on":["desk"],"values":[["{{desk}}"]]}""",
+        snapshot = 1,
+        enteredKinds = Array.Empty<string>(),
+        source = (int?)null,
+    });
+
+    [Fact] // ADR-0370 section 1, spine rule 6: events are handed one at a time in the order raised; one .NET cannot read and one whose handler throws fail the component in their turn, and the one after them is handed still
+    public async Task ADR0370_the_Boards_events_are_handed_one_at_a_time_and_a_failed_one_holds_up_none_after_it()
+    {
+        var holding = new TaskCompletionSource();
+        var failures = new List<string>();
+        var heard = new List<object?>();
+        var cut = Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("[]") }, ps => ps.Add(p => p.OnOutput, async (BoardOutput output) =>
+        {
+            heard.Add(output.Condition.Values[0][0]);
+            if (heard.Count == 1)
+                await holding.Task;
+            // The renderer answers the failure raised last.
+            if (Renderer.UnhandledException.IsCompleted)
+                failures.Add((await Renderer.UnhandledException).Message);
+            if (heard.Count == 2)
+                throw new InvalidOperationException("The handler failed.");
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+
+        var first = Raise("output", Chosen("FX"));
+        await Raise("noSuchEvent", "null");
+        await Raise("output", Chosen("Rates"));
+        await Raise("output", Chosen("FX"));
+        Assert.Single(heard);
+        Assert.False(first.IsCompleted);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+
+        holding.SetResult();
+        await first;
+        Assert.Equal(["FX", "Rates", "FX"], heard);
+        Assert.Equal(["Internal: the Script Core raised an event of the kind 'noSuchEvent'.", "The handler failed."], failures);
+    }
+
+    [Fact] // ADR-0370 section 1, spine rule 6: an event still waiting for its turn when the Board is disposed is handed to nobody
+    public async Task ADR0370_an_event_waiting_as_the_Board_is_disposed_is_handed_to_nobody()
+    {
+        _view.SetupVoid("dispose", _ => true).SetVoidResult();
+        var holding = new TaskCompletionSource();
+        var heard = new List<object?>();
+        var cut = Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("[]") }, ps => ps.Add(p => p.OnOutput, async (BoardOutput output) =>
+        {
+            heard.Add(output.Condition.Values[0][0]);
+            await holding.Task;
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+        var first = Raise("output", Chosen("FX"));
+        await Raise("output", Chosen("Rates"));
+
+        await DisposeComponentsAsync();
+        holding.SetResult();
+        await first;
+
+        Assert.Equal(["FX"], heard);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
+
     [Fact] // ADR-0370 section 1: a circuit that is closing calls off the dispose it was sent, and the Board lets go quietly
     public async Task ADR0370_a_dispose_the_closing_circuit_calls_off_is_not_raised()
     {

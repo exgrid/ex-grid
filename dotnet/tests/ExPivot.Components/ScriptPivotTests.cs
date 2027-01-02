@@ -270,6 +270,73 @@ public class ScriptPivotTests : BunitContext
         Assert.Same(GridSelection.Empty, heard[1]);
     }
 
+    [Fact] // ADR-0123, ERR-9: the script is imported by the host's fingerprinted address where it knows one, else by the plain one with the shipped file's version
+    public void ERR9_the_script_is_imported_by_an_address_that_moves_with_its_content()
+    {
+        Pivot(SalesData.Bundled());
+        AddAsset("_content/ExPivot/vmw8r6y1tt/ex-pivot.min.js", "_content/ExPivot/ex-pivot.min.js");
+        Pivot(SalesData.Bundled());
+
+        Assert.Equal(["./_content/ExPivot/ex-pivot.min.js?v=" + global::ExPivot.Components.ScriptCoreAsset.Version, "./_content/ExPivot/vmw8r6y1tt/ex-pivot.min.js"],
+            JSInterop.Invocations["import"].Select(import => import.Arguments[0]));
+    }
+
+    [Fact] // ADR-0370 section 1, spine rule 6: events are handed one at a time in the order raised; one .NET cannot read and one whose handler throws fail the component in their turn, and the one after them is handed still
+    public async Task ADR0370_the_pivots_events_are_handed_one_at_a_time_and_a_failed_one_holds_up_none_after_it()
+    {
+        var holding = new TaskCompletionSource();
+        var failures = new List<string>();
+        var heard = new List<bool>();
+        var cut = Pivot(SalesData.Bundled(), ps => ps.Add(p => p.ShowFieldListChanged, async (bool shown) =>
+        {
+            heard.Add(shown);
+            if (heard.Count == 1)
+                await holding.Task;
+            // The renderer answers the failure raised last.
+            if (Renderer.UnhandledException.IsCompleted)
+                failures.Add((await Renderer.UnhandledException).Message);
+            if (heard.Count == 2)
+                throw new InvalidOperationException("The handler failed.");
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+
+        var first = Raise("showFieldListChanged", "true");
+        await Raise("noSuchEvent", "null");
+        await Raise("showFieldListChanged", "false");
+        await Raise("showFieldListChanged", "true");
+        Assert.Single(heard);
+        Assert.False(first.IsCompleted);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+
+        holding.SetResult();
+        await first;
+        Assert.Equal([true, false, true], heard);
+        Assert.Equal(["Internal: the Script Core raised an event of the kind 'noSuchEvent'.", "The handler failed."], failures);
+    }
+
+    [Fact] // ADR-0370 section 1, spine rule 6: an event still waiting for its turn when the pivot is disposed is handed to nobody
+    public async Task ADR0370_an_event_waiting_as_the_pivot_is_disposed_is_handed_to_nobody()
+    {
+        _pivot.SetupVoid("dispose", _ => true).SetVoidResult();
+        var holding = new TaskCompletionSource();
+        var heard = new List<bool>();
+        var cut = Pivot(SalesData.Bundled(), ps => ps.Add(p => p.ShowFieldListChanged, async (bool shown) =>
+        {
+            heard.Add(shown);
+            await holding.Task;
+        }));
+        Task Raise(string kind, string payload) => cut.InvokeAsync(() => Bridge().Value.Heard(kind, Parsed(payload)));
+        var first = Raise("showFieldListChanged", "true");
+        await Raise("showFieldListChanged", "false");
+
+        await DisposeComponentsAsync();
+        holding.SetResult();
+        await first;
+
+        Assert.Equal([true], heard);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
+
     /// <summary>A held call's arguments as a browser without CompressionStream hands them over: their JSON as it is.</summary>
     private sealed class Plain(byte[] text) : IJSStreamReference
     {
