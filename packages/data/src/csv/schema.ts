@@ -6,7 +6,7 @@
 import type { SnapshotKind } from '../snapshot';
 import { calendarRefusal, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
-import { foldCase } from '../../../shared/src/text-casing';
+import { equalsIgnoreCase } from '../../../shared/src/text-casing';
 
 /** The character between a record's fields: the three Excel writes, in every locale it writes them, and the pipe,
  * `|`, that systems other than Excel export with. */
@@ -380,11 +380,6 @@ export function checkedDateFormats(name: string, formats: readonly string[] | un
     }));
 }
 
-/** Whether two spellings are one, ignoring case as .NET's OrdinalIgnoreCase does. */
-export function sameIgnoringCase(a: string, b: string): boolean {
-    return a.length === b.length && foldCase(a) === foldCase(b);
-}
-
 function booleans(column: CsvColumn, blanks: readonly string[]): { readonly trueText: readonly string[]; readonly falseText: readonly string[] } {
     const trues = texts(column.trueText, `Column '${column.name}''s spellings of true`);
     const falses = texts(column.falseText, `Column '${column.name}''s spellings of false`);
@@ -397,10 +392,10 @@ function booleans(column: CsvColumn, blanks: readonly string[]): { readonly true
         throw wrong(`Column '${column.name}' declares an empty spelling of true or false; an empty field is a Blank.`);
     }
     for (const spelling of trueText) {
-        if (falseText.some(other => sameIgnoringCase(spelling, other))) throw wrong(`Column '${column.name}' reads '${spelling}' as both true and false.`);
+        if (falseText.some(other => equalsIgnoreCase(spelling, other))) throw wrong(`Column '${column.name}' reads '${spelling}' as both true and false.`);
     }
     for (const blank of blanks) {
-        if ([...trueText, ...falseText].some(other => sameIgnoringCase(blank, other))) {
+        if ([...trueText, ...falseText].some(other => equalsIgnoreCase(blank, other))) {
             throw wrong(`Column '${column.name}' reads '${blank}' as both a Blank and a Boolean.`);
         }
     }

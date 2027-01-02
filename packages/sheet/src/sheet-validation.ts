@@ -6,8 +6,9 @@ import {
     CellAddress, CellRange, DataValidation, entryText, NumberFormat, validationLimits, Value,
     type ConditionOperator, type Culture, type Sheet, type ValidationAlertStyle, type ValidationNumberKind, type ValidationRule,
 } from '@ex-grid/sheet-engine';
+import { overlaps } from '../../shared/src/cell-ranges';
 import { unreachable } from './must';
-import { operandFormula, operandText, rangesMeet, typedFormula } from './sheet-rules';
+import { operandFormula, operandText, typedFormula } from './sheet-rules';
 import type { SheetValidationKind, SheetValidationLabel, SheetWords } from './sheet-words';
 
 /** What a validation's Error Alert says, its own words or ExSheet's: `title` is empty where it has none. */
@@ -37,7 +38,7 @@ export function hasDropDown(validation: DataValidation | undefined): boolean {
 export function validationsOver(sheet: Sheet, ranges: readonly CellRange[]): { readonly found: readonly DataValidation[]; readonly gaps: boolean } {
     let left = ranges;
     const found = sheet.dataValidations.filter(({ ranges: covered }) => {
-        const reached = covered.some(range => left.some(each => rangesMeet(range, each)));
+        const reached = covered.some(range => left.some(each => overlaps(range, each)));
         for (const cut of covered) left = left.flatMap(each => without(each, cut));
         return reached;
     });
@@ -50,7 +51,7 @@ const part = (row1: number, column1: number, row2: number, column2: number): rea
 
 // `range` less the cells of `cut`: the rows above, what stands beside it, and the rows below.
 function without(range: CellRange, cut: CellRange): readonly CellRange[] {
-    if (!rangesMeet(range, cut)) return [range];
+    if (!overlaps(range, cut)) return [range];
     const { first, last } = range;
     const top = Math.max(first.row, cut.first.row);
     const bottom = Math.min(last.row, cut.last.row);

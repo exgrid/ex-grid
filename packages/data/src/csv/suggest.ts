@@ -9,13 +9,13 @@ import { decimalLimit, maxDecimalScale } from '../decimal';
 import { elementAt, int64Max, int64Min } from '../must';
 import { SnapshotError, grouped } from '../snapshot-error';
 import type { SnapshotKind } from '../snapshot';
-import { foldCase } from '../../../shared/src/text-casing';
+import { equalsIgnoreCase, foldCase } from '../../../shared/src/text-casing';
 import { dayFirst, listSeparatorOf, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
 import { shown as shownText } from './field-readers';
 import { nonFinite, normalizeDouble, parseNumber, plainNumber, type NumberReading } from './number-text';
 import {
-    commentCode, encodingOf, quoteCode, sameIgnoringCase, separatorCode, skippedLinesOf, type CsvColumn, type CsvEncoding, type CsvForm, type CsvQuote,
+    commentCode, encodingOf, quoteCode, separatorCode, skippedLinesOf, type CsvColumn, type CsvEncoding, type CsvForm, type CsvQuote,
     type CsvSchema, type CsvSeparator,
 } from './schema';
 import { sampleOf } from './text-bytes';
@@ -586,7 +586,7 @@ function propose(values: readonly Value[], separator: CsvSeparator, culture: str
     const proposal = booleans(rest) ?? numbers(rest, separator, culture, marks) ?? dates(rest, culture, marks);
     if (proposal === undefined) {
         const spellings = distinctIgnoringCase(rest.map(value => trimSpaces(value.text)));
-        if (spellings.every(spelling => ['YES', 'NO', 'Y', 'N'].some(word => sameIgnoringCase(spelling, word)))) {
+        if (spellings.every(spelling => ['YES', 'NO', 'Y', 'N'].some(word => equalsIgnoreCase(spelling, word)))) {
             marks.push(mark('couldBeBoolean', `The column holds only ${listed(spellings)}; it could be a Boolean, with those spellings declared.`));
         } else {
             mixed(rest, separator, culture, marks);
@@ -607,7 +607,7 @@ function booleans(values: readonly Value[]): Proposal | undefined {
 }
 
 function isTrueOrFalse(text: string): boolean {
-    return sameIgnoringCase(text, 'TRUE') || sameIgnoringCase(text, 'FALSE');
+    return equalsIgnoreCase(text, 'TRUE') || equalsIgnoreCase(text, 'FALSE');
 }
 
 /** The simplest reading of a number under which every value reads, or none. */
@@ -837,7 +837,7 @@ function leadingZero(text: string, point: string, thousands: string): boolean {
 
 function isBlankWord(text: string): boolean {
     const trimmed = trimSpaces(text);
-    return blankWords.some(word => sameIgnoringCase(word, trimmed));
+    return blankWords.some(word => equalsIgnoreCase(word, trimmed));
 }
 
 /** The texts without repeats, ignoring case, each as first written. */

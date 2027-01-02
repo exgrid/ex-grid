@@ -4,9 +4,10 @@
 // the same places (tests/cases/columns/wrapped-text.json).
 
 import { defined, numberAt } from '../must';
-import { roundHalfToEven } from '../rounding';
+import { isFullWidth } from '../../../shared/src/east-asian-width';
+import { roundHalfToEven } from '../../../shared/src/rounding';
 import { finitePositive } from '../viewport/checks';
-import { type CellTextMetrics, isFullWidth } from './cell-text-metrics';
+import type { CellTextMetrics } from './cell-text-metrics';
 
 const space = 0x20;
 const tab = 0x09;

@@ -3,6 +3,7 @@
 // read from one day, `today`, which the report's options say or the machine's clock does. A day is `yyyy-MM-dd`, whose
 // text order is its order in time.
 
+import { dayOf } from '../../../shared/src/days';
 import type { PivotItemKey } from '../items/item-key';
 import { pivotDateComparisons, type PivotDateComparison } from '../layout/pivot-enums';
 import type { PivotDateFilter, PivotLayout } from '../layout/pivot-layout';
@@ -19,13 +20,6 @@ const firstQuarter = pivotDateComparisons.indexOf('quarter1');
 
 function partsOf(day: string): readonly [year: number, month: number, day: number] {
     return [Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10))];
-}
-
-// A day by its year, month from 1 and day, any of the last two past its end carried on: day 0 is the month before's last.
-function dayOf(year: number, month: number, day: number): string {
-    const date = new Date(0);
-    date.setUTCFullYear(year, month - 1, day);
-    return date.toISOString().slice(0, 10);
 }
 
 function weekday(day: string): number {

@@ -2,12 +2,13 @@
 
 import type { GridHandle, GridSelection } from '@ex-grid/core';
 import { ConditionalFormat, IconSet, SheetEdit, type CellRange, type Sheet, type FormatCondition } from '@ex-grid/sheet-engine';
+import { overlaps } from '../../../shared/src/cell-ranges';
 import type { SheetRow } from '../sheet-row';
 import type { SheetRulePreset, SheetRulesChoice, SheetRuleType } from '../sheet-words';
 import { barPicture } from '../sheet-bar-sample';
 import { iconSetGroups, iconSetPicture } from '../sheet-icons';
 import { SheetRuleForm, SheetRulesManager } from '../sheet-rule-panel';
-import { rangesMeet, readyBars, readyScales, scaleCondition, SheetRuleDraft } from '../sheet-rules';
+import { readyBars, readyScales, scaleCondition, SheetRuleDraft } from '../sheet-rules';
 import { choiceOf, type ChoiceParts, type SheetToolbarChoice } from '../sheet-choices';
 import { colourFromRgb } from '../cell-colour';
 import type { SheetHost } from './sheet-host';
@@ -49,7 +50,7 @@ export class ConditionalFormatting {
             choiceOf(words.rulesChoice('clearSelected'), () => {
                 this.over('selection', ({ sheet, ranges }) => {
                     // A Selection no rule reaches is left as it is, and no step is recorded.
-                    const reached = sheet.conditionalFormats.some(rule => rule.ranges.some(range => ranges.some(cut => rangesMeet(range, cut))));
+                    const reached = sheet.conditionalFormats.some(rule => rule.ranges.some(range => ranges.some(cut => overlaps(range, cut))));
                     if (reached) this.set(sheet, SheetEdit.clearConditionalFormats(ranges));
                 });
             }),

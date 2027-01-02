@@ -1,7 +1,7 @@
 // C#'s Math.Round sends a tie to the even number; the Script Core rounds what the C# core rounds the same
 // way (CONVENTIONS.md), or the two draw a size a pixel apart on every half.
 import { expect, it } from 'vitest';
-import { roundHalfToEven } from '../src/rounding';
+import { roundHalfToEven } from '../../shared/src/rounding';
 
 it.each([
     [10.5, 10], [11.5, 12], [16.5, 16], [0.5, 0], [1.5, 2], [-2.5, -2], [-3.5, -4],

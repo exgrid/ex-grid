@@ -2,6 +2,8 @@
 // places, held as its value and not as the places it was written with, so 1.5 and 1.50 are one value. The
 // shape is the Script Core's ExactDecimal's, so a value passes between the two packages as it is.
 
+import { canonicalDecimal } from '../../shared/src/canonical-decimal';
+
 /** A Decimal value, `mantissa` × 10^-`scale`: a whole number below 2^96 in magnitude, and 0 to 28 places.
  * A value a Snapshot hands out is canonical: no trailing zero after the point, and 0 is `0n` at scale 0. */
 export interface SnapshotDecimal {
@@ -16,18 +18,6 @@ export const decimalLimit = 1n << 96n;
 
 /** The most places a Decimal holds. */
 export const maxDecimalScale = 28;
-
-/** The canonical Decimal ± `magnitude` × 10^-`scale` is, its trailing zeros taken off, frozen. The caller
- * has checked it is a Decimal. */
-export function canonicalDecimal(mantissa: bigint, scale: number): SnapshotDecimal {
-    let digits = mantissa;
-    let places = scale;
-    while (places > 0 && digits % 10n === 0n) {
-        digits /= 10n;
-        places -= 1;
-    }
-    return Object.freeze({ mantissa: digits, scale: digits === 0n ? 0 : places });
-}
 
 /** Whether `value` is a Decimal a Snapshot holds: a bigint below 2^96 in magnitude and a whole scale from
  * 0 to 28. A value of any other shape, which only an untyped caller can pass, is not one. */

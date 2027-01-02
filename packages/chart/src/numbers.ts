@@ -1,14 +1,8 @@
 // The arithmetic the C# engine does in .NET's way, where JavaScript's would land elsewhere.
+import { roundHalfToEven } from '../../shared/src/rounding';
 import { elementAt } from './must';
 
-/** The nearest whole number, a tie going to the even one: C#'s `Math.Round`. */
-export function roundHalfToEven(value: number): number {
-    const floor = Math.floor(value);
-    if (value - floor !== 0.5) {
-        return Math.round(value);
-    }
-    return floor % 2 === 0 ? floor : floor + 1;
-}
+export { roundHalfToEven };
 
 /**
  * C#'s `Math.Round(value, digits)`: scaled by a power of ten, rounded to even, scaled back; a number of

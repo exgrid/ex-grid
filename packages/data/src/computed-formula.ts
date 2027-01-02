@@ -3,8 +3,9 @@
 // nothing else. What a total of the column is follows from the formula's shape, so that is read here too. Every
 // refusal is one sentence, C#'s own; tests/cases/data/computed-column.json holds both readers to it.
 
+import { canonicalDecimal } from '../../shared/src/canonical-decimal';
 import { decimalAdd, decimalMultiply, decimalQuotient } from './aggregates/decimal-arithmetic';
-import { canonicalDecimal, decimalLimit, maxDecimalScale, type SnapshotDecimal } from './decimal';
+import { decimalLimit, maxDecimalScale, type SnapshotDecimal } from './decimal';
 import { elementAt } from './must';
 import type { SnapshotKind } from './snapshot';
 

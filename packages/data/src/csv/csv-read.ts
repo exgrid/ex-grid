@@ -9,12 +9,13 @@
 // multi-byte character is any of them but a pipe, in Shift-JIS, which the tokenizer tells apart. The fields are
 // then read column by column (field-readers.ts), from their bytes where those are enough.
 
+import { equalsIgnoreCase } from '../../../shared/src/text-casing';
 import { elementAt } from '../must';
 import { Pacer, type SnapshotReadOptions } from '../pacer';
 import { SnapshotError, grouped } from '../snapshot-error';
 import { builderOf, sealSnapshot, type AnyColumnBuilder, type Snapshot } from '../snapshot';
 import { CsvBatch, fieldReader, shown, type FieldReader, type Refusal } from './field-readers';
-import { csvPlan, sameIgnoringCase, type CsvEncoding, type CsvPlan, type CsvSchema, type PlannedColumn } from './schema';
+import { csvPlan, type CsvEncoding, type CsvPlan, type CsvSchema, type PlannedColumn } from './schema';
 import { textOf } from './text-bytes';
 import { Decoding, Tokenizer, doubled, maxRecordBytes, type Cut } from './tokenizer';
 
@@ -314,7 +315,7 @@ class CsvRead {
         const others = missing.slice(1).map(other => `'${other.name}'`);
         if (others.length === 1) reason += `, and so is ${elementAt(others, 0)}`;
         else if (others.length > 1) reason += `, and so are ${others.slice(0, -1).join(', ')} and ${elementAt(others, others.length - 1)}`;
-        const near = header.find(each => sameIgnoringCase(dotnetTrim(each), dotnetTrim(wanted)));
+        const near = header.find(each => equalsIgnoreCase(dotnetTrim(each), dotnetTrim(wanted)));
         if (near !== undefined) reason += `; the header has '${near}'`;
         return new SnapshotError(`${reason}.`, { column: column.name });
     }

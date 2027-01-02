@@ -2,6 +2,7 @@
 
 import { checkHeaderTiers } from '../../../shared/src/export-headers';
 import { exportDateText, exportValue, wholeText } from '../../../shared/src/export-value';
+import { showsText } from '../../../shared/src/field-values';
 import { Slices } from '../../../shared/src/slices';
 import { separatorCode, type CsvSeparator } from '../csv/schema';
 import { ExportError, headerOf, type ExportColumn, type ExportProgress, type ExportTable } from './export-table';
@@ -109,13 +110,6 @@ export async function exportCsv<Row>(table: ExportTable<Row>, options: ExportCsv
     }
     told();
     return new Blob([...parts, piece], { type: 'text/csv;charset=utf-8' });
-}
-
-// Whether a field holds the shown text, checked as an untyped caller may hand it (CONVENTIONS.md).
-function showsText(values: unknown): boolean {
-    if (values === undefined || values === 'value') return false;
-    if (values === 'text') return true;
-    throw new TypeError(`A field holds the 'value' or the 'text' of a cell, not ${JSON.stringify(values)}.`);
 }
 
 // A line of one empty field is written as an empty quoted one: a reader takes a line with nothing in it for no row.

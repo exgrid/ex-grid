@@ -2,6 +2,8 @@
 // yielding between them so that a browser keeps painting while a large workbook opens, reporting its progress after
 // each, and seeing a cancellation between them.
 
+import { macrotask } from '../../shared/src/macrotask';
+
 /** How far a read has come. */
 export interface XlsxProgress {
     /** The index of the worksheet being read, or -1 while a protected file is decrypted and while the shared strings are read. */
@@ -52,12 +54,6 @@ export const defaultMaxUncompressedBytes = 2 ** 30;
 
 /** The cells a read allows when the options name none. */
 export const defaultMaxCells = 10_000_000;
-
-function macrotask(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
-}
 
 /** Paces a read in slices sized by time; cancellation is looked at between them. */
 export class Pacer {

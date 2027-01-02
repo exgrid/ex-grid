@@ -4,6 +4,7 @@
 // at the edge. The package never reads the global `Temporal`: a value is recognised by its own tag, as the
 // Script Core recognises one, and read through its own members.
 
+import { wholeMember } from '../../shared/src/whole-member';
 import { int32At } from './typed-reads';
 
 /** The ticks in a day. */
@@ -112,11 +113,11 @@ export function ticksOfTemporal(value: object): bigint | undefined {
     const tag = Object.prototype.toString.call(value);
     if (tag !== '[object Temporal.PlainDate]' && tag !== '[object Temporal.PlainDateTime]') return undefined;
     const iso = Reflect.get(value, 'calendarId') === 'iso8601' ? value : inIsoCalendar(value);
-    const [year, month, day] = ['year', 'month', 'day'].map(name => whole(iso, name));
+    const [year, month, day] = ['year', 'month', 'day'].map(name => wholeMember(iso, name));
     if (year === undefined || month === undefined || day === undefined) throw new RangeError(`The ${tag.slice(8, -1)} does not hold the day it names.`);
     if (tag === '[object Temporal.PlainDate]') return ticksOf(year, month, day);
     const [hour, minute, second, millisecond, microsecond, nanosecond] = ['hour', 'minute', 'second', 'millisecond', 'microsecond', 'nanosecond']
-        .map(name => whole(value, name));
+        .map(name => wholeMember(value, name));
     if (hour === undefined || minute === undefined || second === undefined || millisecond === undefined
         || microsecond === undefined || nanosecond === undefined) {
         throw new RangeError('The Temporal.PlainDateTime does not hold the time it names.');
@@ -131,10 +132,4 @@ function inIsoCalendar(date: object): object {
     const iso: unknown = typeof withCalendar === 'function' ? Reflect.apply(withCalendar, date, ['iso8601']) : undefined;
     if (typeof iso !== 'object' || iso === null) throw new RangeError('The Temporal value cannot say its day in ISO\'s calendar.');
     return iso;
-}
-
-/** A member that is a whole number, or `undefined` when it is missing or is not one. */
-function whole(value: object, name: string): number | undefined {
-    const read: unknown = Reflect.get(value, name);
-    return typeof read === 'number' && Number.isSafeInteger(read) ? read : undefined;
 }

@@ -1,6 +1,8 @@
 // How a write paces itself, as a read does (ADR-0064): in slices of 30 ms, letting a browser paint between them, and
 // seeing a cancellation at each.
 
+import { macrotask } from './macrotask';
+
 /** Paces a write in slices sized by time. */
 export class Slices {
     readonly #signal: AbortSignal | undefined;
@@ -19,9 +21,7 @@ export class Slices {
         this.#signal?.throwIfAborted();
         if (performance.now() < this.#start + 30) return;
         this.#onSlice();
-        await new Promise<void>(resolve => {
-            setTimeout(resolve, 0);
-        });
+        await macrotask();
         this.#signal?.throwIfAborted();
         this.#start = performance.now();
     }

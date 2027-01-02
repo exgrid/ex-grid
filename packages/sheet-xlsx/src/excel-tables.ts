@@ -2,6 +2,7 @@ import {
     CellAddress, CellRange, SheetAutoFilter, whyNotASheetTableName, whyNotATable, type Entry, type SheetDocumentCell, type SheetTable,
 } from '@ex-grid/sheet-engine';
 import type { XlsxAutoFilterRead, XlsxDefinedName, XlsxReader, XlsxTableRead } from '@ex-grid/data-xlsx';
+import { overlaps } from '../../shared/src/cell-ranges';
 import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { elementAt } from './must';
 
@@ -116,12 +117,8 @@ function whyNotCarried({ table, sheet }: FileTable, carried: readonly FileTable[
     if (names.some(n => equalsIgnoreCase(n.name, table.name))) return 'a defined name of the workbook has its name';
     if (carried.some(t => foldCase(t.table.name) === foldCase(table.name))) return 'another table has its name';
     if (whyNotATable(table.range, table.columns, table.hasHeaders, table.hasTotals) !== undefined) return 'its columns and rows are not ones a table has';
-    const other = carried.find(t => t.sheet === sheet && shareCells(t.table.range, table.range));
+    const other = carried.find(t => t.sheet === sheet && overlaps(t.table.range, table.range));
     return other === undefined ? undefined : `it shares cells with the table '${other.table.name}'`;
-}
-
-function shareCells(a: CellRange, b: CellRange): boolean {
-    return a.first.row <= b.last.row && b.first.row <= a.last.row && a.first.column <= b.last.column && b.first.column <= a.last.column;
 }
 
 /** The range a table's AutoFilter covers: its header and its rows of data, never its totals row. */

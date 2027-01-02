@@ -1,7 +1,8 @@
 // The values a JSON number, or the digits in a JSON string, write, as System.Text.Json and .NET's parsers read them: a
 // Board Input's (ADR-0341) and a JSON file's (ADR-1007), which convert alike.
 
-import { canonicalDecimal, decimalLimit, maxDecimalScale, type SnapshotDecimal } from './decimal';
+import { canonicalDecimal } from '../../shared/src/canonical-decimal';
+import { decimalLimit, maxDecimalScale, type SnapshotDecimal } from './decimal';
 import { int64Max, int64Min, unreachable } from './must';
 import type { SnapshotKind } from './snapshot';
 

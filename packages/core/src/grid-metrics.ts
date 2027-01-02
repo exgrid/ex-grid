@@ -3,7 +3,7 @@ import { defaultGlyphWidthsAt } from './columns/default-glyph-widths';
 import { checkedFontFamily } from './columns/measured-font';
 import type { GridPresentationDefaults } from './grid-presentation-defaults';
 import { unreachable } from './must';
-import { roundHalfToEven } from './rounding';
+import { roundHalfToEven } from '../../shared/src/rounding';
 import { ViewportGeometry } from './viewport/viewport-geometry';
 
 /**

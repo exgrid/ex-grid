@@ -3,6 +3,7 @@
 // them so that a browser keeps painting, and cancelled work stops at the next slice. The C# engine's
 // PivotSlicing and Slicer.
 
+import { macrotask } from '../../../shared/src/macrotask';
 import { elementAt } from '../must';
 
 /** How the engine's work paces itself (PV-40). */
@@ -13,12 +14,6 @@ export interface PivotSlicing {
     /** What the work awaits between slices; a macrotask (`setTimeout(…, 0)`) when left out, which gives a
      * browser a turn of its event loop to paint in. */
     readonly yield?: () => Promise<void>;
-}
-
-function macrotask(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
 }
 
 /** Paces one question's work: at each step it looks at the signal, and yields once the slice is spent. */

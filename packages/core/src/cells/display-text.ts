@@ -13,8 +13,9 @@
 // date is read through its own members, never the global Temporal, and shows the ISO day it names in whatever
 // calendar it is held, the day its filter and sort read (see dates.ts).
 
+import { wholeMember } from '../../../shared/src/whole-member';
 import type { QueryColumn } from '../query/columns';
-import { isoDay, whole as wholeMember } from '../query/dates';
+import { isoDay } from '../query/dates';
 
 /** The text a value shows when its column declares no format: empty for a Blank, `yyyy-MM-dd` for a
  * `Temporal.PlainDate`, `yyyy-MM-dd HH:mm:ss` for a `Temporal.PlainDateTime`, `yyyy-MM-dd HH:mm:ss ±hh:mm`

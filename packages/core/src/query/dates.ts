@@ -9,6 +9,7 @@
 // a value is recognised by its own tag, which a polyfill's values carry as the browser's do, and read
 // through its own members. A value whose tag claims a type its members do not hold is refused.
 
+import { wholeMember } from '../../../shared/src/whole-member';
 import type { DateType } from './columns';
 
 /** A date as it is compared: a day as a number that orders as the day does, a date and time or an
@@ -81,16 +82,16 @@ export interface IsoDay {
 export function isoDay(date: object): IsoDay | undefined {
     const iso = Reflect.get(date, 'calendarId') === 'iso8601' ? date : inIsoCalendar(date);
     if (iso === undefined) return undefined;
-    const year = whole(iso, 'year');
-    const month = whole(iso, 'month');
-    const day = whole(iso, 'day');
+    const year = wholeMember(iso, 'year');
+    const month = wholeMember(iso, 'month');
+    const day = wholeMember(iso, 'day');
     return year === undefined || month === undefined || day === undefined ? undefined : { year, month, day };
 }
 
 /** A date and time as its day × 10^15 plus its nanosecond of the day, which is under 10^14. */
 function dateTimeKey(dateTime: object): bigint | string {
     const day = dayKey(dateTime);
-    const parts = ['hour', 'minute', 'second', 'millisecond', 'microsecond', 'nanosecond'].map(name => whole(dateTime, name));
+    const parts = ['hour', 'minute', 'second', 'millisecond', 'microsecond', 'nanosecond'].map(name => wholeMember(dateTime, name));
     const [hour, minute, second, millisecond, microsecond, nanosecond] = parts;
     if (typeof day === 'string') return day;
     if (hour === undefined || minute === undefined || second === undefined || millisecond === undefined
@@ -119,10 +120,4 @@ function inIsoCalendar(date: object): object | undefined {
     if (typeof withCalendar !== 'function') return undefined;
     const iso: unknown = Reflect.apply(withCalendar, date, ['iso8601']);
     return typeof iso === 'object' && iso !== null ? iso : undefined;
-}
-
-/** A member that is a whole number, or `undefined` when it is missing or is not one. */
-export function whole(value: object, name: string): number | undefined {
-    const read: unknown = Reflect.get(value, name);
-    return typeof read === 'number' && Number.isSafeInteger(read) ? read : undefined;
 }

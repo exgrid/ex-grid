@@ -1,6 +1,7 @@
 import { exportCsv, type CsvSeparator, type ExportColumn, type ExportProgress } from '@ex-grid/data';
 import { CellAddress, Culture, type NumberFormat, type Value, type Workbook } from '@ex-grid/sheet-engine';
 import { codeShowsDate } from '../../shared/src/date-formats';
+import { showsText } from '../../shared/src/field-values';
 import { roundTrip } from '../../shared/src/invariant';
 import { dayText, timeOfDayText } from './iso-date';
 
@@ -79,13 +80,6 @@ export async function saveCsvWorkbook(workbook: Workbook, options: CsvSaveOption
         ...(onProgress === undefined ? {} : { onProgress }),
         ...(signal === undefined ? {} : { signal }),
     });
-}
-
-// Whether a field holds the shown text, checked as an untyped caller may hand it (CONVENTIONS.md).
-function showsText(values: unknown): boolean {
-    if (values === undefined || values === 'value') return false;
-    if (values === 'text') return true;
-    throw new TypeError(`A field holds the 'value' or the 'text' of a cell, not ${JSON.stringify(values)}.`);
 }
 
 /** A cell's field: what it holds, which says whether it may be read as a formula, and the text written. */

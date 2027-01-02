@@ -19,6 +19,7 @@ export function stampAgainst(own: string, expected: string, ...others: readonly 
 }
 
 export { crossingCalls, HeldMessages, type DotNetCalls, type WireHeld } from './held-messages';
+export { parsed } from './wire-json';
 export {
     drawnVersionAttribute, RazorSlotHost, type HostedSlotKind, type RazorSlotData, type RazorSlotHostOptions, type RazorSlotKind, type SlotHostProduct,
 } from './razor-slot-host';

@@ -5,6 +5,7 @@
 // read from the field's text, whose reading is the one the Schema declares; a reading from bytes answers only where
 // it is the same (tests/cases/data, and csv-readings.test.ts, which holds the two to each other).
 
+import { equalsIgnoreCase } from '../../../shared/src/text-casing';
 import { decimalLimit, maxDecimalScale } from '../decimal';
 import { int64Max, int64Min } from '../must';
 import type { AnyColumnBuilder, BooleanBuilder, DecimalBuilder, DoubleBuilder, TextBuilder, WholeBuilder } from '../snapshot';
@@ -12,7 +13,7 @@ import { WholeWords } from '../whole-words';
 import { ByteTextCache, notKept } from './byte-text-cache';
 import type { DateFormat } from './date-text';
 import { ShortNumbers, dotnetNaN, hasDigit, nonFinite, normalizeDouble, numberReading, parseNumber, plainNumber, shortDouble, type NumberReading } from './number-text';
-import { sameIgnoringCase, type PlannedColumn } from './schema';
+import type { PlannedColumn } from './schema';
 import { Decoding, doubled, trimSpaces, writtenAsIs, type Tokenizer } from './tokenizer';
 import { byteAt, doubleAt, int32At } from '../typed-reads';
 
@@ -590,7 +591,7 @@ class BooleanFieldReader extends FieldReader {
 /** Whether `value` is one of `spellings`, ignoring case. */
 function isOne(value: string, spellings: readonly string[]): boolean {
     for (const spelling of spellings) {
-        if (value === spelling || sameIgnoringCase(value, spelling)) return true;
+        if (value === spelling || equalsIgnoreCase(value, spelling)) return true;
     }
     return false;
 }

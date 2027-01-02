@@ -58,8 +58,9 @@ import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
 import type { UnreadMark } from './unread-formula';
 import { Value, type ErrorValue, type ValueKind } from './value';
-import { absoluteReference, cellsOf, columnIndexOf, overlaps, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
+import { absoluteReference, cellsOf, columnIndexOf, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
 import type { HeldNames, SheetRename, TableRoom, Workbook } from './workbook';
+import { overlaps } from '../../shared/src/cell-ranges';
 import { atOnce } from '../../shared/src/in-slices';
 
 /** A typed text for a cell. */
